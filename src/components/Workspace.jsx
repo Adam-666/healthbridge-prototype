@@ -36,6 +36,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const [answer, setAnswer] = useState(null);
   const [adding, setAdding] = useState(null);
   const [recap, setRecap] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const busy = Boolean(live?.running);
 
   const runs = log.filter((e) => e.kind === 'run');
@@ -155,7 +156,9 @@ export default function Workspace({ session, onChange, onReset }) {
           <div style={{ flex: 1 }} />
           <div className="concepts" aria-label="Agent behaviours observed">{CONCEPTS.map((c) => <span key={c} className={`concept${lit.has(c) ? ' on' : ''}`}>{lit.has(c) ? '✓ ' : ''}{c}</span>)}</div>
           <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
-          <button className="btn sm" onClick={() => { if (window.confirm('Reset the demo? This clears the memory in this browser.')) onReset(); }}>Reset</button>
+          {confirmReset
+            ? <><span className="xs muted">Clear the memory in this browser?</span><button className="btn sm primary" onClick={onReset}>Yes, reset</button><button className="btn sm" onClick={() => setConfirmReset(false)}>Cancel</button></>
+            : <button className="btn sm" onClick={() => setConfirmReset(true)}>Reset</button>}
         </div>
 
         {step && (
