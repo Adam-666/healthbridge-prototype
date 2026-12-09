@@ -1,39 +1,72 @@
 import { useState } from 'react';
+import { loadSession, saveSession, clearSession, fetchCase } from './client.js';
+import Workspace from './components/Workspace.jsx';
+import './styles.css';
 
-const box = {
-  maxWidth: 640, margin: '64px auto', padding: 24, fontFamily: 'system-ui, sans-serif',
-  color: '#13232B', lineHeight: 1.6,
-};
+const CONCEPTS = [
+  ['Plan', 'before it acts', false], ['Remember', 'what parents noticed years ago', true],
+  ['Show sources', 'fact or AI, and from where', false], ['Reassess', 'when new information arrives', false], ['Adapt', 'its next actions', false],
+];
+
+function Welcome({ onStart, busy, error, hasSession, onContinue }) {
+  return (
+    <div className="welcome">
+      <div className="wcard">
+        <div className="wtop">
+          <div className="brand">HealthBridge <span>AI</span></div>
+          <div className="synth">Synthetic patient · not for clinical use</div>
+        </div>
+        <div className="whero">
+          <div style={{ flex: '1 1 460px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div className="eyebrow">AN AI AGENT WITH A LONG-TERM HEALTH MEMORY</div>
+            <h1>It remembers a child’s health story — and connects the past to what happens today.</h1>
+            <p style={{ margin: 0, fontSize: 16.5, color: 'var(--ink2)' }}>Medical records, parent observations and the agent’s own findings, kept on one timeline. When something new arrives, the agent plans, looks back, reassesses, and shows a clinician what changed and why.</p>
+            <button className="startbtn" onClick={() => onStart(true)} disabled={busy}>{busy ? <><span className="spin" /> Preparing the case…</> : 'START CHAMPIONSHIP DEMO'}</button>
+            <div className="small muted" style={{ textAlign: 'center' }}>About 3 minutes · nothing to set up · guided step by step</div>
+            <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button className="btn ghost" onClick={() => onStart(false)} disabled={busy}>or explore on your own</button>
+              {hasSession && <button className="btn ghost" onClick={onContinue} disabled={busy}>continue where you left off</button>}
+            </div>
+            {error && <div className="banner err">{error}</div>}
+          </div>
+          <div style={{ flex: '1 1 340px', border: '1px solid var(--line)', borderRadius: 14, padding: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+              <div style={{ width: 46, height: 46, borderRadius: '50%', background: 'var(--teal-l)', color: 'var(--teal-d)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>YR</div>
+              <div><div className="b">Youssef, 7 · born 2019</div><div className="small muted">Epilepsy · mild asthma · penicillin allergy</div></div>
+            </div>
+            <div className="small" style={{ color: 'var(--ink2)', lineHeight: 1.6 }}>
+              <div><b>Medical records</b> · hospital report, labs, medicines</div>
+              <div style={{ color: 'var(--coral-m)' }}><b>Parent observations</b> · notes written at home since 2022</div>
+              <div style={{ color: 'var(--violet-d)' }}><b>Agent findings</b> · with sources and review history</div>
+            </div>
+            <div className="xs muted">All data is synthetic. Prototype rules are not clinically validated. The memory stays in this browser.</div>
+          </div>
+        </div>
+        <div className="promises">
+          {CONCEPTS.map(([t, s, obs]) => <div key={t} className={`promise${obs ? ' obs' : ''}`}><div className="b">{t}</div><div className="small">{s}</div></div>)}
+        </div>
+      </div>
+      <div className="footer">HealthBridge AI · competition prototype · synthetic data only</div>
+    </div>
+  );
+}
 
 export default function App() {
-  const [status, setStatus] = useState(null);
+  const [session, setSession] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const saved = loadSession();
 
-  async function check() {
-    setBusy(true);
+  async function start(guided) {
+    setBusy(true); setError(null);
     try {
-      const res = await fetch('/api/health?ping=1');
-      setStatus(await res.json());
-    } catch (e) {
-      setStatus({ error: String(e) });
-    } finally {
-      setBusy(false);
-    }
+      const log = await fetchCase();
+      const s = { log, guide: { on: guided, step: 0 }, role: 'parent', startedAt: new Date().toISOString() };
+      saveSession(s); setSession(s);
+    } catch (e) { setError(`${e.message}. Please try again.`); }
+    finally { setBusy(false); }
   }
 
-  return (
-    <main style={box}>
-      <h1 style={{ margin: 0 }}>HealthBridge <span style={{ color: '#0F766E' }}>AI</span></h1>
-      <p>Setup check. The prototype will replace this page.</p>
-      <button onClick={check} disabled={busy}
-        style={{ padding: '10px 16px', borderRadius: 8, border: 0, background: '#0F766E', color: '#fff', fontSize: 15 }}>
-        {busy ? 'Checking…' : 'Check server and Groq key'}
-      </button>
-      {status && (
-        <pre style={{ background: '#F4F6F5', padding: 12, borderRadius: 8, marginTop: 16, whiteSpace: 'pre-wrap' }}>
-          {JSON.stringify(status, null, 2)}
-        </pre>
-      )}
-    </main>
-  );
+  if (!session) return <Welcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} />;
+  return <Workspace session={session} onChange={(s) => { saveSession(s); setSession(s); }} onReset={() => { clearSession(); setSession(null); }} />;
 }

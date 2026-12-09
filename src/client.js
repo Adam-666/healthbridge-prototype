@@ -1,0 +1,87 @@
+// Client helpers: persistence (this browser only), API calls, display helpers.
+import { project, openWatch, latestReview, fmtDate, relTime } from '../lib/agent/memory.js';
+
+const KEY = 'healthbridge.session.v1';
+
+export function loadSession() {
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && Array.isArray(s.log) ? s : null; } catch { return null; }
+}
+export function saveSession(s) {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full or blocked: keep in memory */ }
+}
+export function clearSession() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+
+export async function fetchCase() {
+  const r = await fetch('/api/setup');
+  if (!r.ok) throw new Error(`Case setup failed (${r.status})`);
+  return (await r.json()).log;
+}
+
+// Streams one real agent cycle. onEvent gets every execution event as it happens.
+export async function runCycle(log, input, onEvent) {
+  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log, input }) });
+  if (!r.ok || !r.body) throw new Error(`Agent run failed (${r.status})`);
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '', created = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line) continue;
+      const ev = JSON.parse(line);
+      if (ev.type === 'commit') created = ev.created;
+      else if (ev.type === 'error') throw new Error(ev.message);
+      else onEvent(ev);
+    }
+  }
+  if (!created) throw new Error('The run ended before it finished. Nothing was saved.');
+  return created;
+}
+
+export const storyNow = (log) => log.reduce((mx, e) => (e.t > mx ? e.t : mx), '2026-12-09T10:00');
+export const addMinutes = (t, n) => { const d = new Date(t + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + n); return d.toISOString().slice(0, 16); };
+
+export const PROV = { document: 'Document-derived', parent: 'Parent-provided', clinician: 'Clinician-recorded', ai: 'AI-generated' };
+export function provText(e) {
+  const c = e.provenance?.chain || [];
+  if (c.length > 1) return c.join(' · ');
+  return PROV[e.provenance?.source] || '';
+}
+
+export function titleOf(e) {
+  const d = e.data;
+  switch (e.kind) {
+    case 'lab_result': return `${d.test} ${d.value} ${d.unit} · report range ${d.range_low}–${d.range_high}`;
+    case 'prescription': return `New prescription: ${d.extracted?.generic || 'medicine'}`;
+    case 'observation': return `“${d.text}”`;
+    case 'finding_version': return d.statement;
+    case 'review': return `${d.finding}: ${d.action.replace('_', ' ')} · “${d.reason}”`;
+    default: return d.title || e.kind;
+  }
+}
+
+export function factStatus(e) {
+  if (e.kind === 'observation') return 'Reported';
+  if (e.kind === 'clinical_fact') return 'Confirmed';
+  return e.data.status || 'Documented';
+}
+
+export function displayStatus(m, fid) {
+  const f = m.findings[fid];
+  const r = latestReview(m, fid);
+  if (r && r.t >= f.latest.t) return { accept: 'Accepted', dismiss: 'Dismissed', review_later: 'Review later', need_info: 'Awaiting information' }[r.data.action];
+  return f.latest.data.status;
+}
+
+export function statusClass(s) {
+  if (/Strengthened|Needs clinician/.test(s)) return 'strong';
+  if (/Weakened|Resolved|Accepted/.test(s)) return 'weak';
+  if (/Dismissed|Review later|Awaiting/.test(s)) return 'done';
+  return 'potential';
+}
+
+export { project, openWatch, fmtDate, relTime };

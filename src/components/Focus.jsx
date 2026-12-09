@@ -1,0 +1,60 @@
+import { fmtDate, relTime, titleOf, provText, factStatus, displayStatus, statusClass } from '../client.js';
+
+function FactCard({ e, now, hit }) {
+  const obs = e.kind === 'observation';
+  return (
+    <div className={`fcard${hit ? ' hit' : ''}${obs ? ' obs' : ''}`}>
+      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+        <span className="tag fact">FACT</span>
+        <span className={`prov ${e.provenance?.source}`}>{provText(e)}</span>
+      </div>
+      <div className="title">{titleOf(e)}</div>
+      <div className="meta">{e.provenance?.label} · {fmtDate(e.t)} · {relTime(e.t, now)}<br />Status: <b style={{ color: 'var(--ink)' }}>{factStatus(e)}</b>{e.kind === 'allergy' && !e.data.reaction_details ? ' · reaction details not recorded' : ''}</div>
+    </div>
+  );
+}
+
+function FindingCard({ m, fid, now, onOpen }) {
+  const f = m.findings[fid];
+  const v = f.latest;
+  const st = displayStatus(m, fid);
+  return (
+    <button className="fcard finding" onClick={() => onOpen(fid)}>
+      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+        <span className="tag find">AI FINDING</span>
+        <span className="prov ai">AI-generated · {fid} v{v.data.version}</span>
+        <span className={`status ${statusClass(st)}`}>{st}</span>
+      </div>
+      <div className="title">{v.data.statement}</div>
+      <div className="meta">{v.data.kind === 'contextual' ? 'Contextual pattern' : 'Rule-based'} · {fmtDate(v.t)} · {relTime(v.t, now)}<br />Evidence: {v.data.evidence.length} records · {f.versions.length > 1 ? `${f.versions.length} versions` : 'first version'}</div>
+      <span className="small b" style={{ color: 'var(--teal)' }}>Open finding →</span>
+    </button>
+  );
+}
+
+export default function Focus({ m, now, ids, hit, findingIds, onOpen }) {
+  const byId = Object.fromEntries(m.events.map((e) => [e.id, e]));
+  const pick = (layer) => ids.map((id) => byId[id]).filter((e) => e && e.layer === layer);
+  const recs = pick('record'), obs = pick('observation');
+  const cols = [
+    { k: 'MEDICAL RECORDS', c: 'var(--ink2)', b: '#8A989C', items: recs },
+    { k: 'PARENT OBSERVATIONS', c: 'var(--coral-m)', b: 'var(--coral-dot)', items: obs },
+  ];
+  return (
+    <div className="focus">
+      {cols.map((col) => (
+        <div key={col.k}>
+          <div className="fcol-h" style={{ color: col.c, borderColor: col.b }}><span>{col.k}</span><span>{col.items.length ? `${col.items.length} in focus` : ''}</span></div>
+          {col.items.slice(0, 2).map((e) => <FactCard key={e.id} e={e} now={now} hit={hit.has(e.id)} />)}
+          {col.items.length > 2 && <div className="xs muted">+{col.items.length - 2} more on the timeline</div>}
+          {!col.items.length && <div className="xs muted">Nothing in focus.</div>}
+        </div>
+      ))}
+      <div>
+        <div className="fcol-h" style={{ color: 'var(--violet-d)', borderColor: 'var(--violet)' }}><span>AGENT FINDINGS</span><span>{findingIds.length || ''}</span></div>
+        {findingIds.map((fid) => <FindingCard key={fid} m={m} fid={fid} now={now} onOpen={onOpen} />)}
+        {!findingIds.length && <div className="xs muted">No findings in focus.</div>}
+      </div>
+    </div>
+  );
+}

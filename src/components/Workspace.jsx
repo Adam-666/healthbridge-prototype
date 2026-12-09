@@ -1,0 +1,201 @@
+import { useMemo, useRef, useState } from 'react';
+import { project, openWatch, runCycle, storyNow, addMinutes } from '../client.js';
+import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
+import { fmtMonth, gapText } from '../../lib/agent/memory.js';
+import Timeline from './Timeline.jsx';
+import Focus from './Focus.jsx';
+import AgentPanel from './AgentPanel.jsx';
+import WhatChanged, { reassessments } from './WhatChanged.jsx';
+import FindingDrawer from './FindingDrawer.jsx';
+import { ReviewDialog, ParentAnswerDialog, AddEventDialog, Recap } from './Dialogs.jsx';
+
+const CONCEPTS = ['Plan', 'Observation memory', 'Provenance', 'Reassessment', 'Adaptation'];
+const G = Object.fromEntries(GUIDED.map((s, i) => [s.id, { ...s, index: i }]));
+const CLIN = { source: 'clinician', label: 'Clinician review', chain: ['Clinician'] };
+const GUIDED_TIMES = { needinfo: '2026-12-09T11:05', accept1: '2026-12-09T11:38', accept2: '2026-12-09T15:20' };
+
+function runView(run, log) {
+  if (!run) return null;
+  const trig = log.find((e) => e.id === run.data.trigger);
+  return { ...run.data, storyTime: trig?.t, retrieved: new Set(run.data.activity.flatMap((a) => a.retrieved || [])), triggerId: run.data.trigger };
+}
+
+export default function Workspace({ session, onChange, onReset }) {
+  const { log, guide, role } = session;
+  const ref = useRef(session);
+  ref.current = session;
+  const m = useMemo(() => project(log), [log]);
+  const now = storyNow(log);
+  const [live, setLive] = useState(null);
+  const [error, setError] = useState(null);
+  const [retryInput, setRetryInput] = useState(null);
+  const [zoom, setZoom] = useState('8y');
+  const [drawer, setDrawer] = useState(null);
+  const [review, setReview] = useState(null);
+  const [changed, setChanged] = useState(null);
+  const [answer, setAnswer] = useState(null);
+  const [adding, setAdding] = useState(null);
+  const [recap, setRecap] = useState(false);
+  const busy = Boolean(live?.running);
+
+  const runs = log.filter((e) => e.kind === 'run');
+  const lastRun = [...runs].reverse().find((r) => r.data.mode === 'live') || null;
+  const shown = live || runView(lastRun, log);
+  const lit = new Set([...runs.filter((r) => r.data.mode === 'live').flatMap((r) => r.data.concepts), ...(live?.concepts || [])]);
+  const step = guide.on ? GUIDED[guide.step] : null;
+  const set = (patch) => onChange({ ...session, ...patch });
+  const advance = (fromId) => { if (guide.on && GUIDED[guide.step]?.id === fromId) set({ guide: { ...guide, step: guide.step + 1 } }); };
+
+  // ---- what is in focus ----
+  const lastVersions = lastRun ? log.filter((e) => e.kind === 'finding_version' && e.data.cycle === lastRun.data.cycle) : [];
+  const focusV = live ? null : lastVersions[0] || null;
+  const fresh = new Set(live ? [] : [lastRun?.data.trigger, ...lastVersions.map((v) => v.id)].filter(Boolean));
+  const highlight = new Set(shown ? [...shown.retrieved, shown.triggerId].filter(Boolean) : []);
+  let links = [];
+  let connection = null;
+  if (focusV) {
+    const prev = log.find((e) => e.kind === 'finding_version' && e.data.finding === focusV.data.finding && e.data.version === focusV.data.version - 1);
+    const ids = focusV.data.rows && prev ? focusV.data.rows.filter((r) => prev.data.rows?.find((x) => x.key === r.key)?.status !== r.status).flatMap((r) => r.ids) : focusV.data.links || focusV.data.evidence;
+    links = ids.map((id) => [id, focusV.id]);
+    ids.forEach((id) => highlight.add(id));
+    const c = focusV.data.connected;
+    if (c) {
+      const byId = Object.fromEntries(log.map((e) => [e.id, e]));
+      connection = { text: `${fmtMonth(byId[c.from[0]].t)} parent note ↔ ${fmtMonth(byId[c.from[1]].t)} hospital report ↔ today’s prescription`, gap: c.gap || gapText(byId[c.from[0]].t, byId[c.to].t) };
+    }
+  } else if (live?.connection) {
+    links = live.connection.from.map((id) => [id, live.connection.to]);
+    const byId = Object.fromEntries(log.map((e) => [e.id, e]));
+    if (byId[live.connection.from[0]]) connection = { text: `${fmtMonth(byId[live.connection.from[0]].t)} parent note ↔ ${byId[live.connection.from[1]] ? fmtMonth(byId[live.connection.from[1]].t) : ''} hospital report ↔ today’s prescription`, gap: live.connection.gap };
+  }
+  const focusIds = live ? [...highlight] : focusV ? [...new Set([...highlight, ...focusV.data.evidence])] : [...m.records.slice(-2), ...m.observations.slice(-2)].map((e) => e.id);
+  const findingIds = live ? [...new Set(live.findings)] : m.findingOrder;
+
+  // ---- run one agent cycle, streaming real events ----
+  async function submit(input, after) {
+    setError(null); setRetryInput({ input, after });
+    const state = { running: true, cycle: '…', storyTime: input.t, plan: [], activity: [], retrieved: new Set(), concepts: [], findings: [], changes: [], understood: null };
+    setLive({ ...state });
+    const push = () => setLive({ ...state, plan: [...state.plan], activity: [...state.activity], retrieved: new Set(state.retrieved) });
+    try {
+      const created = await runCycle(ref.current.log, input, (ev) => {
+        switch (ev.type) {
+          case 'cycle_start': state.cycle = ev.cycle; state.triggerId = ev.trigger.id; break;
+          case 'understood': state.understood = ev.text; state.understood_by = ev.method; break;
+          case 'plan': state.plan = ev.items.map((i) => ({ ...i })); break;
+          case 'plan_item': state.plan = state.plan.map((p) => (p.id === ev.id ? { ...p, status: ev.status, result: ev.result } : p)); break;
+          case 'plan_add': { const i = state.plan.findIndex((p) => p.id === ev.after); state.plan.splice(i + 1, 0, ev.item); break; }
+          case 'activity': state.activity.push(ev); (ev.retrieved || []).forEach((id) => state.retrieved.add(id)); if (ev.connection) state.connection = ev.connection; break;
+          case 'concept': state.concepts.push(ev.concept); break;
+          case 'finding_version': state.findings.push(ev.finding); break;
+          case 'watch': state.changes = ev.changes; break;
+          case 'cycle_end': state.stats = ev.stats; break;
+          default: break;
+        }
+        push();
+      });
+      const cur = ref.current;
+      const next = { ...cur, guide: { ...cur.guide }, log: [...cur.log, ...created] };
+      if (after) after(next, created);
+      onChange(next);
+      setLive(null); setRetryInput(null);
+      const re = created.find((e) => e.kind === 'finding_version' && e.data.version > 1);
+      if (re) setChanged(re.id);
+    } catch (e) {
+      setLive({ ...state, running: false });
+      setError(`${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
+    }
+  }
+  const advanceIn = (stepId) => (next) => { if (next.guide.on && GUIDED[next.guide.step]?.id === stepId) next.guide = { ...next.guide, step: next.guide.step + 1 }; };
+
+  function openReview(fid, preset = {}) {
+    if (role !== 'clinician') set({ role: 'clinician' });
+    setDrawer(null); setChanged(null); setReview({ fid, preset });
+  }
+  function submitReview(data) {
+    const stepId = guide.on ? GUIDED[guide.step]?.id : null;
+    const t = GUIDED_TIMES[stepId] && ['needinfo', 'accept1', 'accept2'].includes(stepId) ? GUIDED_TIMES[stepId] : addMinutes(now, 5);
+    setReview(null);
+    submit({ kind: 'review', layer: 'decision', t, provenance: CLIN, data }, stepId ? advanceIn(stepId) : null);
+  }
+  const openQuestion = Object.values(m.infoRequests).find((r) => !r.answered);
+
+  function guideAction() {
+    switch (step?.id) {
+      case 'rx': return submit(G.rx.input, advanceIn('rx'));
+      case 'connect': return setDrawer('F1');
+      case 'needinfo': return openReview('F1', { action: 'need_info', question: 'How serious was the 2022 reaction? Was emergency treatment needed?', reason: 'Severity of the earlier reaction decides the next step.' });
+      case 'answer': set({ role: 'parent' }); return setAnswer({ question: openQuestion?.question, preset: G.answer.input.data.text, finding: 'F1', guided: true });
+      case 'whatchanged1': return setChanged(reassessments(log).slice(-1)[0]?.id);
+      case 'accept1': return openReview('F1', { action: 'accept', reason: 'Consistent with evidence. Antibiotic stopped; family advised.', record_fact: true });
+      case 'lab': return submit(G.lab.input, advanceIn('lab'));
+      case 'accept2': return openReview('F2', { action: 'accept', reason: 'Consistent with evidence: liver test normal; follow the drowsiness after the infection.' });
+      case 'recap': return setRecap(true);
+      default: return null;
+    }
+  }
+  const ACTION_LABEL = { rx: 'Add the prescription', connect: 'Open finding F1', needinfo: 'Review F1 as clinician', answer: 'Answer as the parent', whatchanged1: 'Open What changed', accept1: 'Review F1 as clinician', lab: 'Add the lab result', accept2: 'Review F2 as clinician', recap: 'Show the recap' };
+  const freeNext = ['memory', 'connect', 'whatchanged1'].includes(step?.id);
+  const recoveryDone = m.observations.some((o) => o.data.text === OPTIONAL_RECOVERY.data.text);
+
+  function addEvent(kind, data) {
+    setAdding(null);
+    const t = addMinutes(now, 10);
+    const prov = { prescription: { source: 'document', label: 'Photo of prescription', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, lab_result: { source: 'document', label: 'Lab report', chain: ['Document'] }, observation: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, diagnosis: { source: 'clinician', label: 'Clinic visit', chain: ['Clinician'] } }[kind];
+    submit({ kind, layer: kind === 'observation' ? 'observation' : 'record', t, provenance: prov, data });
+  }
+
+  return (
+    <div className="ws">
+      <div className="shell">
+        <div className="topbar">
+          <div className="brand" style={{ fontSize: 16 }}>HealthBridge <span>AI</span></div>
+          <span className="chip">Youssef, 7 · synthetic</span>
+          <span className="mono xs muted">Story time · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
+          <div style={{ flex: 1 }} />
+          <div className="concepts" aria-label="Agent behaviours observed">{CONCEPTS.map((c) => <span key={c} className={`concept${lit.has(c) ? ' on' : ''}`}>{lit.has(c) ? '✓ ' : ''}{c}</span>)}</div>
+          <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
+          <button className="btn sm" onClick={() => { if (window.confirm('Reset the demo? This clears the memory in this browser.')) onReset(); }}>Reset</button>
+        </div>
+
+        {step && (
+          <div className="guide">
+            <span className="step">STEP {guide.step + 1} OF {GUIDED.length} · {step.title.toUpperCase()}</span>
+            <span className="txt">{step.text}</span>
+            {ACTION_LABEL[step.id] && <button className="btn mint" onClick={guideAction} disabled={busy}>{ACTION_LABEL[step.id]}</button>}
+            {freeNext && <button className="btn mint" style={{ background: 'transparent', color: 'var(--mint)', border: '1px solid var(--mint)' }} onClick={() => advance(step.id)} disabled={busy}>Next</button>}
+            <button className="btn ghost" style={{ color: 'var(--dark-m)' }} onClick={() => set({ guide: { ...guide, on: false } })}>Exit guide</button>
+          </div>
+        )}
+
+        <div className="body">
+          <div className="main">
+            <Timeline m={m} now={now} zoom={zoom} setZoom={setZoom} highlight={highlight} fresh={fresh} links={links} connection={connection} onPick={(e) => (e.kind === 'finding_version' ? setDrawer(e.data.finding) : null)} />
+            <Focus m={m} now={now} ids={focusIds} hit={highlight} findingIds={findingIds.filter((f) => m.findings[f])} onOpen={setDrawer} />
+          </div>
+          <div className="side">
+            <AgentPanel run={shown} running={busy} watch={openWatch(m)} lastChanges={shown?.watch_changes || live?.changes} error={error} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)} />
+          </div>
+        </div>
+
+        <div className="eventbar">
+          <span className="small b">New information</span>
+          {[['prescription', 'Prescription'], ['lab_result', 'Lab result'], ['observation', 'Parent observation'], ['diagnosis', 'Medical report']].map(([k, l]) => (
+            <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guide.on} onClick={() => setAdding(k)}>{l}</button>
+          ))}
+          {openQuestion && !guide.on && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding })}>Answer the clinician’s question</button>}
+          <div style={{ flex: 1 }} />
+          {guide.on ? <span className="xs muted">Guided demo · use the green button above</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>Optional · 20 Dec: parent reports recovery</button>}
+        </div>
+      </div>
+      <div className="footer">Synthetic data only · not for clinical use · prototype rules are not clinically validated · memory is stored in this browser</div>
+
+      {drawer && <FindingDrawer m={m} fid={drawer} now={now} role={role} onClose={() => setDrawer(null)} onReview={(fid) => openReview(fid)} onWhatChanged={(id) => { setDrawer(null); setChanged(id); }} />}
+      {changed && <WhatChanged log={log} versionId={changed} today={DEMO_TODAY} onSelect={setChanged} onClose={() => { setChanged(null); advance('whatchanged1'); }} onReview={(fid) => openReview(fid)} />}
+      {review && <ReviewDialog m={m} fid={review.fid} preset={review.preset} busy={busy} onClose={() => setReview(null)} onSubmit={submitReview} />}
+      {answer && <ParentAnswerDialog question={answer.question} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
+      {adding && <AddEventDialog kind={adding} busy={busy} onClose={() => setAdding(null)} onSubmit={(d) => addEvent(adding, d)} />}
+      {recap && <Recap concepts={lit} recoveryDone={recoveryDone} onClose={() => { setRecap(false); set({ guide: { ...guide, on: false } }); }} onTry={() => { setRecap(false); set({ guide: { ...guide, on: false } }); setAdding('observation'); }} onRecovery={() => { setRecap(false); set({ guide: { ...guide, on: false } }); submit(OPTIONAL_RECOVERY); }} />}
+    </div>
+  );
+}
