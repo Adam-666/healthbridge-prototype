@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { loadSession, saveSession, clearSession, fetchCase } from './client.js';
 import Workspace from './components/Workspace.jsx';
+import { EmergencyView } from './components/Reports.jsx';
+import { readEmergencyHash } from './outputs.js';
 import './styles.css';
 
 const CONCEPTS = [
@@ -56,12 +58,14 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const saved = loadSession();
+  const em = readEmergencyHash(window.location.hash || '');
+  if (em) return <EmergencyView e={em} />;
 
   async function start(guided) {
     setBusy(true); setError(null);
     try {
       const log = await fetchCase();
-      const s = { log, guide: { on: guided, step: 0 }, role: 'parent', startedAt: new Date().toISOString() };
+      const s = { log, guide: { on: guided, step: 0 }, role: 'parent', view: 'home', startedAt: new Date().toISOString() };
       saveSession(s); setSession(s);
     } catch (e) { setError(`${e.message}. Please try again.`); }
     finally { setBusy(false); }

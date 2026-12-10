@@ -1,0 +1,100 @@
+// Outputs built from the same memory: the family summary, the doctor's pre-visit report and the emergency card.
+// Nothing here invents information: every line comes from a record, a parent note, a clinician decision
+// or an AI finding, and keeps that label.
+import { openWatch, latestReview, fmtDate } from '../lib/agent/memory.js';
+import { PATIENT } from '../lib/agent/case.js';
+import { displayStatus, statusClass } from './client.js';
+
+const MS_DAY = 864e5;
+const ms = (t) => new Date(t.length <= 16 ? t + ':00Z' : t).getTime();
+export const ageAt = (t) => Math.floor((ms(t) - ms(PATIENT.born + 'T00:00')) / (365.25 * MS_DAY));
+
+export function labState(d) {
+  if (d.value != null && (d.range_low != null || d.range_high != null)) {
+    if (d.range_high != null && d.value > d.range_high) return 'above range';
+    if (d.range_low != null && d.value < d.range_low) return 'below range';
+    return 'within range';
+  }
+  if (d.flag) return `flagged ${d.flag.replace('_', ' ')}`;
+  return 'not compared';
+}
+const range = (d) => d.range_text || `${d.range_low ?? ''}–${d.range_high ?? ''}`;
+
+export function summary(m, now) {
+  const conditions = m.conditions.filter((c) => !c.data.acute).map((c) => ({ id: c.id, title: c.data.title, since: c.t, source: c.provenance?.label }));
+  const acute = m.acute ? { title: m.acute.title, since: m.acute.since, resolved: m.acute.resolved } : null;
+  const allergies = m.allergies.map((a) => ({
+    id: a.id, title: a.data.title, confirmed: a.kind === 'clinical_fact', source: a.provenance?.label, t: a.t,
+    detail: a.kind === 'clinical_fact' ? `${a.data.severity || ''}`.trim() : (a.data.reaction_details || 'reaction details not recorded'),
+  }));
+  const allergyCls = new Set(m.allergies.map((a) => a.data.cls).filter(Boolean));
+  const meds = Object.values(m.meds).map((x) => {
+    const last = x.changes[x.changes.length - 1];
+    const cls = x.start?.data?.extracted?.cls;
+    return {
+      conflict: cls && allergyCls.has(cls) ? `${cls} class · matches a recorded allergy` : null,
+      name: x.drug.replace('unlisted:', ''), unlisted: x.unlisted, dose: x.dose || x.start?.data?.extracted?.frequency || '',
+      since: x.since, prescribed: x.prescribed, change: last ? `${last.data.from} → ${last.data.to} on ${fmtDate(last.t)}` : null,
+      source: x.start?.provenance?.chain?.join(' · ') || x.start?.provenance?.label || '',
+    };
+  });
+  const byTest = {};
+  for (const l of m.labs) (byTest[l.data.test] ||= []).push(l);
+  const labs = Object.entries(byTest).map(([test, list]) => {
+    const s = [...list].sort((a, b) => (a.t < b.t ? -1 : 1));
+    const last = s[s.length - 1];
+    return { test, last, history: s, state: labState(last.data), range: range(last.data) };
+  }).sort((a, b) => (a.last.t < b.last.t ? 1 : -1));
+  const findings = m.findingOrder.map((id) => {
+    const f = m.findings[id];
+    const st = displayStatus(m, id);
+    const r = latestReview(m, id);
+    return { id, statement: f.latest.data.statement, status: st, cls: statusClass(st), type: f.latest.data.type, version: f.latest.data.version, review: r && r.t >= f.latest.t ? r : null, brief: m.brief[id] || null, missing: f.latest.data.missing || [] };
+  });
+  const watch = openWatch(m);
+  const notes30 = m.observations.filter((o) => !o.data.answers && ms(now) - ms(o.t) <= 30 * MS_DAY);
+  const questions = [];
+  for (const r of Object.values(m.infoRequests)) if (!r.answered) questions.push({ q: r.question, why: `asked by the clinician about ${r.finding}` });
+  for (const f of findings) if (!['Accepted', 'Dismissed'].includes(f.status)) for (const q of f.missing) questions.push({ q, why: `missing for ${f.id}` });
+  for (const w of watch) {
+    if (w.id === 'weight') questions.push({ q: 'What is his current weight? Doses for children depend on it.', why: 'dose check could not run' });
+    if (w.id.startsWith('identify:')) questions.push({ q: `Which active ingredient is in “${w.id.slice(9).replace('unlisted:', '')}”?`, why: 'allergy check incomplete' });
+    if (w.id.startsWith('followup:')) questions.push({ q: 'Is he still sleepier than usual now the infection is better?', why: 'follow-up planned for F2' });
+    if (w.id.startsWith('identity:')) questions.push({ q: 'Does the uploaded document belong to Youssef?', why: 'identity check failed' });
+  }
+  const needs = [
+    ...findings.filter((f) => !['Accepted', 'Dismissed'].includes(f.status)).map((f) => ({ kind: 'finding', id: f.id, text: f.statement, status: f.status, cls: f.cls, urgent: /Strengthened|Needs clinician/.test(f.status) })),
+    ...watch.filter((w) => w.id.startsWith('info:') || w.id.startsWith('identity:') || w.id === 'weight' || w.id.startsWith('identify:')).map((w) => ({ kind: 'task', id: w.id, text: w.text, urgent: w.priority === 'urgent' })),
+  ].sort((a, b) => Number(b.urgent) - Number(a.urgent));
+  return { patient: PATIENT, age: ageAt(now), now, conditions, acute, allergies, meds, labs, findings, watch, notes30, questions, needs, imaging: m.imaging, documents: m.documents, weight: m.weight };
+}
+
+// What may go on the emergency card: documented or clinician-confirmed facts only.
+// An AI finding never goes on the card by itself; while a finding is open it is shown as "held for review".
+export function emergencyData(s) {
+  const held = s.findings.filter((f) => f.type === 'allergy_conflict' && !['Accepted', 'Dismissed'].includes(f.status));
+  return {
+    name: `${s.patient.name}`, dob: s.patient.born, age: s.age, sex: s.patient.sex,
+    allergies: s.allergies.map((a) => `${a.title}${a.confirmed ? ' (confirmed by clinician)' : ' (hospital report)'}`),
+    held: held.map((f) => `Possible serious reaction to amoxicillin-clavulanate · awaiting clinician review (${f.id})`),
+    conditions: s.conditions.map((c) => c.title),
+    meds: s.meds.filter((x) => !x.prescribed).map((x) => `${x.name}${x.dose ? ` · ${x.dose}` : ''}`), // long-term medicines; short prescribed courses are in the doctor report
+    weight: s.weight ? `${s.weight.data.value} ${s.weight.data.unit || 'kg'}` : 'not recorded',
+    contact: 'Parent · +971 50 000 0000 (synthetic)',
+    updated: s.now.slice(0, 10),
+  };
+}
+
+const b64url = (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export function emergencyUrl(e) {
+  const compact = { n: e.name, d: e.dob, s: e.sex, a: e.allergies, h: e.held, c: e.conditions, m: e.meds, w: e.weight, k: e.contact, u: e.updated };
+  return `${location.origin}/#e=${b64url(JSON.stringify(compact))}`;
+}
+export function readEmergencyHash(hash) {
+  if (!hash.startsWith('#e=')) return null;
+  try {
+    const s = hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
+    const c = JSON.parse(decodeURIComponent(escape(atob(s))));
+    return { name: c.n, dob: c.d, sex: c.s, allergies: c.a || [], held: c.h || [], conditions: c.c || [], meds: c.m || [], weight: c.w, contact: c.k, updated: c.u };
+  } catch { return null; }
+}
