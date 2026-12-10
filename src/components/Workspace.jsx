@@ -11,6 +11,7 @@ import { ReviewDialog, ParentAnswerDialog, AddEventDialog, Recap } from './Dialo
 import UploadDialog from './UploadDialog.jsx';
 import Home from './Home.jsx';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
+import { FhirDialog, ExecutionLog } from './Extras.jsx';
 import { summary } from '../outputs.js';
 
 const CONCEPTS = ['Plan', 'Observation memory', 'Provenance', 'Reassessment', 'Adaptation'];
@@ -43,6 +44,8 @@ export default function Workspace({ session, onChange, onReset }) {
   const [upload, setUpload] = useState(null);
   const [doctor, setDoctor] = useState(false);
   const [emergency, setEmergency] = useState(false);
+  const [fhir, setFhir] = useState(false);
+  const [logOpen, setLogOpen] = useState(false);
   const view = session.view || 'home';
   const setView = (v) => onChange({ ...ref.current, view: v });
   const s = useMemo(() => summary(m, now), [m, now]);
@@ -89,7 +92,6 @@ export default function Workspace({ session, onChange, onReset }) {
     setError(null); setRetryInput({ input, after });
     const state = { running: true, cycle: '…', storyTime: input.t, plan: [], activity: [], retrieved: new Set(), concepts: [], findings: [], changes: [], understood: null };
     setLive({ ...state });
-    if ((ref.current.view || 'home') !== 'agent') onChange({ ...ref.current, view: 'agent' });
     const push = () => setLive({ ...state, plan: [...state.plan], activity: [...state.activity], retrieved: new Set(state.retrieved) });
     try {
       const created = await runCycle(ref.current.log, input, (ev) => {
@@ -173,19 +175,29 @@ export default function Workspace({ session, onChange, onReset }) {
   return (
     <div className="ws">
       <div className="shell">
-        <div className="topbar">
-          <img src="/favicon-32.png" alt="" width="24" height="24" style={{ borderRadius: 6 }} />
-          <div className="brand" style={{ fontSize: 16 }}>HealthBridge <span>AI</span></div>
-          <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>Family view</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>How the agent thinks</button></div>
-          <span className="chip">Youssef, 7 · synthetic</span>
-          <span className="mono xs muted">Story time · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
-          <div style={{ flex: 1 }} />
-          <div className="concepts" aria-label="Agent behaviours observed">{CONCEPTS.map((c) => <span key={c} className={`concept${lit.has(c) ? ' on' : ''}`}>{lit.has(c) ? '✓ ' : ''}{c}</span>)}</div>
-          <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
-          {confirmReset
-            ? <><span className="xs muted">Clear the memory in this browser?</span><button className="btn sm primary" onClick={onReset}>Yes, reset</button><button className="btn sm" onClick={() => setConfirmReset(false)}>Cancel</button></>
-            : <button className="btn sm" onClick={() => setConfirmReset(true)}>Reset</button>}
-        </div>
+        <header className="hdr">
+          <div className="hdr1">
+            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Personal Health &amp; Medical Record Agent</div></div></div>
+            <span className="pchip"><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></span>
+            <div style={{ flex: 1 }} />
+            <button className="hbtn fhir" onClick={() => setFhir(true)} title="Export the confirmed data as an HL7 FHIR R4 bundle"><b>FHIR R4</b> interoperability-ready<span className="xs">UAE NABIDH ecosystem</span></button>
+            <button className="hbtn" onClick={() => setLogOpen(true)}><b>Execution log</b><span className="xs">audit trail</span></button>
+            <button className="hbtn sos" onClick={() => setEmergency(true)}><b>Emergency card</b><span className="xs">&amp; QR</span></button>
+            {confirmReset
+              ? <span className="resetq"><span className="xs">Clear the memory in this browser?</span><button className="btn sm primary" onClick={onReset}>Yes, reset</button><button className="btn sm" onClick={() => setConfirmReset(false)}>Cancel</button></span>
+              : <button className="hbtn" onClick={() => setConfirmReset(true)}><b>Reset demo</b><span className="xs">start again</span></button>}
+          </div>
+          <div className="mission">Medical information is scattered across reports, prescriptions, visits and what parents notice at home. HealthBridge unifies it into one continuously updated picture of the child — and prepares the family and the doctor for every visit.</div>
+          <div className="disclaimer">⚠ <b>AI medical assistant</b> — for clinical decision support only. Not a substitute for professional medical advice. Synthetic patient.</div>
+          <div className="topbar">
+            <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>Family view</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>How the agent thinks</button></div>
+            <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
+            <span className="mono xs muted">Story time · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
+            <div style={{ flex: 1 }} />
+            <span className="xs muted">Agent behaviours seen so far:</span>
+            <div className="concepts" aria-label="Agent behaviours observed">{CONCEPTS.map((c) => <span key={c} className={`concept${lit.has(c) ? ' on' : ''}`}>{lit.has(c) ? '✓ ' : ''}{c}</span>)}</div>
+          </div>
+        </header>
 
         {step && (
           <div className="guide">
@@ -198,7 +210,7 @@ export default function Workspace({ session, onChange, onReset }) {
         )}
 
         {view === 'home' ? (
-          <Home s={s} m={m} now={now} role={role} lastRun={lastRun}
+          <Home s={s} m={m} now={now} role={role} lastRun={lastRun} live={live} error={error} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
             onNote={() => setAdding('observation')} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
@@ -227,7 +239,7 @@ export default function Workspace({ session, onChange, onReset }) {
         </div>
         </>)}
       </div>
-      <div className="footer">Synthetic data only · not for clinical use · prototype rules are not clinically validated · memory is stored in this browser</div>
+      <div className="footer foot2"><span>HealthBridge AI · demo environment · synthetic data · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser</span><span>Built with pediatric medication-safety and human-oversight principles</span></div>
 
       {drawer && <FindingDrawer m={m} fid={drawer} now={now} role={role} onClose={() => setDrawer(null)} onReview={(fid) => openReview(fid)} onWhatChanged={(id) => { setDrawer(null); setChanged(id); }} />}
       {changed && <WhatChanged log={log} versionId={changed} today={DEMO_TODAY} onSelect={setChanged} onClose={() => { setChanged(null); advance('whatchanged1'); }} onReview={(fid) => openReview(fid)} />}
@@ -236,6 +248,8 @@ export default function Workspace({ session, onChange, onReset }) {
       {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided)} />}
       {doctor && <DoctorReport s={s} onClose={() => setDoctor(false)} />}
       {emergency && <EmergencyCard s={s} onClose={() => setEmergency(false)} />}
+      {fhir && <FhirDialog m={m} onClose={() => setFhir(false)} />}
+      {logOpen && <ExecutionLog log={log} onClose={() => setLogOpen(false)} />}
       {adding && <AddEventDialog kind={adding} busy={busy} onClose={() => setAdding(null)} onSubmit={(d) => addEvent(adding, d)} />}
       {recap && <Recap concepts={lit} recoveryDone={recoveryDone} onClose={() => { setRecap(false); set({ guide: { ...guide, on: false } }); }} onTry={() => { setRecap(false); set({ guide: { ...guide, on: false } }); setAdding('observation'); }} onRecovery={() => { setRecap(false); set({ guide: { ...guide, on: false } }); submit(OPTIONAL_RECOVERY); }} />}
     </div>

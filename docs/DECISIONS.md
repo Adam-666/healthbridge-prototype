@@ -45,3 +45,15 @@ Key question to answer: why HealthBridge is an AI agent and not "ChatGPT on top 
 1. Simpler parent-facing view (old prototype's clarity); the full agent view stays one click away.
 2. Pre-visit doctor brief (print/PDF), emergency report, printable emergency card with a real QR.
 3. Arabic / English with RTL.
+
+## Competition framing (from the old prototype header, kept on every screen)
+- Brand line "Personal Health & Medical Record Agent"; patient chip "Youssef, 7y — Epilepsy & medication allergy · ID HB-PED-2026-0148".
+- Mission line: scattered medical information unified into one continuously updated picture, preparing family and doctor for every visit.
+- Disclaimer: AI medical assistant for clinical decision support only, not a substitute for professional medical advice.
+- FHIR R4 interoperability: real FHIR R4 Bundle export (Patient, AllergyIntolerance, Condition, MedicationStatement, Observation) with provenance; AI findings are not exported as clinical data. Designed for UAE exchanges (NABIDH accepts HL7 and FHIR R4); live connection is roadmap.
+- Execution log (audit trail) of every agent cycle; Emergency card & QR; Reset demo; footer with demo / not-for-clinical-use and human-oversight line.
+
+## Family view behaviour
+- Parents stay in the Family view when they upload or write a note; the agent's plan and progress show live in "Latest from the agent". "How the agent thinks" is one click away.
+- In the guided demo, the view switches to the agent view at the Connect step to show the link across time.
+- Timeline: legend, labels when zoomed (1 year / 30 days), click any mark or cluster to see the items.

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { fmtDate, relTime, titleOf, provText } from '../client.js';
 import { gapText } from '../../lib/agent/memory.js';
 
@@ -24,7 +24,26 @@ function ticks(zoom, w) {
   return out.filter((t) => t.x >= w.start && t.x <= w.end);
 }
 
+const SHORT = {
+  lab_result: (d) => `${d.test} ${d.value_text ?? d.value}`,
+  prescription: (d) => `Rx ${d.extracted?.generic || d.extracted?.medicine || ''}`.trim(),
+  observation: (d) => (d.answers ? 'parent answer' : `“${d.text.split(/\s+/).slice(0, 3).join(' ')}…”`),
+  allergy: (d) => d.title,
+  clinical_fact: () => 'allergy confirmed',
+  condition: (d) => d.title.split(' ').slice(-1)[0],
+  medication_start: (d) => `${d.drug} start`,
+  dose_change: (d) => `${d.drug} dose ↑`,
+  diagnosis: (d) => d.title.split(' (')[0],
+  imaging: (d) => d.title,
+  birth: () => 'birth',
+  finding_version: (d) => `${d.finding} v${d.version}`,
+  review: (d) => `${d.finding} ${d.action.replace('_', ' ')}`,
+};
+export const shortOf = (e) => (SHORT[e.kind] ? SHORT[e.kind](e.data) : e.kind);
+
 export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, links, connection, onPick }) {
+  const [picked, setPicked] = useState(null);
+  const pick = (list) => { if (list.length === 1 && list[0].kind === 'finding_version') { onPick(list[0]); return; } setPicked(list); };
   const w = windowFor(zoom, now);
   const pct = (t) => ((ms(t) - w.start) / (w.end - w.start)) * 100;
   const lanes = {
@@ -68,7 +87,7 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
               {lines.map((l, i) => <line key={i} x1={`${l.a.x}%`} y1={l.a.y} x2={`${l.b.x}%`} y2={l.b.y} stroke="#C2410C" strokeWidth="2" strokeDasharray="5 4" />)}
             </svg>
             {LANES.map((lane) => (
-              <Lane key={lane.key} lane={lane} r={rendered[lane.key]} highlight={highlight} fresh={fresh} now={now} onPick={onPick} />
+              <Lane key={lane.key} lane={lane} r={rendered[lane.key]} highlight={highlight} fresh={fresh} now={now} onPick={pick} labels={zoom !== '8y'} />
             ))}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'var(--lw) minmax(0,1fr)' }}>
@@ -80,6 +99,20 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
           </div>
         </div>
       </div>
+      <div className="tlhint xs muted"><span className="lg rec" /> medical record <span className="lg obs" /> parent note <span className="lg find" /> AI finding <span className="lg dec" /> clinician decision · numbers are several items close together · <b>click any mark to see it</b>{zoom === '8y' ? ' · zoom in to read labels' : ''}</div>
+      {picked && (
+        <div className="picked">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><b className="small">{picked.length > 1 ? `${picked.length} items close together` : 'Selected item'}</b><div style={{ flex: 1 }} /><button className="btn sm" aria-label="Close" onClick={() => setPicked(null)}>×</button></div>
+          {picked.map((e) => (
+            <div key={e.id} className="pitem">
+              <span className={`prov ${e.provenance?.source}`}>{e.kind === 'finding_version' ? 'AI finding' : e.kind === 'review' ? 'Clinician decision' : e.kind === 'observation' ? 'Parent note' : 'Record'}</span>{' '}
+              <span className="small">{titleOf(e)}</span>
+              <div className="xs muted">{fmtDate(e.t)} · {relTime(e.t, now)} · {provText(e) || e.provenance?.label}{e.provenance?.label && provText(e) !== e.provenance?.label ? ` · ${e.provenance.label}` : ''}</div>
+              {e.kind === 'finding_version' && <button className="btn ghost sm" onClick={() => onPick(e)}>Open finding →</button>}
+            </div>
+          ))}
+        </div>
+      )}
       {connection && (
         <div className="connect-note"><b>Connected across time:</b> {connection.text} · <b>{connection.gap} apart</b>. The information already existed. The agent connected it.</div>
       )}
@@ -87,16 +120,16 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
   );
 }
 
-function Lane({ lane, r, highlight, fresh, now, onPick }) {
+function Lane({ lane, r, highlight, fresh, now, onPick, labels }) {
   const cls = lane.key;
   return (
     <>
       <div className="lane-label" style={{ color: lane.color }}>{lane.label}</div>
       <div className="lane">
         {r.groups.map((g, i) => {
-          if (g.length === 1) return <Dot key={g[0].e.id} it={g[0]} cls={cls} now={now} onPick={onPick} />;
+          if (g.length === 1) return <Dot key={g[0].e.id} it={g[0]} cls={cls} now={now} onPick={onPick} small={labels} up={i % 2 === 1} />;
           const x = g.reduce((s, it) => s + it.x, 0) / g.length;
-          return <button key={i} className={`cluster ${cls}`} style={{ left: `${x}%` }} title={g.map((it) => `${fmtDate(it.e.t)} · ${titleOf(it.e)}`).join('\n')} onClick={() => onPick(g[g.length - 1].e)}>{g.length}</button>;
+          return <button key={i} className={`cluster ${cls}`} style={{ left: `${x}%` }} title={g.map((it) => `${fmtDate(it.e.t)} · ${titleOf(it.e)}`).join('\n')} onClick={() => onPick(g.map((it) => it.e))}>{g.length}</button>;
         })}
         {r.solo.map((it) => <Dot key={it.e.id} it={it} cls={cls} now={now} onPick={onPick} hit={highlight.has(it.e.id)} isNew={fresh.has(it.e.id)} label />)}
       </div>
@@ -104,14 +137,15 @@ function Lane({ lane, r, highlight, fresh, now, onPick }) {
   );
 }
 
-function Dot({ it, cls, now, onPick, hit, isNew, label }) {
+function Dot({ it, cls, now, onPick, hit, isNew, label, small, up }) {
   const e = it.e;
   const shape = e.kind === 'review' ? 'dec' : cls;
   const tip = `${fmtDate(e.t)} · ${relTime(e.t, now)}\n${titleOf(e)}\n${provText(e)}`;
   const short = cls === 'find' ? (e.kind === 'review' ? 'decision' : `${e.data.finding} v${e.data.version}`) : `${fmtDate(e.t).replace(/^\d+ /, '')} · ${e.provenance?.label?.toLowerCase() || ''}`;
   return (
     <>
-      <button className={`dot ${shape}${hit ? ' hit' : ''}${isNew ? ' new' : ''}`} style={{ left: `${it.x}%` }} title={tip} aria-label={tip} onClick={() => onPick(e)} />
+      <button className={`dot ${shape}${hit ? ' hit' : ''}${isNew ? ' new' : ''}`} style={{ left: `${it.x}%` }} title={tip} aria-label={tip} onClick={() => onPick([e])} />
+      {small && !(label && (hit || isNew)) && it.x < 94 && <span className={`slabel${up ? ' up' : ''}`} style={{ left: `${it.x}%`, transform: it.x > 88 ? 'translateX(-100%)' : it.x < 8 ? 'none' : 'translateX(-50%)' }}>{shortOf(e)}</span>}
       {label && (hit || isNew) && <span className="dlabel" style={{ left: `${it.x}%`, top: cls === 'obs' ? 42 : 2, transform: it.x > 82 ? 'translateX(-100%)' : it.x < 12 ? 'none' : 'translateX(-50%)' }}>{short}</span>}
     </>
   );

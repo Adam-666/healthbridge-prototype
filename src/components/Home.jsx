@@ -2,7 +2,7 @@ import { fmtDate, relTime, titleOf } from '../client.js';
 
 const KIND_LABEL = { lab_result: 'Lab result', prescription: 'Prescription', observation: 'Parent note', diagnosis: 'Diagnosis', imaging: 'Imaging report', allergy: 'Allergy', clinical_fact: 'Confirmed by clinician', dose_change: 'Dose change', medication_start: 'Medicine started', condition: 'Condition' };
 
-export default function Home({ s, m, now, lastRun, role, onUpload, onNote, onDoctor, onEmergency, onAgent, onOpenFinding, onAnswer, onReview }) {
+export default function Home({ s, m, now, lastRun, live, error, onRetry, role, onUpload, onNote, onDoctor, onEmergency, onAgent, onOpenFinding, onAnswer, onReview }) {
   const recent = [...m.records, ...m.observations].filter((e) => e.kind !== 'birth').sort((a, b) => (a.t < b.t ? 1 : a.t > b.t ? -1 : b.seq - a.seq)).slice(0, 6);
   const openQ = Object.values(m.infoRequests).find((r) => !r.answered);
   const lr = lastRun?.data;
@@ -47,14 +47,27 @@ export default function Home({ s, m, now, lastRun, role, onUpload, onNote, onDoc
       </div>
 
       <div className="hcol">
-        <section className="hcard agentcard">
-          <div className="hh"><h3>Latest from the agent</h3>{lr && <span className="mono xs muted">cycle #{lr.cycle}</span>}</div>
-          {!lr || lr.mode !== 'live'
-            ? <div className="small muted">When you add a document or a note, the agent plans, looks back through the memory, reassesses its findings and tells you what changed.</div>
+        <section className={`hcard agentcard${live?.running ? ' working' : ''}`}>
+          <div className="hh"><h3>{live?.running ? 'The agent is working…' : 'Latest from the agent'}</h3>{(live || lr) && <span className="mono xs muted">cycle #{live ? live.cycle : lr.cycle}</span>}</div>
+          {error && <div className="banner err">{error} <button className="btn sm" onClick={onRetry}>Retry</button></div>}
+          {live ? (
+            <>
+              {live.understood && <div className="small"><b>It understood:</b> {live.understood}</div>}
+              <div className="lplan">
+                {live.plan.filter((p) => p.status !== 'skipped').map((p) => (
+                  <div key={p.id} className={`lpi ${p.status}`}><span className="ic">{{ pending: '○', running: '◐', done: '✓', blocked: '⚠' }[p.status] || '–'}</span><span>{p.label}{p.source === 'ai' && <span className="tag ai" style={{ marginLeft: 4 }}>AI</span>}{p.result && (p.status === 'done' || p.status === 'blocked') ? <span className="muted"> — {p.result}</span> : null}</span></div>
+                ))}
+                {!live.plan.length && <div className="small muted">Reading the new information and making a plan…</div>}
+              </div>
+              {live.activity.slice(-2).map((a, i) => <div key={i} className={`small${a.highlight ? ' hl' : ''}`}><span className="mono xs muted">+{(a.t_ms / 1000).toFixed(1)}s</span> {a.text}</div>)}
+            </>
+          ) : !lr || lr.mode !== 'live'
+            ? <div className="small muted">When you add a document or a note, the agent makes a plan, looks back through the memory, reassesses its findings and tells you what changed.</div>
             : (
               <>
                 <div className="small"><b>It understood:</b> {lr.understood}</div>
                 <div className="small"><b>It checked:</b> {lr.plan.filter((p) => p.status !== 'skipped').map((p) => p.label.toLowerCase()).join(' · ')}</div>
+                {lr.activity.filter((a) => a.highlight).slice(0, 2).map((a, i) => <div key={i} className="small hl">{a.text}</div>)}
                 <div className="small"><b>Result:</b> {lr.findings.length ? `${lr.findings.join(', ')} ${lr.findings.length > 1 ? 'were' : 'was'} created or updated` : 'no finding changed'}{lr.watch_changes.length ? ` · next actions: ${lr.watch_changes.filter((c) => c.op === 'open').length} added, ${lr.watch_changes.filter((c) => c.op === 'close').length} closed` : ''}.</div>
               </>
             )}
