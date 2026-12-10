@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { fmtDate } from '../client.js';
 
 const ICON = { pending: '○', running: '◐', done: '✓', blocked: '⚠', skipped: '–' };
-const sec = (ms) => `+${(ms / 1000).toFixed(1)} s`;
+import { runTime as sec } from '../client.js';
 
 export default function AgentPanel({ run, running, watch, lastChanges, error, onRetry }) {
   const [tech, setTech] = useState(false);

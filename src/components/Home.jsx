@@ -1,4 +1,4 @@
-import { fmtDate, relTime, titleOf } from '../client.js';
+import { fmtDate, relTime, titleOf, runTime } from '../client.js';
 
 const KIND_LABEL = { lab_result: 'Lab result', prescription: 'Prescription', observation: 'Parent note', diagnosis: 'Diagnosis', imaging: 'Imaging report', allergy: 'Allergy', clinical_fact: 'Confirmed by clinician', dose_change: 'Dose change', medication_start: 'Medicine started', condition: 'Condition' };
 
@@ -59,7 +59,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
                 ))}
                 {!live.plan.length && <div className="small muted">Reading the new information and making a plan…</div>}
               </div>
-              {live.activity.slice(-2).map((a, i) => <div key={i} className={`small${a.highlight ? ' hl' : ''}`}><span className="mono xs muted">+{(a.t_ms / 1000).toFixed(1)}s</span> {a.text}</div>)}
+              {live.activity.slice(-2).map((a, i) => <div key={i} className={`small${a.highlight ? ' hl' : ''}`}><span className="mono xs muted">{runTime(a.t_ms)}</span> {a.text}</div>)}
             </>
           ) : !lr || lr.mode !== 'live'
             ? <div className="small muted">When you add a document or a note, the agent makes a plan, looks back through the memory, reassesses its findings and tells you what changed.</div>

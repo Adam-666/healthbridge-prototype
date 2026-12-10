@@ -42,6 +42,8 @@ export async function runCycle(log, input, onEvent) {
   return created;
 }
 
+export const runTime = (ms) => (ms < 1000 ? `+${Math.round(ms)} ms` : `+${(ms / 1000).toFixed(1)} s`);
+
 export const storyNow = (log) => log.reduce((mx, e) => (e.t > mx ? e.t : mx), '2026-12-09T10:00');
 export const addMinutes = (t, n) => { const d = new Date(t + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + n); return d.toISOString().slice(0, 16); };
 
