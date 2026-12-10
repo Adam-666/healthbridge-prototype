@@ -2,7 +2,7 @@
 // The server is stateless: the patient's memory lives in the visitor's browser and is sent with each request.
 import { runCycle } from '../lib/agent/cycle.js';
 
-const KINDS = new Set(['prescription', 'lab_result', 'observation', 'review', 'diagnosis']);
+const KINDS = new Set(['prescription', 'lab_result', 'observation', 'review', 'diagnosis', 'document']);
 const MAX_LOG = 600;
 
 function readBody(req) {
@@ -23,6 +23,10 @@ export default async function handler(req, res) {
     res.status(400).json({ error: 'invalid request' }); return;
   }
   if (input.data?.text && String(input.data.text).length > 600) { res.status(400).json({ error: 'text too long' }); return; }
+  if (input.kind === 'document') {
+    const d = input.data?.document;
+    if (!d || typeof d !== 'object' || JSON.stringify(d).length > 40000 || (d.medicines || []).length > 12 || (d.lab_tests || []).length > 40) { res.status(400).json({ error: 'invalid document' }); return; }
+  }
 
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');

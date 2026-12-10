@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { displayStatus } from '../client.js';
 
-function Modal({ title, onClose, children, narrow = true }) {
+export function Modal({ title, onClose, children, narrow = true }) {
   return (
     <div className="scrim" onClick={onClose}>
       <div className={`modal${narrow ? ' narrow' : ''}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>

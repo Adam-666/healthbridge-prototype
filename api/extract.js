@@ -1,0 +1,31 @@
+// Reads one uploaded document with the vision model. The key stays on the server.
+// Nothing is stored here: the result goes back to the browser for the parent to confirm.
+import { readDocument } from '../lib/agent/reader.js';
+
+const MAX_IMAGES = 3;
+const MAX_IMAGE_CHARS = 1_400_000; // ~1 MB per page after base64
+const IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function readBody(req) {
+  if (req.body && typeof req.body === 'object') return Promise.resolve(req.body);
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (c) => { raw += c; if (raw.length > 4_400_000) reject(new Error('too large')); });
+    req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch (e) { reject(e); } });
+  });
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+  let body;
+  try { body = await readBody(req); } catch { res.status(413).json({ error: 'The file is too large. Try a smaller photo.' }); return; }
+  const images = Array.isArray(body?.images) ? body.images : [];
+  if (!images.length || images.length > MAX_IMAGES || images.some((u) => typeof u !== 'string' || u.length > MAX_IMAGE_CHARS || !IMG.test(u))) {
+    res.status(400).json({ error: 'Send 1 to 3 page images (JPEG, PNG or WebP).' }); return;
+  }
+  const pdfText = typeof body.pdfText === 'string' ? body.pdfText.slice(0, 8000) : '';
+  const out = await readDocument({ images, pdfText });
+  res.setHeader('Cache-Control', 'no-store');
+  if (!out.ok) { res.status(502).json({ error: out.error, model: out.model, ms: out.ms }); return; }
+  res.status(200).json(out);
+}

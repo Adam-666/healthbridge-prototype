@@ -55,8 +55,10 @@ export function provText(e) {
 export function titleOf(e) {
   const d = e.data;
   switch (e.kind) {
-    case 'lab_result': return `${d.test} ${d.value} ${d.unit} · report range ${d.range_low}–${d.range_high}`;
-    case 'prescription': return `New prescription: ${d.extracted?.generic || 'medicine'}`;
+    case 'lab_result': return `${d.quarantined ? '[set aside] ' : ''}${d.test_as_written || d.test} ${d.value_text ?? d.value} ${d.unit} · report range ${d.range_text || `${d.range_low}–${d.range_high}`}`;
+    case 'prescription': return `${d.quarantined ? '[set aside] ' : ''}Prescription: ${d.extracted?.generic || d.extracted?.medicine || 'medicine'}${d.extracted?.dose ? ` · ${d.extracted.dose}` : ''}`;
+    case 'imaging': return `${d.quarantined ? '[set aside] ' : ''}${d.title}${d.impression ? ` · “${d.impression.slice(0, 90)}”` : ''}`;
+    case 'document': return `Uploaded ${({ prescription: 'prescription', lab_report: 'lab report', imaging_report: 'imaging report' })[d.document?.document_type] || 'document'}${d.file_name ? `: ${d.file_name}` : ''}`;
     case 'observation': return `“${d.text}”`;
     case 'finding_version': return d.statement;
     case 'review': return `${d.finding}: ${d.action.replace('_', ' ')} · “${d.reason}”`;
@@ -67,6 +69,7 @@ export function titleOf(e) {
 export function factStatus(e) {
   if (e.kind === 'observation') return 'Reported';
   if (e.kind === 'clinical_fact') return 'Confirmed';
+  if (e.data.quarantined) return 'Set aside · identity unconfirmed';
   return e.data.status || 'Documented';
 }
 

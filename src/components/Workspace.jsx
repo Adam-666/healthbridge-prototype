@@ -8,6 +8,7 @@ import AgentPanel from './AgentPanel.jsx';
 import WhatChanged, { reassessments } from './WhatChanged.jsx';
 import FindingDrawer from './FindingDrawer.jsx';
 import { ReviewDialog, ParentAnswerDialog, AddEventDialog, Recap } from './Dialogs.jsx';
+import UploadDialog from './UploadDialog.jsx';
 
 const CONCEPTS = ['Plan', 'Observation memory', 'Provenance', 'Reassessment', 'Adaptation'];
 const G = Object.fromEntries(GUIDED.map((s, i) => [s.id, { ...s, index: i }]));
@@ -35,6 +36,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const [changed, setChanged] = useState(null);
   const [answer, setAnswer] = useState(null);
   const [adding, setAdding] = useState(null);
+  const [upload, setUpload] = useState(null);
   const [recap, setRecap] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const busy = Boolean(live?.running);
@@ -123,21 +125,31 @@ export default function Workspace({ session, onChange, onReset }) {
 
   function guideAction() {
     switch (step?.id) {
-      case 'rx': return submit(G.rx.input, advanceIn('rx'));
+      case 'rx': return setUpload({ preset: 'rx-augmentin-youssef.jpg', guided: 'rx' });
       case 'connect': return setDrawer('F1');
       case 'needinfo': return openReview('F1', { action: 'need_info', question: 'How serious was the 2022 reaction? Was emergency treatment needed?', reason: 'Severity of the earlier reaction decides the next step.' });
       case 'answer': set({ role: 'parent' }); return setAnswer({ question: openQuestion?.question, preset: G.answer.input.data.text, finding: 'F1', guided: true });
       case 'whatchanged1': return setChanged(reassessments(log).slice(-1)[0]?.id);
       case 'accept1': return openReview('F1', { action: 'accept', reason: 'Consistent with evidence. Antibiotic stopped; family advised.', record_fact: true });
-      case 'lab': return submit(G.lab.input, advanceIn('lab'));
+      case 'lab': return setUpload({ preset: 'lab-liver-youssef.pdf', guided: 'lab' });
       case 'accept2': return openReview('F2', { action: 'accept', reason: 'Consistent with evidence: liver test normal; follow the drowsiness after the infection.' });
       case 'recap': return setRecap(true);
       default: return null;
     }
   }
-  const ACTION_LABEL = { rx: 'Add the prescription', connect: 'Open finding F1', needinfo: 'Review F1 as clinician', answer: 'Answer as the parent', whatchanged1: 'Open What changed', accept1: 'Review F1 as clinician', lab: 'Add the lab result', accept2: 'Review F2 as clinician', recap: 'Show the recap' };
+  const ACTION_LABEL = { rx: 'Upload the prescription photo', connect: 'Open finding F1', needinfo: 'Review F1 as clinician', answer: 'Answer as the parent', whatchanged1: 'Open What changed', accept1: 'Review F1 as clinician', lab: 'Upload the lab report (PDF)', accept2: 'Review F2 as clinician', recap: 'Show the recap' };
   const freeNext = ['memory', 'connect', 'whatchanged1'].includes(step?.id);
   const recoveryDone = m.observations.some((o) => o.data.text === OPTIONAL_RECOVERY.data.text);
+
+  function addDocument(data, guidedId) {
+    setUpload(null);
+    const type = data.document.document_type;
+    const label = { prescription: 'Photo of prescription', lab_report: 'Lab report', imaging_report: 'Imaging report' }[type] || 'Uploaded document';
+    const prov = { source: 'document', label, chain: ['Document', 'AI-extracted', data.edited ? 'Parent-corrected' : 'Parent-confirmed'] };
+    const t = guidedId ? G[guidedId].input.t : addMinutes(now, 10);
+    submit({ kind: 'document', layer: 'record', t, provenance: prov, data }, guidedId ? advanceIn(guidedId) : null);
+  }
+  function typedFallback(guidedId) { setUpload(null); submit(G[guidedId].input, advanceIn(guidedId)); }
 
   function addEvent(kind, data) {
     setAdding(null);
@@ -183,6 +195,7 @@ export default function Workspace({ session, onChange, onReset }) {
 
         <div className="eventbar">
           <span className="small b">New information</span>
+          <button className="btn sm upload" disabled={busy || guide.on} onClick={() => setUpload({})}>Upload document</button>
           {[['prescription', 'Prescription'], ['lab_result', 'Lab result'], ['observation', 'Parent observation'], ['diagnosis', 'Medical report']].map(([k, l]) => (
             <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guide.on} onClick={() => setAdding(k)}>{l}</button>
           ))}
@@ -197,6 +210,7 @@ export default function Workspace({ session, onChange, onReset }) {
       {changed && <WhatChanged log={log} versionId={changed} today={DEMO_TODAY} onSelect={setChanged} onClose={() => { setChanged(null); advance('whatchanged1'); }} onReview={(fid) => openReview(fid)} />}
       {review && <ReviewDialog m={m} fid={review.fid} preset={review.preset} busy={busy} onClose={() => setReview(null)} onSubmit={submitReview} />}
       {answer && <ParentAnswerDialog question={answer.question} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
+      {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided)} />}
       {adding && <AddEventDialog kind={adding} busy={busy} onClose={() => setAdding(null)} onSubmit={(d) => addEvent(adding, d)} />}
       {recap && <Recap concepts={lit} recoveryDone={recoveryDone} onClose={() => { setRecap(false); set({ guide: { ...guide, on: false } }); }} onTry={() => { setRecap(false); set({ guide: { ...guide, on: false } }); setAdding('observation'); }} onRecovery={() => { setRecap(false); set({ guide: { ...guide, on: false } }); submit(OPTIONAL_RECOVERY); }} />}
     </div>
