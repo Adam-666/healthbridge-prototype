@@ -80,6 +80,7 @@ export async function readOnServer(prepared) {
 export const SAMPLES = [
   { group: 'story', file: 'rx-augmentin-youssef.jpg', name: 'Youssef’s new prescription', note: 'Photo · synthetic', type: 'prescription' },
   { group: 'story', file: 'lab-liver-youssef.pdf', name: 'Youssef’s repeat liver test', note: 'PDF · synthetic', type: 'lab_report' },
+  { group: 'real', file: 'rx-kids-hospital-real.jpg', name: 'Real children’s prescription', note: 'Handwritten · Augmentin · names hidden', type: 'prescription' },
   { group: 'real', file: 'rx-handwritten-sample.jpg', name: 'Handwritten prescription', note: 'Arabic + English · name hidden', type: 'prescription' },
   { group: 'real', file: 'lab-report-sample.jpg', name: 'Lab report', note: 'Real layout · adult patient', type: 'lab_report' },
   { group: 'real', file: 'ct-report-sample.jpg', name: 'CT report', note: 'Real layout · name hidden', type: 'imaging_report' },
