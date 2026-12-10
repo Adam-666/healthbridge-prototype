@@ -20,7 +20,7 @@ function Welcome({ onStart, busy, error, hasSession, onContinue }) {
         </div>
         <div className="whero">
           <div style={{ flex: '1 1 460px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="eyebrow">BEYOND RECORDS · AN AI AGENT THAT REMEMBERS, CONNECTS AND PROTECTS</div>
+            <div className="eyebrow">BEYOND RECORDS · AN AI AGENT THAT REMEMBERS, CONNECTS AND HELPS IDENTIFY POTENTIAL RISKS</div>
             <h1>It remembers a child’s health story — and connects the past to what happens today.</h1>
             <p className="voice">“I keep your child’s health story — documents, prescriptions and what you notice at home. When something new arrives, I connect it to the past, flag possible medication risks, and show the doctor what changed and why. The doctor decides.”</p>
             <p style={{ margin: 0, fontSize: 15, color: 'var(--ink2)' }}>A health record only stores. HealthBridge reads, plans, looks back, reassesses its own findings and adapts what happens next — with every step visible and every source shown.</p>
