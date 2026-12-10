@@ -131,7 +131,7 @@ function Lane({ lane, r, highlight, fresh, now, onPick, labels }) {
           const x = g.reduce((s, it) => s + it.x, 0) / g.length;
           return <button key={i} className={`cluster ${cls}`} style={{ left: `${x}%` }} title={g.map((it) => `${fmtDate(it.e.t)} · ${titleOf(it.e)}`).join('\n')} onClick={() => onPick(g.map((it) => it.e))}>{g.length}</button>;
         })}
-        {r.solo.map((it) => <Dot key={it.e.id} it={it} cls={cls} now={now} onPick={onPick} hit={highlight.has(it.e.id)} isNew={fresh.has(it.e.id)} label />)}
+        {r.solo.map((it, i) => <Dot key={it.e.id} it={it} cls={cls} now={now} onPick={onPick} hit={highlight.has(it.e.id)} isNew={fresh.has(it.e.id)} label={!r.solo.slice(0, i).some((o) => Math.abs(o.x - it.x) < 6)} />)}
       </div>
     </>
   );
