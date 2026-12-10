@@ -125,7 +125,7 @@ export default function Workspace({ session, onChange, onReset }) {
 
   function guideAction() {
     switch (step?.id) {
-      case 'rx': return setUpload({ preset: 'rx-augmentin-youssef.jpg', guided: 'rx' });
+      case 'rx': return setUpload({ preset: 'rx-youssef-handwritten.jpg', guided: 'rx' });
       case 'connect': return setDrawer('F1');
       case 'needinfo': return openReview('F1', { action: 'need_info', question: 'How serious was the 2022 reaction? Was emergency treatment needed?', reason: 'Severity of the earlier reaction decides the next step.' });
       case 'answer': set({ role: 'parent' }); return setAnswer({ question: openQuestion?.question, preset: G.answer.input.data.text, finding: 'F1', guided: true });

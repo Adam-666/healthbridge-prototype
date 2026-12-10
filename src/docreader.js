@@ -78,7 +78,8 @@ export async function readOnServer(prepared) {
 }
 
 export const SAMPLES = [
-  { group: 'story', file: 'rx-augmentin-youssef.jpg', name: 'Youssef’s new prescription', note: 'Photo · synthetic', type: 'prescription' },
+  { group: 'story', file: 'rx-youssef-handwritten.jpg', name: 'Youssef’s new prescription', note: 'Handwritten photo · synthetic', type: 'prescription' },
+  { group: 'story', file: 'rx-augmentin-youssef.jpg', name: 'Same prescription, typed', note: 'Printed form · synthetic', type: 'prescription' },
   { group: 'story', file: 'lab-liver-youssef.pdf', name: 'Youssef’s repeat liver test', note: 'PDF · synthetic', type: 'lab_report' },
   { group: 'real', file: 'rx-kids-hospital-real.jpg', name: 'Real children’s prescription', note: 'Handwritten · Augmentin · names hidden', type: 'prescription' },
   { group: 'real', file: 'rx-handwritten-sample.jpg', name: 'Handwritten prescription', note: 'Arabic + English · name hidden', type: 'prescription' },
