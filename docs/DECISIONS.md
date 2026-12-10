@@ -1,0 +1,47 @@
+# HealthBridge AI — approved decisions (keep when simplifying)
+
+Competition: Dubai Create AI Agents Championship. Deliverables: prototype URL, pitch deck, 6-minute video.
+Key question to answer: why HealthBridge is an AI agent and not "ChatGPT on top of medical files".
+
+## Agent behaviour that must stay visible
+- Cycle: Persistent memory → Understand → Plan → New info → Retrieve → Connect → Findings → Reassess → Adapt → Explain / Human review.
+- Five concepts, lit only by real server events: Plan, Observation memory, Provenance, Reassessment, Adaptation.
+- The plan is shown in full before acting. Core items come from rules; the LLM may add contextual items, shown with an AI badge.
+- Every activity line comes from a real execution event with its run time. Nothing is simulated.
+- Execution time (run time) is kept separate from clinical (story) time.
+- "What changed" is the centerpiece, with two tracks: how the finding changed, and how the agent's next action changed.
+
+## Facts, findings, provenance
+- Fact vs AI finding is always visually distinct.
+- Provenance badges: Parent-provided, Document-derived, Clinician-recorded, AI-generated. Shown as a chain, e.g. "Document · AI-extracted · Parent-confirmed" (or "Parent-corrected").
+- Accepting a finding does not create a fact. "Record as clinical fact" is a separate, explicit checkbox.
+- Reviews: Accept / Dismiss / Review later / Need more information, each with reason, reviewer and server timestamp.
+- Dismiss is available in Explore only. No artificial wrong-patient scenario.
+- Parent answer is prefilled, sent with one click, editable.
+
+## Story (synthetic case: Youssef, 7)
+- Augmentin story: parent note (Jul 2022, "Augmentin") + hospital penicillin allergy (Sep 2022) + today's prescription → F1. The rash event is not used.
+- F2: valproate dose increased 12 Nov; ALT 48 U/L above the range printed on its report (5–35); compare ONLY to the report's range.
+  Drowsiness and reduced appetite kept separate. After ALT 17: liver concern "reduced, not excluded". Drowsiness: "timing link only, causation unconfirmed".
+- 20 Dec recovery → "Resolved – causality unconfirmed" (never auto-reject). Optional, Explore only, not in the video.
+- Warning criterion only for "lethargy with vomiting or mental status change", via the rules table; never automatic urgency.
+- Prototype rules are labelled "not clinically validated". No clinical validation claimed.
+
+## Documents (added Dec 2026)
+- Real upload: photo or PDF → vision model on the server (key never in the browser) → parent confirm table (editable) → records with provenance → real agent cycle.
+- Identity check from what is printed (name, age incl. months, sex). Mismatch → records stored but set aside, not used in reasoning, urgent clinician check.
+- Unknown medicine → "allergy check incomplete" + task to confirm the active ingredient.
+- Lab results compared only with the range and flags printed on the same report.
+- Guided demo uses Ayman's handwritten prescription for Youssef (synthetic content, real handwriting) and the synthetic liver-test PDF. Typed fallback if reading fails.
+- Real-world samples have patient names hidden.
+
+## Platform
+- Vercel only: browser storage (localStorage) + serverless functions; stateless server receives the log.
+- Groq, provider-agnostic adapter. Free tier limit ~7,000 input tokens/min on the vision model: reader waits and retries once.
+- Responsive for mobile; native app is future work.
+- Work on branch v2; merge to main (stable production link for judges) only after Ayman approves.
+
+## Next (from the old prototype, to add without losing the above)
+1. Simpler parent-facing view (old prototype's clarity); the full agent view stays one click away.
+2. Pre-visit doctor brief (print/PDF), emergency report, printable emergency card with a real QR.
+3. Arabic / English with RTL.
