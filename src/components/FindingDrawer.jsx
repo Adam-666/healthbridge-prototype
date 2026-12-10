@@ -27,6 +27,7 @@ export default function FindingDrawer({ m, fid, now, onClose, onReview, onWhatCh
             <span className="tag find">AI FINDING</span>
             <span className={`status ${statusClass(st)}`}>{st.toUpperCase()}</span>
             <span className="xs muted">{fid} · {v.kind === 'contextual' ? 'contextual pattern' : 'rule-based'} · created {fmtDate(f.versions[0].t)}</span>
+            <span className="xs muted">How to read it: <b>{fid}</b> is finding number {fid.slice(1)}; <b>v{v.version}</b> is its version. When new evidence arrives the agent reassesses the finding and creates a new version, keeping every earlier one.</span>
             <div style={{ flex: 1 }} />
             <button className="btn sm" onClick={onClose} aria-label="Close">×</button>
           </div>

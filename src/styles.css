@@ -365,3 +365,4 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .pitem { border-top: 1px solid var(--line); padding-top: 5px; }
 .pitem:first-of-type { border-top: 0; }
 .cluster { cursor: pointer; }
+.voice { margin: 0; font-size: 17px; color: var(--teal-d); font-style: italic; border-left: 3px solid var(--teal); padding-left: 12px; }

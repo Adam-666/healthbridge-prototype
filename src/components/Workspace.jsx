@@ -177,10 +177,10 @@ export default function Workspace({ session, onChange, onReset }) {
       <div className="shell">
         <header className="hdr">
           <div className="hdr1">
-            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Personal Health &amp; Medical Record Agent</div></div></div>
+            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
             <span className="pchip"><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></span>
             <div style={{ flex: 1 }} />
-            <button className="hbtn fhir" onClick={() => setFhir(true)} title="Export the confirmed data as an HL7 FHIR R4 bundle"><b>FHIR R4</b> interoperability-ready<span className="xs">UAE NABIDH ecosystem</span></button>
+            <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>Health-system ready</b><span className="xs">FHIR R4 export · UAE NABIDH</span></button>
             <button className="hbtn" onClick={() => setLogOpen(true)}><b>Execution log</b><span className="xs">audit trail</span></button>
             <button className="hbtn sos" onClick={() => setEmergency(true)}><b>Emergency card</b><span className="xs">&amp; QR</span></button>
             {confirmReset

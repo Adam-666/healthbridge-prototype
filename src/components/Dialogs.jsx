@@ -37,7 +37,7 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
     onSubmit({ finding: fid, action, reason: reason.trim(), reviewer: 'Demo Clinician', ...(action === 'need_info' ? { question: question.trim(), ask } : {}), ...(action === 'accept' && canFact && fact ? { record_fact: factObj } : {}), ...(action === 'review_later' && preset.awaiting ? { awaiting: preset.awaiting } : {}) });
   }
   return (
-    <Modal title={`Review AI finding ${fid} v${v.version}`} onClose={onClose}>
+    <Modal title={`Review AI finding ${fid} (version ${v.version})`} onClose={onClose}>
       <div className="small muted">{v.statement}. Current status: <b>{displayStatus(m, fid)}</b>.</div>
       <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
         <legend className="small b" style={{ marginBottom: 7 }}>1 · Decision on the finding</legend>

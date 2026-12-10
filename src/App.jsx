@@ -15,14 +15,15 @@ function Welcome({ onStart, busy, error, hasSession, onContinue }) {
     <div className="welcome">
       <div className="wcard">
         <div className="wtop">
-          <div className="brand">HealthBridge <span>AI</span></div>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><img src="/icon-192.png" alt="" style={{ width: 44, height: 44, borderRadius: 10 }} /><div><div className="brand">HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
           <div className="synth">Synthetic patient · not for clinical use</div>
         </div>
         <div className="whero">
           <div style={{ flex: '1 1 460px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div className="eyebrow">AN AI AGENT WITH A LONG-TERM HEALTH MEMORY</div>
+            <div className="eyebrow">BEYOND RECORDS · AN AI AGENT THAT REMEMBERS, CONNECTS AND PROTECTS</div>
             <h1>It remembers a child’s health story — and connects the past to what happens today.</h1>
-            <p style={{ margin: 0, fontSize: 16.5, color: 'var(--ink2)' }}>Medical records, parent observations and the agent’s own findings, kept on one timeline. When something new arrives, the agent plans, looks back, reassesses, and shows a clinician what changed and why.</p>
+            <p className="voice">“I keep your child’s health story — documents, prescriptions and what you notice at home. When something new arrives, I connect it to the past, flag possible medication risks, and show the doctor what changed and why. The doctor decides.”</p>
+            <p style={{ margin: 0, fontSize: 15, color: 'var(--ink2)' }}>A health record only stores. HealthBridge reads, plans, looks back, reassesses its own findings and adapts what happens next — with every step visible and every source shown.</p>
             <button className="startbtn" onClick={() => onStart(true)} disabled={busy}>{busy ? <><span className="spin" /> Preparing the case…</> : 'START CHAMPIONSHIP DEMO'}</button>
             <div className="small muted" style={{ textAlign: 'center' }}>About 3 minutes · nothing to set up · guided step by step</div>
             <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>

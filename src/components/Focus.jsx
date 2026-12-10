@@ -22,7 +22,7 @@ function FindingCard({ m, fid, now, onOpen }) {
     <button className="fcard finding" onClick={() => onOpen(fid)}>
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
         <span className="tag find">AI FINDING</span>
-        <span className="prov ai">AI-generated · {fid} v{v.data.version}</span>
+        <span className="prov ai" title="Finding number and version: a new version is created each time the agent reassesses it">AI-generated · {fid} · version {v.data.version}</span>
         <span className={`status ${statusClass(st)}`}>{st}</span>
       </div>
       <div className="title">{v.data.statement}</div>

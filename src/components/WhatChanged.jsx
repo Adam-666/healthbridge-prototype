@@ -99,7 +99,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
               <div className="track-h" style={{ background: '#F4F2FD', color: 'var(--violet-d)' }}>TRACK A · HOW THE FINDING CHANGED{next.data.rows ? ' · EACH EXPLANATION WEIGHED SEPARATELY' : ''}</div>
               {next.data.rows ? (
                 <table className="tbl">
-                  <thead><tr><th>Explanation</th><th>Supports it</th><th>Against it</th><th>v{prev?.data.version}</th><th>v{next.data.version}</th></tr></thead>
+                  <thead><tr><th>Explanation</th><th>Supports it</th><th>Against it</th><th>Before (v{prev?.data.version})</th><th>After (v{next.data.version})</th></tr></thead>
                   <tbody>
                     {next.data.rows.map((r) => {
                       const pr = prev?.data.rows?.find((x) => x.key === r.key);
@@ -118,7 +118,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
                 </table>
               ) : (
                 <table className="tbl">
-                  <thead><tr><th /><th>v{prev?.data.version} · {prev && hhmm(prev.t)}</th><th>v{next.data.version} · {hhmm(next.t)}</th></tr></thead>
+                  <thead><tr><th /><th>Before (v{prev?.data.version}) · {prev && hhmm(prev.t)}</th><th>After (v{next.data.version}) · {hhmm(next.t)}</th></tr></thead>
                   <tbody>
                     {next.data.fields.map((f, i) => {
                       const pv = prev?.data.fields?.[i]?.value;
@@ -167,7 +167,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn primary" onClick={() => onReview(fid)}>Review {fid} v{next.data.version}</button>
+            <button className="btn primary" onClick={() => onReview(fid)}>Review {fid} (version {next.data.version})</button>
             <button className="btn" onClick={onClose}>Back to workspace</button>
           </div>
         </div>

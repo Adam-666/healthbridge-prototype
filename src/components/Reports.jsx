@@ -32,7 +32,7 @@ export function DoctorReport({ s, onClose }) {
         {brief.map((b) => (
           <div key={b.f.id} className={`ritem p-${b.priority}`}>
             <span className="rp">{PR[b.priority]}</span>
-            <div><div>{b.text}</div><div className="xs muted">AI finding {b.f.id} v{b.f.version} · status: {b.f.status}{b.f.review ? ` · clinician: ${b.f.review.data.action.replace('_', ' ')} “${b.f.review.data.reason}” (${b.f.review.data.reviewer}, ${fmtDate(b.f.review.t)})` : ' · not yet reviewed'}</div></div>
+            <div><div>{b.text}</div><div className="xs muted">AI finding {b.f.id}, version {b.f.version} · status: {b.f.status}{b.f.review ? ` · clinician: ${b.f.review.data.action.replace('_', ' ')} “${b.f.review.data.reason}” (${b.f.review.data.reviewer}, ${fmtDate(b.f.review.t)})` : ' · not yet reviewed'}</div></div>
           </div>
         ))}
 

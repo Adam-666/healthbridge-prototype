@@ -14,6 +14,7 @@ export function FhirDialog({ m, onClose }) {
   }
   return (
     <Modal title="Interoperability · FHIR R4 export" onClose={onClose} narrow={false}>
+      <div className="small"><b>What is FHIR?</b> Fast Healthcare Interoperability Resources: the international standard (by HL7) that hospitals, clinics and national health exchanges use to share medical data between different systems.</div>
       <div className="small">The confirmed clinical data in Youssef’s memory, exported as a standard <b>HL7 FHIR R4</b> Bundle that other health systems can read. Each resource keeps its provenance chain. <b>AI findings are not exported</b> as clinical data: they stay suggestions until a clinician confirms them.</div>
       <div className="chips">{Object.entries(counts).map(([k, v]) => <span key={k} className="chip">{k} · {v}</span>)}</div>
       <div className="small muted">Designed for the UAE health-data exchanges (Dubai’s NABIDH, which accepts HL7 and FHIR R4). Connecting to a live exchange requires licensing and is on the roadmap; this prototype exports a file and does not send data anywhere.</div>
