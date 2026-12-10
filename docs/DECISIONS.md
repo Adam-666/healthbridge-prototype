@@ -39,7 +39,7 @@ Key question to answer: why HealthBridge is an AI agent and not "ChatGPT on top 
 - Vercel only: browser storage (localStorage) + serverless functions; stateless server receives the log.
 - Groq, provider-agnostic adapter. Free tier limit ~7,000 input tokens/min on the vision model: reader waits and retries once.
 - Responsive for mobile; native app is future work.
-- Work on branch v2; merge to main (stable production link for judges) only after Ayman approves.
+- Permanent production link: https://healthbridge-agent.vercel.app (branch main). Work on v2; merge to main only after Ayman approves. Tag the submitted version and freeze main during judging.
 
 ## Next (from the old prototype, to add without losing the above)
 1. Simpler parent-facing view (old prototype's clarity); the full agent view stays one click away.
