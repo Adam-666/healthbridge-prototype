@@ -25,7 +25,8 @@ export default async function handler(req, res) {
   }
   const pdfText = typeof body.pdfText === 'string' ? body.pdfText.slice(0, 8000) : '';
   const force = ['groq', 'sambanova', 'openrouter'].includes(body.force) ? body.force : null; // for testing one provider on purpose
-  const out = await readDocument({ images, pdfText, force });
+  const testModel = typeof body.model === 'string' ? body.model.slice(0, 80) : null; // testing only: a free OpenRouter model
+  const out = await readDocument({ images, pdfText, force, testModel });
   res.setHeader('Cache-Control', 'no-store');
   if (!out.ok) { res.status(502).json({ error: out.error, tried: out.tried, ms: out.ms }); return; }
   res.status(200).json(out);
