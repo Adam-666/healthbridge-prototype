@@ -24,8 +24,9 @@ export default async function handler(req, res) {
     res.status(400).json({ error: 'Send 1 to 3 page images (JPEG, PNG or WebP).' }); return;
   }
   const pdfText = typeof body.pdfText === 'string' ? body.pdfText.slice(0, 8000) : '';
-  const out = await readDocument({ images, pdfText });
+  const force = ['groq', 'sambanova', 'openrouter'].includes(body.force) ? body.force : null; // for testing one provider on purpose
+  const out = await readDocument({ images, pdfText, force });
   res.setHeader('Cache-Control', 'no-store');
-  if (!out.ok) { res.status(502).json({ error: out.error, model: out.model, ms: out.ms }); return; }
+  if (!out.ok) { res.status(502).json({ error: out.error, tried: out.tried, ms: out.ms }); return; }
   res.status(200).json(out);
 }
