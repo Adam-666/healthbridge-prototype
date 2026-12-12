@@ -44,7 +44,7 @@ export function ExecutionLog({ log, onClose }) {
             </button>
             {open === r.id && (
               <div className="logb">
-                <div className="xs muted">Plan: {d.plan.map((p) => `${p.label} [${p.status}${p.source === 'ai' ? ', AI-added' : ''}]`).join(' → ')}</div>
+                <div className="xs muted">Plan: {d.plan.map((p) => `${p.label} [${p.status}${p.origin ? `, ${{ mandatory: 'required', ai: 'AI-chosen', triggered: 'triggered', fallback: 'fallback' }[p.origin]}` : p.source === 'ai' ? ', AI-added' : ''}]`).join(' → ')}</div>
                 {d.activity.map((a, i) => <div key={i} className="logline"><span className="mono xs">{runTime(a.t_ms)}</span> <span className="mono xs muted">{a.tool}</span> {a.text}</div>)}
                 <div className="xs muted">Findings: {d.findings.join(', ') || 'none'} · next-action changes: {d.watch_changes.length} · model calls: {d.stats.llm_calls} ({d.stats.llm_failed} fell back) · tokens {d.stats.tokens} · {(d.stats.duration_ms / 1000).toFixed(1)} s</div>
               </div>

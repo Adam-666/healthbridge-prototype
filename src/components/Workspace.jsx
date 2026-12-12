@@ -98,10 +98,10 @@ export default function Workspace({ session, onChange, onReset }) {
         switch (ev.type) {
           case 'cycle_start': state.cycle = ev.cycle; state.triggerId = ev.trigger.id; break;
           case 'understood': state.understood = ev.text; state.understood_by = ev.method; break;
-          case 'plan': state.plan = ev.items.map((i) => ({ ...i })); break;
+          case 'plan': state.plan = ev.items.map((i) => ({ ...i })); state.planner = ev.planner; break;
           case 'plan_item': state.plan = state.plan.map((p) => (p.id === ev.id ? { ...p, status: ev.status, result: ev.result } : p)); break;
           case 'plan_add': { const i = state.plan.findIndex((p) => p.id === ev.after); state.plan.splice(i + 1, 0, ev.item); break; }
-          case 'activity': state.activity.push(ev); (ev.retrieved || []).forEach((id) => state.retrieved.add(id)); if (ev.connection) state.connection = ev.connection; break;
+          case 'activity': state.activity.push(ev); (ev.retrieved || []).forEach((id) => state.retrieved.add(id)); if (ev.connection) state.connection = ev.connection; if (ev.external) state.external = [...(state.external || []), ev.external]; break;
           case 'concept': state.concepts.push(ev.concept); break;
           case 'finding_version': state.findings.push(ev.finding); break;
           case 'watch': state.changes = ev.changes; break;

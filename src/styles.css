@@ -32,6 +32,9 @@ a { color: var(--teal); }
 .tag.fact { background: var(--ink); color: #fff; }
 .tag.find { background: var(--violet); color: #fff; }
 .tag.ai { background: var(--violet-l); color: var(--violet-d); }
+.tag.req { background: #E6EEEC; color: var(--ink); }
+.tag.trig { background: #FBEBD3; color: #7A4A06; }
+.tag.fb { background: #EEE; color: #555; }
 .prov { display: inline-block; border-radius: 4px; padding: 1px 7px; font-size: 11px; white-space: nowrap; }
 .prov.document { background: #EEF2F1; color: var(--ink2); }
 .prov.parent { background: #FDE7D8; color: var(--coral-m); }
@@ -366,3 +369,4 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .pitem:first-of-type { border-top: 0; }
 .cluster { cursor: pointer; }
 .voice { margin: 0; font-size: 17px; color: var(--teal-d); font-style: italic; border-left: 3px solid var(--teal); padding-left: 12px; }
+.plan-i.deferred { color: var(--muted); }

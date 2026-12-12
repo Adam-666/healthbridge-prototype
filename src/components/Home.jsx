@@ -55,7 +55,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
               {live.understood && <div className="small"><b>It understood:</b> {live.understood}</div>}
               <div className="lplan">
                 {live.plan.filter((p) => p.status !== 'skipped').map((p) => (
-                  <div key={p.id} className={`lpi ${p.status}`}><span className="ic">{{ pending: '○', running: '◐', done: '✓', blocked: '⚠' }[p.status] || '–'}</span><span>{p.label}{p.source === 'ai' && <span className="tag ai" style={{ marginLeft: 4 }}>AI</span>}{p.result && (p.status === 'done' || p.status === 'blocked') ? <span className="muted"> — {p.result}</span> : null}</span></div>
+                  <div key={p.id} className={`lpi ${p.status}`}><span className="ic">{{ pending: '○', running: '◐', done: '✓', blocked: '⚠' }[p.status] || '–'}</span><span>{p.label}{(p.origin === 'ai' || (!p.origin && p.source === 'ai')) && <span className="tag ai" style={{ marginLeft: 4 }}>AI-chosen</span>}{p.origin === 'triggered' && <span className="tag trig" style={{ marginLeft: 4 }}>Triggered</span>}{p.result && (p.status === 'done' || p.status === 'blocked') ? <span className="muted"> — {p.result}</span> : null}</span></div>
                 ))}
                 {!live.plan.length && <div className="small muted">Reading the new information and making a plan…</div>}
               </div>
