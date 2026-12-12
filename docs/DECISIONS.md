@@ -57,3 +57,11 @@ Key question to answer: why HealthBridge is an AI agent and not "ChatGPT on top 
 - Parents stay in the Family view when they upload or write a note; the agent's plan and progress show live in "Latest from the agent". "How the agent thinks" is one click away.
 - In the guided demo, the view switches to the agent view at the Connect step to show the link across time.
 - Timeline: legend, labels when zoomed (1 year / 30 days), click any mark or cluster to see the items.
+
+## Final development round (approved 12 Dec 2026, merged after live tests)
+- Bounded AI planner: mandatory safety checks are fixed by code; the planner (gpt-oss-20b) chooses 0–5 evidence steps from a catalog of 8 tools, with a reason for each, may ask the parent one question or defer a step. Unknown tools, medicines outside the child's record and clinician notes containing medical claims are rejected by validation. Planner failure → visible fixed fallback; mandatory checks still run.
+- UI labels every step: Required (code), AI-chosen (planner, with its reason), Triggered (missing or conflicting information).
+- External evidence: official FDA drug labels via openFDA, linked to the same label on DailyMed; verbatim quotes with label date; "No relevant information was found in the sources searched" never means safe or unrelated.
+- Safety: allergy-type symptoms after a recently started medicine are screened (R-RXN-01) and reassess F1; head injury criterion (R-WARN-02); seizure-like episodes in epilepsy (R-WARN-03); parent-given medicine in an allergy class (R-ALG-02).
+- Medical inconsistency detection (R-CON-01): AI extracts claims; code compares with the record as it stood before, separates change over time from contradiction, decides the action, and never replaces a recorded fact. Disputed items are kept aside until a clinician accepts them.
+- Safety-critical AI readings are double-checked by the rule parser; the more cautious reading is kept and the disagreement shown. A reading that closes a finding (recovery, past episode) needs explicit evidence.
