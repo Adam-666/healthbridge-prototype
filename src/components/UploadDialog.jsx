@@ -125,6 +125,7 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
             </div>
             <div className={`idbox ${ident.ok ? 'ok' : 'bad'}`}>
               <b>Printed on the document:</b> {[doc.patient.name && `name ${doc.patient.name}`, doc.patient.age && `age ${doc.patient.age}`, doc.patient.sex && `sex ${doc.patient.sex}`].filter(Boolean).join(' · ') || 'no name, age or sex'}
+              {(doc.allergies_listed?.length > 0 || doc.no_allergies_stated) && <div style={{ marginTop: 3 }}><b>Allergies printed:</b> {doc.no_allergies_stated ? 'no known allergies' : ''}{doc.allergies_listed?.length ? `${doc.no_allergies_stated ? ' · ' : ''}${doc.allergies_listed.join(', ')}` : ''} <span className="muted">· compared with his record after you confirm</span></div>}
               {!ident.ok && <div style={{ marginTop: 4 }}>⚠ This does not look like Youssef’s document ({ident.issues.join(', ')}). If you add it, the agent will keep it aside and ask the clinician to check it.</div>}
             </div>
             {reader.empty && <div className="err">The AI could not find medicines, test results or an imaging report on this page. You can type them below, or try a clearer photo.</div>}
