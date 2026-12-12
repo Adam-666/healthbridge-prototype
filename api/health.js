@@ -28,6 +28,19 @@ export default async function handler(req, res) {
     }
   }
 
+  // ?models=sambanova|openrouter lists that provider's model ids (names only).
+  const lm = req.query && req.query.models;
+  const bases = { sambanova: ['https://api.sambanova.ai/v1', process.env.SAMBANOVA_API_KEY], openrouter: ['https://openrouter.ai/api/v1', process.env.OPENROUTER_API_KEY] };
+  if (bases[lm] && bases[lm][1]) {
+    try {
+      const r = await fetch(`${bases[lm][0]}/models`, { headers: { Authorization: `Bearer ${bases[lm][1]}` } });
+      const data = await r.json();
+      const list = (data.data || []);
+      out.models = lm === 'openrouter'
+        ? list.filter((m) => /:free$/.test(m.id) && (m.architecture?.input_modalities || []).includes('image')).map((m) => m.id).sort()
+        : list.map((m) => m.id).sort();
+    } catch (e) { out.modelsError = String(e); }
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.status(200).json(out);
 }
