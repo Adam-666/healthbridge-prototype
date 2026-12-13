@@ -2,6 +2,22 @@
 import { project, openWatch, latestReview, fmtDate, relTime } from '../lib/agent/memory.js';
 
 const KEY = 'healthbridge.session.v1';
+const ACCESS = 'healthbridge.access.v1';
+
+// Judge access code: kept in this browser only and sent with every request that uses the AI.
+export function getAccess() { try { return localStorage.getItem(ACCESS) || ''; } catch { return ''; } }
+export function setAccess(code) { try { code ? localStorage.setItem(ACCESS, code.trim()) : localStorage.removeItem(ACCESS); } catch { /* ignore */ } }
+export const authHeaders = () => (getAccess() ? { 'x-access-code': getAccess() } : {});
+export class AccessError extends Error { constructor(m) { super(m); this.name = 'AccessError'; } }
+async function failOn401(r) {
+  if (r.status !== 401) return;
+  const b = await r.json().catch(() => ({}));
+  setAccess('');
+  throw new AccessError(b.error || 'An access code is needed.');
+}
+export async function accessStatus() {
+  try { const r = await fetch('/api/health'); const b = await r.json(); return { required: Boolean(b.accessRequired) }; } catch { return { required: false }; }
+}
 
 export function loadSession() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && Array.isArray(s.log) ? s : null; } catch { return null; }
@@ -12,14 +28,17 @@ export function saveSession(s) {
 export function clearSession() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
 
 export async function fetchCase() {
-  const r = await fetch('/api/setup');
+  const r = await fetch('/api/setup', { headers: authHeaders() });
+  await failOn401(r);
   if (!r.ok) throw new Error(`Case setup failed (${r.status})`);
   return (await r.json()).log;
 }
 
 // Streams one real agent cycle. onEvent gets every execution event as it happens.
 export async function runCycle(log, input, onEvent) {
-  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ log, input }) });
+  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ log, input }) });
+  await failOn401(r);
+  if (r.status === 400) { const b = await r.json().catch(() => ({})); throw new Error(b.error || 'The request was refused.'); }
   if (!r.ok || !r.body) throw new Error(`Agent run failed (${r.status})`);
   const reader = r.body.getReader();
   const dec = new TextDecoder();

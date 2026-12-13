@@ -34,6 +34,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const now = storyNow(log);
   const [live, setLive] = useState(null);
   const [error, setError] = useState(null);
+  const inFlight = useRef(false);
   const [retryInput, setRetryInput] = useState(null);
   const [zoom, setZoom] = useState('8y');
   const [drawer, setDrawer] = useState(null);
@@ -89,6 +90,8 @@ export default function Workspace({ session, onChange, onReset }) {
 
   // ---- run one agent cycle, streaming real events ----
   async function submit(input, after) {
+    if (inFlight.current) return; // one agent run at a time: a double click never sends the same request twice
+    inFlight.current = true;
     setError(null); setRetryInput({ input, after });
     const state = { running: true, cycle: '…', storyTime: input.t, plan: [], activity: [], retrieved: new Set(), concepts: [], findings: [], changes: [], understood: null };
     setLive({ ...state });
@@ -119,7 +122,9 @@ export default function Workspace({ session, onChange, onReset }) {
       if (re) setChanged(re.id);
     } catch (e) {
       setLive({ ...state, running: false });
-      setError(`${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
+      setError(e.name === 'AccessError' || /access code/i.test(e.message || '') ? `${e.message} Reload the page, enter the judge access code, then choose “continue where you left off”.` : `${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
+    } finally {
+      inFlight.current = false;
     }
   }
   const advanceIn = (stepId) => (next) => { if (next.guide.on && GUIDED[next.guide.step]?.id === stepId) next.guide = { ...next.guide, step: next.guide.step + 1 }; };

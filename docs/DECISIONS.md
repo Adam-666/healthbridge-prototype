@@ -65,3 +65,14 @@ Key question to answer: why HealthBridge is an AI agent and not "ChatGPT on top 
 - Safety: allergy-type symptoms after a recently started medicine are screened (R-RXN-01) and reassess F1; head injury criterion (R-WARN-02); seizure-like episodes in epilepsy (R-WARN-03); parent-given medicine in an allergy class (R-ALG-02).
 - Medical inconsistency detection (R-CON-01): AI extracts claims; code compares with the record as it stood before, separates change over time from contradiction, decides the action, and never replaces a recorded fact. Disputed items are kept aside until a clinician accepts them.
 - Safety-critical AI readings are double-checked by the rule parser; the more cautious reading is kept and the disagreement shown. A reading that closes a finding (recovery, past episode) needs explicit evidence.
+
+## Hardening round for judging (13 Dec 2026, branch hardening)
+Driven by the official Submission Guide (judges test the agent before reading claims; test access live until 6 May 2027; participants pay running costs) and Digital Academy lessons 5–9.
+- Time budget: every AI call in a cycle shares a 42 s budget; a provider that hangs or times out is not retried. When the budget runs out the rule path finishes the run inside the 60 s server limit, the note is saved, every mandatory check runs, and the agent says plainly that the AI was unavailable. Measured: provider that never answers → run finished in 40.5 s with the head-injury warning raised.
+- Document reader bounded to 54 s in total.
+- Judge access code (env JUDGE_ACCESS_CODE): checked on the server for setup, cycle, extract and health diagnostics; refusals logged with route and reason, never the code tried. Without the variable the site stays open (development).
+- Server input checks: request shape, record entries, time format, note length, document size; each refusal returns a plain message and a log line.
+- Idempotency: recording a confirmed fact twice creates one fact; the interface sends one agent run at a time.
+- Code guards on free text (notes and every field read from a document): instructions aimed at the system, claims of clinician approval, and out-of-scope requests (booking, treatment or dose advice, prescribing) get a plain answer; nothing in the record changes. Checked for false alarms on 11 normal notes.
+- Provider test switches in /api/extract are off unless ALLOW_PROVIDER_TESTS is set.
+- Decisions recorded with Ayman: category Societal; first payer the family (subscription); judged interface in English (Arabic on the roadmap); fixed judge access code given in the portal.
