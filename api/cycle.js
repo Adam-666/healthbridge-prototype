@@ -1,6 +1,7 @@
 // Runs one agent cycle and streams each real execution event as a JSON line.
 // The server is stateless: the patient's memory lives in the visitor's browser and is sent with each request.
 import { runCycle } from '../lib/agent/cycle.js';
+import { withBudget } from '../lib/agent/llm.js';
 
 const KINDS = new Set(['prescription', 'lab_result', 'observation', 'review', 'diagnosis', 'document']);
 const MAX_LOG = 600;
@@ -33,7 +34,8 @@ export default async function handler(req, res) {
   res.setHeader('X-Accel-Buffering', 'no');
   const send = (obj) => { res.write(JSON.stringify(obj) + '\n'); };
   try {
-    const { created } = await runCycle({ log, input, mode: 'live', emit: send, nowIso: new Date().toISOString() });
+    // 42 s for all AI calls: the rule path then finishes well inside the 60 s function limit.
+    const { created } = await withBudget(42000, () => runCycle({ log, input, mode: 'live', emit: send, nowIso: new Date().toISOString() }));
     send({ type: 'commit', created });
   } catch (e) {
     send({ type: 'error', message: String(e.message || e) });
