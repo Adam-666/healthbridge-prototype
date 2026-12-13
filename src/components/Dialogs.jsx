@@ -97,6 +97,32 @@ export function ParentAnswerDialog({ question, preset, onSubmit, onClose, busy }
   );
 }
 
+// The agent needs the parent's help (which medicine? what happened?): a clear pop-up with three ways to answer.
+export function ParentHelpDialog({ question, onSend, onUpload, onClose, busy }) {
+  const [text, setText] = useState('');
+  const [err, setErr] = useState(null);
+  return (
+    <Modal title="The agent needs your help" onClose={onClose}>
+      <div className="panel" style={{ background: '#fff7e6', borderColor: '#f0b429' }}>
+        <div className="xs b" style={{ color: '#8a5a00' }}>THE AGENT COULD NOT UNDERSTAND THE NOTE</div>
+        <div className="small" style={{ marginTop: 4 }}>“{question}”</div>
+      </div>
+      <div className="small b" style={{ marginTop: 10 }}>Choose one way to answer</div>
+      <div className="field">
+        <label htmlFor="helpname">1 · Type what happened, or the medicine’s name in English letters</label>
+        <input id="helpname" value={text} placeholder="for example: Depakine" onChange={(e) => { setText(e.target.value); setErr(null); }} />
+        <div style={{ marginTop: 6 }}><button className="btn primary" disabled={busy} onClick={() => (text.trim() ? onSend(text.trim()) : setErr('Write the name or what happened first.'))}>Send</button></div>
+      </div>
+      <div className="field">
+        <label>2 · Send a photo of the medicine box, the prescription, or a lab or imaging report</label>
+        <div><button className="btn upload" disabled={busy} onClick={onUpload}>Upload a photo or document</button></div>
+      </div>
+      {err && <div className="err">{err}</div>}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Answer later</button></div>
+    </Modal>
+  );
+}
+
 export function AddEventDialog({ kind, onSubmit, onClose, busy }) {
   const [text, setText] = useState('');
   const [lab, setLab] = useState({ test: 'ALT', value: '', low: '5', high: '35' });

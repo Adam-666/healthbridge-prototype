@@ -25,6 +25,7 @@ a { color: var(--teal); }
 .btn.primary:hover:not(:disabled) { background: var(--teal-d); }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--teal); padding: 4px 6px; }
 .btn.obs { border-color: var(--coral-dot); color: var(--coral-m); }
+.btn.warn { background: #fff7e6; border-color: #f0b429; color: #8a5a00; font-weight: 600; }
 .btn.mint { background: var(--mint); color: var(--dark); border: 0; font-weight: 600; }
 .btn.sm { padding: 5px 10px; font-size: 12.5px; }
 
