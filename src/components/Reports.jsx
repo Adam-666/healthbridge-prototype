@@ -69,7 +69,7 @@ export function EmergencyCard({ s, onClose }) {
   const e = emergencyData(s);
   const url = emergencyUrl(e);
   const [qr, setQr] = useState(null);
-  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 220, errorCorrectionLevel: 'M' }).then(setQr).catch(() => setQr(null)); }, [url]);
+  useEffect(() => { QRCode.toDataURL(url, { margin: 2, width: 560, errorCorrectionLevel: 'L' }).then(setQr).catch(() => setQr(null)); }, [url]);
   return (
     <Sheet title="Emergency card" onClose={onClose} actions={<button className="btn sm primary" onClick={() => window.print()}>Print card</button>}>
       <div className="ecard">

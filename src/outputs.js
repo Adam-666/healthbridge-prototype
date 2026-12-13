@@ -85,16 +85,20 @@ export function emergencyData(s) {
   };
 }
 
-const b64url = (str) => btoa(unescape(encodeURIComponent(str))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+import LZString from 'lz-string';
 export function emergencyUrl(e) {
+  // Empty fields are left out and the text is compressed, so the QR code stays small and easy to scan.
   const compact = { n: e.name, d: e.dob, s: e.sex, a: e.allergies, h: e.held, c: e.conditions, m: e.meds, w: e.weight, k: e.contact, u: e.updated };
-  return `${location.origin}/#e=${b64url(JSON.stringify(compact))}`;
+  for (const k of Object.keys(compact)) { const v = compact[k]; if (v == null || v === '' || (Array.isArray(v) && !v.length) || v === 'not recorded') delete compact[k]; }
+  return `${location.origin}/#z=${LZString.compressToEncodedURIComponent(JSON.stringify(compact))}`;
 }
 export function readEmergencyHash(hash) {
-  if (!hash.startsWith('#e=')) return null;
+  if (!hash.startsWith('#e=') && !hash.startsWith('#z=')) return null;
   try {
-    const s = hash.slice(3).replace(/-/g, '+').replace(/_/g, '/');
-    const c = JSON.parse(decodeURIComponent(escape(atob(s))));
+    // '#z=' is the compressed form; '#e=' is the earlier base64 form, still readable for cards already printed.
+    const c = hash.startsWith('#z=')
+      ? JSON.parse(LZString.decompressFromEncodedURIComponent(hash.slice(3)))
+      : JSON.parse(decodeURIComponent(escape(atob(hash.slice(3).replace(/-/g, '+').replace(/_/g, '/')))));
     return { name: c.n, dob: c.d, sex: c.s, allergies: c.a || [], held: c.h || [], conditions: c.c || [], meds: c.m || [], weight: c.w, contact: c.k, updated: c.u };
   } catch { return null; }
 }

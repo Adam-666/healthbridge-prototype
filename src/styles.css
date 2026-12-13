@@ -312,9 +312,9 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .elabel { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #8C1D18; margin-top: 8px; }
 .eallergy { font-weight: 700; color: #8C1D18; }
 .eheld { font-size: 12.5px; color: var(--amber-d); background: var(--amber-l); border-radius: 6px; padding: 3px 7px; }
-.eqr { flex: 0 0 170px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; color: var(--muted); }
-.eqr img { width: 160px; height: 160px; }
-.eqr .ph { width: 160px; height: 160px; background: var(--bg); }
+.eqr { flex: 0 0 auto; width: 250px; max-width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; color: var(--muted); }
+.eqr img { width: 240px; max-width: 100%; height: auto; aspect-ratio: 1 / 1; image-rendering: pixelated; background: #fff; }
+.eqr .ph { width: 240px; aspect-ratio: 1 / 1; background: var(--bg); }
 .efoot { font-size: 11.5px; color: var(--muted); border-top: 1px solid var(--line); padding: 7px 14px; }
 .eview { min-height: 100vh; display: flex; flex-direction: column; gap: 14px; align-items: center; padding: 18px 12px; background: var(--bg); }
 @media (max-width: 900px) { .home { grid-template-columns: 1fr; } }
