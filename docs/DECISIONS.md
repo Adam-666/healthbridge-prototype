@@ -86,3 +86,10 @@ Driven by the official Submission Guide (judges test the agent before reading cl
 - Category: Societal. First payer: the family. Price: undecided.
 - The demo condition stays epilepsy (asthma and allergy are also in the record). The Canvas says the engine suits other chronic conditions; no second case is built.
 - An unidentified medicine name in a parent note is never given a name by the agent. The parent is asked, and the question lists the medicines already on the record as options only (13 Dec 2026).
+
+## Parent question flow (13 Dec 2026)
+
+- A symptom read by the AI is kept only if it quotes words that are really in the note (or the rule parser finds it). Otherwise it is dropped and the record says so.
+- A short note with nothing the agent can read is kept as written and the parent is asked what it means. A medicine name the agent cannot identify opens a pop-up with three ways to answer: type the name in English letters, send a photo of the box or prescription, or upload a report.
+- The parent's reply to such a question closes it and is read as a normal note, so the allergy check runs on the medicine it names.
+- Brand-name suggestions come from a public Egyptian drug list (karem505/egyptian-drug-database, CC0, community-made, no warranty; its Arabic names are phonetic aliases). It was downloaded once and reduced to a static index in the repo (tools/build-brand-index.py); the app never calls it online. A suggestion is only asked as a question and is never used for a check or a finding until the parent confirms.
