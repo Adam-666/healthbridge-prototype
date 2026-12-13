@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { loadSession, saveSession, clearSession, fetchCase } from './client.js';
+import { useState, useEffect } from 'react';
+import { loadSession, saveSession, clearSession, fetchCase, getAccess, setAccess, accessStatus, AccessError } from './client.js';
 import Workspace from './components/Workspace.jsx';
 import { EmergencyView } from './components/Reports.jsx';
 import { readEmergencyHash } from './outputs.js';
@@ -10,7 +10,7 @@ const CONCEPTS = [
   ['Show sources', 'fact or AI, and from where', false], ['Reassess', 'when new information arrives', false], ['Adapt', 'its next actions', false],
 ];
 
-function Welcome({ onStart, busy, error, hasSession, onContinue }) {
+function Welcome({ onStart, busy, error, hasSession, onContinue, needCode, code, setCode }) {
   return (
     <div className="welcome">
       <div className="wcard">
@@ -24,10 +24,17 @@ function Welcome({ onStart, busy, error, hasSession, onContinue }) {
             <h1>It remembers a child’s health story — and connects the past to what happens today.</h1>
             <p className="voice">“I keep your child’s health story — documents, prescriptions and what you notice at home. When something new arrives, I connect it to the past, flag possible medication risks, and show the doctor what changed and why. The doctor decides.”</p>
             <p style={{ margin: 0, fontSize: 15, color: 'var(--ink2)' }}>A health record only stores. HealthBridge reads, plans, looks back, reassesses its own findings and adapts what happens next — with every step visible and every source shown.</p>
-            <button className="startbtn" onClick={() => onStart(true)} disabled={busy}>{busy ? <><span className="spin" /> Preparing the case…</> : 'START CHAMPIONSHIP DEMO'}</button>
+            {needCode && (
+              <label className="accessbox">
+                <span className="b">Judge access code</span>
+                <span className="xs muted">Given in the submission portal. It protects the free AI quota so the prototype stays live for every judge.</span>
+                <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter the access code" autoComplete="off" spellCheck={false} aria-label="Judge access code" />
+              </label>
+            )}
+            <button className="startbtn" onClick={() => onStart(true)} disabled={busy || (needCode && !code.trim())}>{busy ? <><span className="spin" /> Preparing the case…</> : 'START CHAMPIONSHIP DEMO'}</button>
             <div className="small muted" style={{ textAlign: 'center' }}>About 3 minutes · nothing to set up · guided step by step</div>
             <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn ghost" onClick={() => onStart(false)} disabled={busy}>or explore on your own</button>
+              <button className="btn ghost" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>or explore on your own</button>
               {hasSession && <button className="btn ghost" onClick={onContinue} disabled={busy}>continue where you left off</button>}
             </div>
             {error && <div className="banner err">{error}</div>}
@@ -58,20 +65,24 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState(getAccess());
+  useEffect(() => { accessStatus().then((a) => setNeedCode(a.required)); }, []);
   const saved = loadSession();
   const em = readEmergencyHash(window.location.hash || '');
   if (em) return <EmergencyView e={em} />;
 
   async function start(guided) {
     setBusy(true); setError(null);
+    if (needCode) setAccess(code);
     try {
       const log = await fetchCase();
       const s = { log, guide: { on: guided, step: 0 }, role: 'parent', view: 'home', startedAt: new Date().toISOString() };
       saveSession(s); setSession(s);
-    } catch (e) { setError(`${e.message}. Please try again.`); }
+    } catch (e) { setError(e instanceof AccessError ? e.message : `${e.message}. Please try again.`); }
     finally { setBusy(false); }
   }
 
-  if (!session) return <Welcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} />;
+  if (!session) return <Welcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} needCode={needCode} code={code} setCode={setCode} />;
   return <Workspace session={session} onChange={(s) => { saveSession(s); setSession(s); }} onReset={() => { clearSession(); setSession(null); }} />;
 }

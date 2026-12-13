@@ -71,7 +71,8 @@ export async function fetchSample(url, name) {
 }
 
 export async function readOnServer(prepared) {
-  const r = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ images: prepared.images, pdfText: prepared.pdfText }) });
+  const { authHeaders } = await import('./client.js');
+  const r = await fetch('/api/extract', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ images: prepared.images, pdfText: prepared.pdfText }) });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `The reader failed (${r.status}).`);
   return body;

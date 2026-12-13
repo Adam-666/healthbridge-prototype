@@ -119,7 +119,7 @@ export default function Workspace({ session, onChange, onReset }) {
       if (re) setChanged(re.id);
     } catch (e) {
       setLive({ ...state, running: false });
-      setError(`${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
+      setError(e.name === 'AccessError' || /access code/i.test(e.message || '') ? `${e.message} Reload the page, enter the judge access code, then choose “continue where you left off”.` : `${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
     }
   }
   const advanceIn = (stepId) => (next) => { if (next.guide.on && GUIDED[next.guide.step]?.id === stepId) next.guide = { ...next.guide, step: next.guide.step + 1 }; };

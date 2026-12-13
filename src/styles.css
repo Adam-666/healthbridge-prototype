@@ -370,3 +370,6 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .cluster { cursor: pointer; }
 .voice { margin: 0; font-size: 17px; color: var(--teal-d); font-style: italic; border-left: 3px solid var(--teal); padding-left: 12px; }
 .plan-i.deferred { color: var(--muted); }
+
+.accessbox{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--teal-l)}
+.accessbox input{margin-top:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:16px;letter-spacing:.08em;text-transform:uppercase;background:#fff}

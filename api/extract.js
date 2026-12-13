@@ -1,6 +1,7 @@
 // Reads one uploaded document with the vision model. The key stays on the server.
 // Nothing is stored here: the result goes back to the browser for the parent to confirm.
 import { readDocument } from '../lib/agent/reader.js';
+import { checkAccess, refuse } from '../lib/access.js';
 
 const MAX_IMAGES = 3;
 const MAX_IMAGE_CHARS = 1_400_000; // ~1 MB per page after base64
@@ -17,15 +18,16 @@ function readBody(req) {
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
+  if (!checkAccess(req, res, 'extract')) return;
   let body;
-  try { body = await readBody(req); } catch { res.status(413).json({ error: 'The file is too large. Try a smaller photo.' }); return; }
+  try { body = await readBody(req); } catch { refuse(res, 'extract', 413, 'The file is too large. Try a smaller photo.', 'body too large'); return; }
   const images = Array.isArray(body?.images) ? body.images : [];
   if (!images.length || images.length > MAX_IMAGES || images.some((u) => typeof u !== 'string' || u.length > MAX_IMAGE_CHARS || !IMG.test(u))) {
-    res.status(400).json({ error: 'Send 1 to 3 page images (JPEG, PNG or WebP).' }); return;
+    refuse(res, 'extract', 400, 'Send 1 to 3 page images (JPEG, PNG or WebP).', 'bad images'); return;
   }
   const pdfText = typeof body.pdfText === 'string' ? body.pdfText.slice(0, 8000) : '';
-  const force = ['groq', 'sambanova', 'openrouter'].includes(body.force) ? body.force : null; // for testing one provider on purpose
-  const testModel = typeof body.model === 'string' ? body.model.slice(0, 80) : null; // testing only: a free OpenRouter model
+  const force = process.env.ALLOW_PROVIDER_TESTS && ['groq', 'sambanova', 'openrouter'].includes(body.force) ? body.force : null; // for testing one provider on purpose
+  const testModel = process.env.ALLOW_PROVIDER_TESTS && typeof body.model === 'string' ? body.model.slice(0, 80) : null; // testing only: a free OpenRouter model
   const out = await readDocument({ images, pdfText, force, testModel });
   res.setHeader('Cache-Control', 'no-store');
   if (!out.ok) { res.status(502).json({ error: out.error, tried: out.tried, ms: out.ms }); return; }
