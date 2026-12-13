@@ -76,3 +76,13 @@ Driven by the official Submission Guide (judges test the agent before reading cl
 - Code guards on free text (notes and every field read from a document): instructions aimed at the system, claims of clinician approval, and out-of-scope requests (booking, treatment or dose advice, prescribing) get a plain answer; nothing in the record changes. Checked for false alarms on 11 normal notes.
 - Provider test switches in /api/extract are off unless ALLOW_PROVIDER_TESTS is set.
 - Decisions recorded with Ayman: category Societal; first payer the family (subscription); judged interface in English (Arabic on the roadmap); fixed judge access code given in the portal.
+
+## Positioning and pitch commitments (13 Dec 2026)
+
+- The space is not empty. Dubai Health app, Malaffi Health Portal, Al Hosn and consumer AI family-record apps already exist (vendor claims, untested by us).
+- Our difference is the method: a source for every statement, conflicts kept side by side, a question to the parent when something is unclear, clinician approval before anything enters the record, resistance to hidden instructions, and a test record as evidence (22/22, failures found and fixed).
+- The pitch gets its own "what we do differently" slide backed by the test record. We say openly that the field has competitors and compete on quality, evidence and UAE fit.
+- We never claim "first" or "better than" a named product unless we have run the same six cases on it.
+- Category: Societal. First payer: the family. Price: undecided.
+- The demo condition stays epilepsy (asthma and allergy are also in the record). The Canvas says the engine suits other chronic conditions; no second case is built.
+- An unidentified medicine name in a parent note is never given a name by the agent. The parent is asked, and the question lists the medicines already on the record as options only (13 Dec 2026).
