@@ -26,7 +26,7 @@ export default function AgentPanel({ run, running, watch, lastChanges, error, on
     <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
         <b style={{ fontSize: 15 }}>Agent · review cycle #{run.cycle}</b>
-        <span className="mono xs muted">{running ? <><span className="spin" /> running</> : 'auto-started'} · story time {run.storyTime?.slice(11, 16)}</span>
+        <span className="mono xs muted">{running ? <><span className="spin" /> running</> : 'auto-started'} · demo date {run.storyTime?.slice(11, 16)}</span>
       </div>
       {error && <div className="banner err">{error} <button className="btn sm" onClick={onRetry}>Retry</button></div>}
 
