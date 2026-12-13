@@ -204,7 +204,7 @@ export default function Workspace({ session, onChange, onReset }) {
           <div className="topbar">
             <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>Family view</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>How the agent thinks</button></div>
             <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
-            <span className="mono xs muted">Story time · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
+            <span className="mono xs muted">Demo date · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
             <div style={{ flex: 1 }} />
             <span className="xs muted">Agent behaviours seen so far:</span>
             <div className="concepts" aria-label="Agent behaviours observed">{CONCEPTS.map((c) => <span key={c} className={`concept${lit.has(c) ? ' on' : ''}`}>{lit.has(c) ? '✓ ' : ''}{c}</span>)}</div>

@@ -50,7 +50,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="What changed">
         <div className="mh">
           <h2>What changed</h2>
-          <span className="mono xs muted">review cycle #{next.data.cycle} · auto-started · story time {when(trigger.t, today)}</span>
+          <span className="mono xs muted">review cycle #{next.data.cycle} · auto-started · demo date {when(trigger.t, today)}</span>
           <div style={{ flex: 1 }} />
           <div className="seg">
             {all.map((v) => <button key={v.id} className={v.id === next.id ? 'on' : ''} onClick={() => onSelect(v.id)}>#{v.data.cycle} · {v.data.finding} v{v.data.version}</button>)}

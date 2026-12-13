@@ -40,7 +40,7 @@ export function ExecutionLog({ log, onClose }) {
             <button className="logh" onClick={() => setOpen(open === r.id ? null : r.id)}>
               <span className="mono">#{d.cycle}</span>
               <span style={{ flex: 1, textAlign: 'left' }}>{trig?.provenance?.label || trig?.kind} · {d.understood}</span>
-              <span className="xs muted">story {fmtDate(r.t)} {r.t.slice(11, 16)} · recorded {new Date(r.recorded_at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</span>
+              <span className="xs muted">demo date {fmtDate(r.t)} {r.t.slice(11, 16)} · recorded {new Date(r.recorded_at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</span>
             </button>
             {open === r.id && (
               <div className="logb">
