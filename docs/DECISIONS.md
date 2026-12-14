@@ -93,3 +93,7 @@ Driven by the official Submission Guide (judges test the agent before reading cl
 - A short note with nothing the agent can read is kept as written and the parent is asked what it means. A medicine name the agent cannot identify opens a pop-up with three ways to answer: type the name in English letters, send a photo of the box or prescription, or upload a report.
 - The parent's reply to such a question closes it and is read as a normal note, so the allergy check runs on the medicine it names.
 - Brand-name suggestions come from a public Egyptian drug list (karem505/egyptian-drug-database, CC0, community-made, no warranty; its Arabic names are phonetic aliases). It was downloaded once and reduced to a static index in the repo (tools/build-brand-index.py); the app never calls it online. A suggestion is only asked as a question and is never used for a check or a finding until the parent confirms.
+
+## Help pop-up and video rules (14 Dec 2026)
+- The automatic opening of the "agent needs your help" pop-up was not reliable in live tests, so the manual orange button is the path shown in the demo. The question stays visible under Needs attention until the parent answers it through the pop-up.
+- Demo video and deck: every step that needs attention gets a moving arrow and a number; the story is told in plain language for a non-technical parent, and each important point is written as text on screen, not left to narration.
