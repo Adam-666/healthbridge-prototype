@@ -193,8 +193,8 @@ export default function Workspace({ session, onChange, onReset }) {
             <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
             <span className="pchip"><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></span>
             <div style={{ flex: 1 }} />
-            <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>Health-system ready</b><span className="xs">FHIR R4 export · UAE NABIDH</span></button>
-            <button className="hbtn" onClick={() => setLogOpen(true)}><b>Execution log</b><span className="xs">audit trail</span></button>
+            <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>Health-record export</b><span className="xs">for another system</span></button>
+            <button className="hbtn" onClick={() => setLogOpen(true)}><b>What the agent did</b><span className="xs">full record</span></button>
             <button className="hbtn sos" onClick={() => setEmergency(true)}><b>Emergency card</b><span className="xs">&amp; QR</span></button>
             {confirmReset
               ? <span className="resetq"><span className="xs">Clear the memory in this browser?</span><button className="btn sm primary" onClick={onReset}>Yes, reset</button><button className="btn sm" onClick={() => setConfirmReset(false)}>Cancel</button></span>
@@ -207,8 +207,6 @@ export default function Workspace({ session, onChange, onReset }) {
             <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
             <span className="mono xs muted">Demo date · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
             <div style={{ flex: 1 }} />
-            <span className="xs muted">Agent behaviours seen so far:</span>
-            <div className="concepts" aria-label="Agent behaviours observed">{CONCEPTS.map((c) => <span key={c} className={`concept${lit.has(c) ? ' on' : ''}`}>{lit.has(c) ? '✓ ' : ''}{c}</span>)}</div>
           </div>
         </header>
 
