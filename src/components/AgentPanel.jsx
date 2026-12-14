@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { fmtDate } from '../client.js';
 
 const ICON = { pending: '○', running: '◐', done: '✓', blocked: '⚠', skipped: '–', deferred: '⏸' };
-export const ORIGIN = { mandatory: ['Required', 'req'], ai: ['AI-chosen', 'ai'], triggered: ['Triggered', 'trig'], fallback: ['Fallback', 'fb'] };
+export const ORIGIN = { mandatory: ['Safety check', 'req'], ai: ['Chosen by AI', 'ai'], triggered: ['Added: information was missing', 'trig'], fallback: ['Backup rule', 'fb'] };
 export function OriginTag({ o }) { const x = ORIGIN[o]; return x ? <span className={`tag ${x[1]}`}>{x[0]}</span> : null; }
 import { runTime as sec } from '../client.js';
 
@@ -62,11 +62,6 @@ export default function AgentPanel({ run, running, watch, lastChanges, error, on
           ))}
           {running && <><span className="tm" /><span className="muted"><span className="spin" /></span></>}
         </div>
-        {run.stats && (
-          <div className="xs muted" style={{ marginTop: 8, borderTop: '1px solid #EEF2F1', paddingTop: 6 }}>
-            Measured: {(run.stats.duration_ms / 1000).toFixed(1)} s · LLM calls {run.stats.llm_calls}{run.stats.llm_failed ? ` (${run.stats.llm_failed} fell back to rules/templates)` : ''} · tokens {run.stats.tokens}
-          </div>
-        )}
       </div>
       {(run.external || []).length > 0 && <Links items={run.external} />}
       <div className="panel"><Watch watch={watch} lastChanges={lastChanges} /></div>

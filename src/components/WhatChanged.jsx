@@ -157,7 +157,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
 
           {xp && (
             <div className="panel" style={{ borderColor: 'var(--line2)' }}>
-              <div className="ph">{xp.method === 'template' ? <span className="tag" style={{ background: 'var(--amber-l)', color: 'var(--amber-d)' }}>TEMPLATE EXPLANATION · the AI explanation was unavailable</span> : <span className="tag find">AI EXPLANATION</span>}<span className="xs muted">every claim links to a record: {xp.cited_ids?.join(', ')}</span></div>
+              <div className="ph">{xp.method === 'template' ? <span className="tag" style={{ background: 'var(--amber-l)', color: 'var(--amber-d)' }}>BACKUP EXPLANATION · the AI explanation was unavailable</span> : <span className="tag find">WHY IT CHANGED</span>}<span className="xs muted">every claim links to a record: {xp.cited_ids?.join(', ')}</span></div>
               <div className="xp">
                 {[['What changed', xp.what_changed], ['Why it changed', xp.why_it_changed], ['Which evidence changed', xp.evidence_changed], ['Which records were affected', xp.records_affected], ['How the next action changed', xp.next_action_changed]].map(([k, v]) => (
                   <div key={k}><div className="small b">{k}</div><div className="small" style={{ color: 'var(--ink2)' }}>{v}</div></div>

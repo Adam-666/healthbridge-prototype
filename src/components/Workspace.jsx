@@ -164,7 +164,7 @@ export default function Workspace({ session, onChange, onReset }) {
       default: return null;
     }
   }
-  const ACTION_LABEL = { rx: 'Upload the prescription photo', connect: 'Open finding F1', needinfo: 'Review F1 as clinician', answer: 'Answer as the parent', whatchanged1: 'Open What changed', accept1: 'Review F1 as clinician', lab: 'Upload the lab report (PDF)', outputs: 'Open the doctor report', accept2: 'Review F2 as clinician', recap: 'Show the recap' };
+  const ACTION_LABEL = { rx: 'Upload the prescription photo', connect: 'Open the alert', needinfo: 'Doctor reviews the alert', answer: 'Answer as the parent', whatchanged1: 'Open What changed', accept1: 'Review F1 as clinician', lab: 'Upload the lab report (PDF)', outputs: 'Open the doctor report', accept2: 'Review F2 as clinician', recap: 'Show the recap' };
   const freeNext = ['memory', 'connect', 'whatchanged1', 'outputs'].includes(step?.id);
   const recoveryDone = m.observations.some((o) => o.data.text === OPTIONAL_RECOVERY.data.text);
 

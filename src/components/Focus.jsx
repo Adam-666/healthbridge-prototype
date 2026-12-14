@@ -1,4 +1,4 @@
-import { fmtDate, relTime, titleOf, provText, factStatus, displayStatus, statusClass } from '../client.js';
+import { fmtDate, relTime, titleOf, provText, factStatus, displayStatus, statusClass, plainStatus } from '../client.js';
 
 function FactCard({ e, now, hit }) {
   const obs = e.kind === 'observation';
@@ -22,12 +22,12 @@ function FindingCard({ m, fid, now, onOpen }) {
     <button className="fcard finding" onClick={() => onOpen(fid)}>
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
         <span className="tag find">AI FINDING</span>
-        <span className="prov ai" title="Finding number and version: a new version is created each time the agent reassesses it">AI-generated · {fid} · version {v.data.version}</span>
-        <span className={`status ${statusClass(st)}`}>{st}</span>
+        <span className="prov ai" title="Finding number and version: a new version is created each time the agent reassesses it">AI-generated alert · version {v.data.version}</span>
+        <span className={`status ${statusClass(st)}`}>{plainStatus(st)}</span>
       </div>
       <div className="title">{v.data.statement}</div>
       <div className="meta">{v.data.kind === 'contextual' ? 'Contextual pattern' : 'Rule-based'} · {fmtDate(v.t)} · {relTime(v.t, now)}<br />Evidence: {v.data.evidence.length} records · {f.versions.length > 1 ? `${f.versions.length} versions` : 'first version'}</div>
-      <span className="small b" style={{ color: 'var(--teal)' }}>Open finding →</span>
+      <span className="small b" style={{ color: 'var(--teal)' }}>Open the alert →</span>
     </button>
   );
 }

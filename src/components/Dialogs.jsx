@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { displayStatus } from '../client.js';
+import { displayStatus, plainStatus } from '../client.js';
 
 export function Modal({ title, onClose, children, narrow = true }) {
   return (
@@ -13,10 +13,10 @@ export function Modal({ title, onClose, children, narrow = true }) {
 }
 
 const ACTIONS = [
-  ['accept', 'Accept finding', 'Agree with the agent’s conclusion'],
-  ['dismiss', 'Dismiss finding', 'Closed · kept in history'],
+  ['accept', 'Accept the alert', 'Agree with what the agent found'],
+  ['dismiss', 'Reject the alert', 'Closed, kept in the history'],
   ['review_later', 'Review later', 'Stays open'],
-  ['need_info', 'Need more information', 'Starts a new agent cycle'],
+  ['need_info', 'Need more information', 'The agent asks the parent first'],
 ];
 const REASONS = { accept: 'Consistent with evidence.', dismiss: 'Contradicted by newer evidence.', review_later: 'Awaiting lab results.', need_info: 'Missing information decides the next step.' };
 
@@ -37,10 +37,10 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
     onSubmit({ finding: fid, action, reason: reason.trim(), reviewer: 'Demo Clinician', ...(action === 'need_info' ? { question: question.trim(), ask } : {}), ...(action === 'accept' && canFact && fact ? { record_fact: factObj } : {}), ...(action === 'review_later' && preset.awaiting ? { awaiting: preset.awaiting } : {}) });
   }
   return (
-    <Modal title={`Review AI finding ${fid} (version ${v.version})`} onClose={onClose}>
-      <div className="small muted">{v.statement}. Current status: <b>{displayStatus(m, fid)}</b>.</div>
+    <Modal title="Doctor's review of this alert" onClose={onClose}>
+      <div className="small muted">{v.statement}. Current status: <b>{plainStatus(displayStatus(m, fid))}</b>.</div>
       <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
-        <legend className="small b" style={{ marginBottom: 7 }}>1 · Decision on the finding</legend>
+        <legend className="small b" style={{ marginBottom: 7 }}>1 · What do you decide?</legend>
         <div className="radio-grid">
           {ACTIONS.map(([k, t, s]) => (
             <label key={k} className={`ropt${action === k ? ' on' : ''}`}>
@@ -54,7 +54,7 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
         <div className="panel" style={{ background: '#F2FAF8', borderColor: 'var(--teal-b)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="field"><label htmlFor="q">What is missing?</label><input id="q" type="text" value={question} style={err === 'Write what is missing.' ? { borderColor: '#c0392b' } : undefined} onChange={(e) => { setQuestion(e.target.value); setErr(null); }} />{err === 'Write what is missing.' && <div className="err" role="alert">{err}</div>}</div>
           <div className="chips"><span className="small b">Ask</span>{['parent', 'lab', 'another clinician'].map((a) => <button key={a} className={`chipbtn${ask === a ? ' on' : ''}`} onClick={() => setAsk(a)}>{a}</button>)}</div>
-          <div className="xs" style={{ color: 'var(--teal-d)' }}>The agent sends the question, sets {fid} to Awaiting information, and reassesses on its own when the answer arrives.</div>
+          <div className="xs" style={{ color: 'var(--teal-d)' }}>The agent sends the question and waits. It updates the alert when the answer arrives.</div>
         </div>
       )}
       {action === 'accept' && canFact && (
@@ -70,7 +70,7 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }} className="small">
         <div><div className="b" style={{ marginBottom: 3 }}>3 · Reviewer</div><div style={{ background: '#F4F6F5', borderRadius: 7, padding: '7px 9px' }}>Demo Clinician · Paediatrics</div></div>
-        <div><div className="b" style={{ marginBottom: 3 }}>4 · Timestamp</div><div className="mono xs" style={{ background: '#F4F6F5', borderRadius: 7, padding: '8px 9px' }}>server time on submit</div></div>
+        <div style={{ display: 'none' }}><div className="b" style={{ marginBottom: 3 }}>4 · Timestamp</div><div className="mono xs" style={{ background: '#F4F6F5', borderRadius: 7, padding: '8px 9px' }}>server time on submit</div></div>
       </div>
       {err && err !== 'Write what is missing.' && err !== 'Write a review reason first.' && <div className="err">{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

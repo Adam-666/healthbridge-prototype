@@ -108,7 +108,7 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
               <span className={`prov ${e.provenance?.source}`}>{e.kind === 'finding_version' ? 'AI finding' : e.kind === 'review' ? 'Clinician decision' : e.kind === 'observation' ? 'Parent note' : 'Record'}</span>{' '}
               <span className="small">{titleOf(e)}</span>
               <div className="xs muted">{fmtDate(e.t)} · {relTime(e.t, now)} · {provText(e) || e.provenance?.label}{e.provenance?.label && provText(e) !== e.provenance?.label ? ` · ${e.provenance.label}` : ''}</div>
-              {e.kind === 'finding_version' && <button className="btn ghost sm" onClick={() => onPick(e)}>Open finding →</button>}
+              {e.kind === 'finding_version' && <button className="btn ghost sm" onClick={() => onPick(e)}>Open the alert →</button>}
             </div>
           ))}
         </div>

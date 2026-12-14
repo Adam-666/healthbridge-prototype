@@ -1,4 +1,4 @@
-import { fmtDate, relTime, titleOf, runTime } from '../client.js';
+import { fmtDate, relTime, titleOf, runTime, plainStatus } from '../client.js';
 
 const KIND_LABEL = { lab_result: 'Lab result', prescription: 'Prescription', observation: 'Parent note', diagnosis: 'Diagnosis', imaging: 'Imaging report', allergy: 'Allergy', clinical_fact: 'Confirmed by clinician', dose_change: 'Dose change', medication_start: 'Medicine started', condition: 'Condition' };
 
@@ -29,7 +29,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
             <div key={n.id} className={`need${n.urgent ? ' urgent' : ''}`}>
               <span className="dot" />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="small">{n.kind === 'finding' && <><span className="tag ai">AI finding · {n.id}</span> <span className={`status ${n.cls}`}>{n.status}</span><br /></>}{n.text}</div>
+                <div className="small">{n.kind === 'finding' && <><span className="tag ai">AI alert</span> <span className={`status ${n.cls}`}>{plainStatus(n.status)}</span><br /></>}{n.text}</div>
               </div>
               {n.kind === 'finding' && <button className="btn sm" onClick={() => onOpenFinding(n.id)}>Why?</button>}
               {n.kind === 'finding' && role === 'clinician' && <button className="btn sm primary" onClick={() => onReview(n.id)}>Review</button>}
