@@ -30,11 +30,17 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
   const [fact, setFact] = useState(preset.record_fact ?? false);
   const [err, setErr] = useState(null);
   const canFact = v.type === 'allergy_conflict' && v.status === 'Strengthened';
+  // a records-disagree alert about an allergy: the doctor may remove the allergy, with written evidence
+  const rmCls = v.type === 'inconsistency' && /^allergy:[^:]+$/.test(v.key || '') ? v.key.split(':')[1] : null;
+  const rmAllergy = rmCls ? m.allergies.find((a) => a.data.cls === rmCls) : null;
+  const [remove, setRemove] = useState(false);
+  const [evidence, setEvidence] = useState('');
   const factObj = { title: 'Allergy: amoxicillin-clavulanate · serious reaction in 2022', substance: 'amoxicillin-clavulanate', cls: 'penicillin', severity: 'severe' };
   function submit() {
     if (!reason.trim()) { setErr('Write a review reason first.'); return; }
+    if (action === 'accept' && remove && !evidence.trim()) { setErr('Write the evidence.'); document.getElementById('ev')?.focus(); return; }
     if (action === 'need_info' && !question.trim()) { setErr('Write what is missing.'); document.getElementById('q')?.focus(); return; }
-    onSubmit({ finding: fid, action, reason: reason.trim(), reviewer: 'Demo Clinician', ...(action === 'need_info' ? { question: question.trim(), ask } : {}), ...(action === 'accept' && canFact && fact ? { record_fact: factObj } : {}), ...(action === 'review_later' && preset.awaiting ? { awaiting: preset.awaiting } : {}) });
+    onSubmit({ finding: fid, action, reason: reason.trim(), reviewer: 'Demo Clinician', ...(action === 'need_info' ? { question: question.trim(), ask } : {}), ...(action === 'accept' && canFact && fact ? { record_fact: factObj } : {}), ...(action === 'accept' && rmAllergy && remove ? { remove_allergy: { cls: rmCls, evidence: evidence.trim() } } : {}), ...(action === 'review_later' && preset.awaiting ? { awaiting: preset.awaiting } : {}) });
   }
   return (
     <Modal title="Doctor's review of this alert" onClose={onClose}>
@@ -55,6 +61,19 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
           <div className="field"><label htmlFor="q">What is missing?</label><input id="q" type="text" value={question} style={err === 'Write what is missing.' ? { borderColor: '#c0392b' } : undefined} onChange={(e) => { setQuestion(e.target.value); setErr(null); }} />{err === 'Write what is missing.' && <div className="err" role="alert">{err}</div>}</div>
           <div className="chips"><span className="small b">Ask</span>{['parent', 'lab', 'another clinician'].map((a) => <button key={a} className={`chipbtn${ask === a ? ' on' : ''}`} onClick={() => setAsk(a)}>{a}</button>)}</div>
           <div className="xs" style={{ color: 'var(--teal-d)' }}>The agent sends the question and waits. It updates the alert when the answer arrives.</div>
+        </div>
+      )}
+      {action === 'accept' && rmAllergy && (
+        <div className="field">
+          <label className="small" style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+            <input type="checkbox" checked={remove} onChange={(e) => { setRemove(e.target.checked); setErr(null); }} style={{ marginTop: 3 }} />
+            <span>The record is wrong: remove <b>{rmAllergy.data.title}</b> from the active record<br /><span className="xs muted">It leaves the allergy list and the emergency card, and alerts based on it close. It stays in the history with your name, the date and the evidence. Only the doctor can do this.</span></span>
+          </label>
+          {remove && <>
+            <label htmlFor="ev">Evidence · required <span className="xs muted">(for example: penicillin test negative, which clinic, which date)</span></label>
+            <input id="ev" type="text" value={evidence} style={err === 'Write the evidence.' ? { borderColor: '#c0392b' } : undefined} onChange={(e) => { setEvidence(e.target.value); setErr(null); }} />
+            {err === 'Write the evidence.' && <div className="err" role="alert">{err}</div>}
+          </>}
         </div>
       )}
       {action === 'accept' && canFact && (

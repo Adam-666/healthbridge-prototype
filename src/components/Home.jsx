@@ -16,6 +16,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
             <div className="small muted">Born {fmtDate(s.patient.born)} · {s.patient.sex} · weight {s.weight ? `${s.weight.data.value} kg` : 'not recorded'} · synthetic patient</div>
             <div className="facts">
               {s.allergies.map((a) => <span key={a.id} className="fpill danger" title={a.source}>⚠ {a.title}{a.confirmed ? ' · confirmed' : ''}</span>)}
+              {s.removedAllergies.map((a) => <span key={a.id} className="fpill" title={`Evidence: ${a.evidence}`} style={{ color: 'var(--faint)' }}><s>{a.title}</s> · removed by the doctor, {fmtDate(a.t)}</span>)}
               {s.conditions.map((c) => <span key={c.id} className="fpill">{c.title}</span>)}
               {s.acute && <span className="fpill acute">{s.acute.title.split(',')[0]}{s.acute.resolved ? ' · resolved' : ` · since ${fmtDate(s.acute.since).replace(/ \d{4}$/, '')}`}</span>}
             </div>

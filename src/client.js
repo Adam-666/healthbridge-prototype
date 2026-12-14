@@ -94,7 +94,7 @@ export function factStatus(e) {
   return e.data.status || 'Documented';
 }
 
-export const PLAIN_STATUS = { Strengthened: 'strong evidence', Potential: 'possible', 'Needs clinician': 'needs a doctor', Accepted: 'accepted', Dismissed: 'rejected', 'Review later': 'for later review', 'Awaiting information': 'waiting for an answer', 'Potential inconsistency': 'possible inconsistency', 'Needs clinician review now': 'needs a doctor now', Weakened: 'weaker evidence' };
+export const PLAIN_STATUS = { Strengthened: 'strong evidence', Potential: 'possible', 'Needs clinician': 'needs a doctor', Accepted: 'accepted', Dismissed: 'rejected', 'Review later': 'for later review', 'Awaiting information': 'waiting for an answer', 'Potential inconsistency': 'possible inconsistency', 'Closed · allergy removed by the doctor': 'closed: allergy removed by the doctor', 'Needs clinician review now': 'needs a doctor now', Weakened: 'weaker evidence' };
 export const plainStatus = (s) => PLAIN_STATUS[s] || s;
 export function displayStatus(m, fid) {
   const f = m.findings[fid];
@@ -106,7 +106,7 @@ export function displayStatus(m, fid) {
 export function statusClass(s) {
   if (/Strengthened|Needs clinician/.test(s)) return 'strong';
   if (/Weakened|Resolved|Accepted/.test(s)) return 'weak';
-  if (/Dismissed|Review later|Awaiting/.test(s)) return 'done';
+  if (/Dismissed|Review later|Awaiting|Closed/.test(s)) return 'done';
   return 'potential';
 }
 

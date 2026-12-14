@@ -27,6 +27,7 @@ export function summary(m, now) {
     id: a.id, title: a.data.title, confirmed: a.kind === 'clinical_fact', source: a.provenance?.label, t: a.t,
     detail: a.kind === 'clinical_fact' ? `${a.data.severity || ''}`.trim() : (a.data.reaction_details || 'reaction details not recorded'),
   }));
+  const removedAllergies = m.removedAllergies.map((r) => ({ id: r.event.id, title: r.allergies.map((a) => a.data.title).join(', '), t: r.event.t, by: r.event.data.reviewer, evidence: r.event.data.evidence }));
   const allergyCls = new Set(m.allergies.map((a) => a.data.cls).filter(Boolean));
   const meds = Object.values(m.meds).map((x) => {
     const last = x.changes[x.changes.length - 1];
@@ -66,7 +67,7 @@ export function summary(m, now) {
     ...findings.filter((f) => !['Accepted', 'Dismissed'].includes(f.status)).map((f) => ({ kind: 'finding', id: f.id, text: f.statement, status: f.status, cls: f.cls, urgent: /Strengthened|Needs clinician/.test(f.status) })),
     ...watch.filter((w) => w.id.startsWith('info:') || w.id.startsWith('identity:') || w.id === 'weight' || w.id.startsWith('identify:')).map((w) => ({ kind: 'task', id: w.id, text: w.text, urgent: w.priority === 'urgent' })),
   ].sort((a, b) => Number(b.urgent) - Number(a.urgent));
-  return { patient: PATIENT, age: ageAt(now), now, conditions, acute, allergies, meds, labs, findings, watch, notes30, questions, needs, imaging: m.imaging, documents: m.documents, weight: m.weight };
+  return { patient: PATIENT, age: ageAt(now), now, conditions, acute, allergies, removedAllergies, meds, labs, findings, watch, notes30, questions, needs, imaging: m.imaging, documents: m.documents, weight: m.weight };
 }
 
 // What may go on the emergency card: documented or clinician-confirmed facts only.
