@@ -82,7 +82,8 @@ export function titleOf(e) {
     case 'document': return `Uploaded ${({ prescription: 'prescription', lab_report: 'lab report', imaging_report: 'imaging report' })[d.document?.document_type] || 'document'}${d.file_name ? `: ${d.file_name}` : ''}`;
     case 'observation': return `“${d.text}”`;
     case 'finding_version': return d.statement;
-    case 'review': return `${d.finding}: ${d.action.replace('_', ' ')} · “${d.reason}”`;
+    case 'review': return `Doctor’s decision: ${({ accept: 'accepted the alert', dismiss: 'rejected the alert', review_later: 'review later', need_info: 'asked for more information' })[d.action] || d.action}${d.remove_allergy ? ' and removed the allergy' : ''} · “${d.reason}”`;
+    case 'allergy_removed': return `${(d.titles || []).join(', ')} removed by the doctor · evidence: ${d.evidence}`;
     default: return d.title || e.kind;
   }
 }
@@ -94,6 +95,8 @@ export function factStatus(e) {
   return e.data.status || 'Documented';
 }
 
+export const PLAIN_STATUS = { Strengthened: 'strong evidence', Potential: 'possible', 'Needs clinician': 'needs a doctor', Accepted: 'accepted', Dismissed: 'rejected', 'Review later': 'for later review', 'Awaiting information': 'waiting for an answer', 'Potential inconsistency': 'possible inconsistency', 'Closed · allergy removed by the doctor': 'closed: allergy removed by the doctor', 'Needs clinician review now': 'needs a doctor now', Weakened: 'weaker evidence' };
+export const plainStatus = (s) => PLAIN_STATUS[s] || s;
 export function displayStatus(m, fid) {
   const f = m.findings[fid];
   const r = latestReview(m, fid);
@@ -104,7 +107,7 @@ export function displayStatus(m, fid) {
 export function statusClass(s) {
   if (/Strengthened|Needs clinician/.test(s)) return 'strong';
   if (/Weakened|Resolved|Accepted/.test(s)) return 'weak';
-  if (/Dismissed|Review later|Awaiting/.test(s)) return 'done';
+  if (/Dismissed|Review later|Awaiting|Closed/.test(s)) return 'done';
   return 'potential';
 }
 

@@ -27,6 +27,7 @@ export function summary(m, now) {
     id: a.id, title: a.data.title, confirmed: a.kind === 'clinical_fact', source: a.provenance?.label, t: a.t,
     detail: a.kind === 'clinical_fact' ? `${a.data.severity || ''}`.trim() : (a.data.reaction_details || 'reaction details not recorded'),
   }));
+  const removedAllergies = m.removedAllergies.map((r) => ({ id: r.event.id, title: r.allergies.map((a) => a.data.title).join(', '), t: r.event.t, by: r.event.data.reviewer, evidence: r.event.data.evidence }));
   const allergyCls = new Set(m.allergies.map((a) => a.data.cls).filter(Boolean));
   const meds = Object.values(m.meds).map((x) => {
     const last = x.changes[x.changes.length - 1];
@@ -66,17 +67,19 @@ export function summary(m, now) {
     ...findings.filter((f) => !['Accepted', 'Dismissed'].includes(f.status)).map((f) => ({ kind: 'finding', id: f.id, text: f.statement, status: f.status, cls: f.cls, urgent: /Strengthened|Needs clinician/.test(f.status) })),
     ...watch.filter((w) => w.id.startsWith('info:') || w.id.startsWith('identity:') || w.id === 'weight' || w.id.startsWith('identify:')).map((w) => ({ kind: 'task', id: w.id, text: w.text, urgent: w.priority === 'urgent' })),
   ].sort((a, b) => Number(b.urgent) - Number(a.urgent));
-  return { patient: PATIENT, age: ageAt(now), now, conditions, acute, allergies, meds, labs, findings, watch, notes30, questions, needs, imaging: m.imaging, documents: m.documents, weight: m.weight };
+  return { patient: PATIENT, age: ageAt(now), now, conditions, acute, allergies, removedAllergies, meds, labs, findings, watch, notes30, questions, needs, imaging: m.imaging, documents: m.documents, weight: m.weight };
 }
 
 // What may go on the emergency card: documented or clinician-confirmed facts only.
 // An AI finding never goes on the card by itself; while a finding is open it is shown as "held for review".
 export function emergencyData(s) {
-  const held = s.findings.filter((f) => f.type === 'allergy_conflict' && !['Accepted', 'Dismissed'].includes(f.status));
+  const held = s.findings.filter((f) => f.type === 'allergy_conflict' && !['Accepted', 'Dismissed'].includes(f.status) && !/^Closed/.test(f.status));
   return {
     name: `${s.patient.name}`, dob: s.patient.born, age: s.age, sex: s.patient.sex,
     allergies: s.allergies.map((a) => `${a.title}${a.confirmed ? ' (confirmed by clinician)' : ' (hospital report)'}`),
-    held: held.map((f) => `Possible serious reaction to amoxicillin-clavulanate · awaiting clinician review (${f.id})`),
+    held: held.map((f) => `Possible serious reaction to amoxicillin-clavulanate · awaiting the doctor’s review`),
+    // with no active allergy the card says so plainly, and names an allergy the doctor removed
+    allergyNote: s.allergies.length ? null : `No active allergy on record${s.removedAllergies?.length ? ` · ${s.removedAllergies.map((r) => `${r.title} removed by the doctor on ${fmtDate(r.t)}`).join('; ')}` : ''}`,
     conditions: s.conditions.map((c) => c.title),
     meds: s.meds.filter((x) => !x.prescribed).map((x) => `${x.name}${x.dose ? ` · ${x.dose}` : ''}`), // long-term medicines; short prescribed courses are in the doctor report
     weight: s.weight ? `${s.weight.data.value} ${s.weight.data.unit || 'kg'}` : 'not recorded',
@@ -88,7 +91,7 @@ export function emergencyData(s) {
 import LZString from 'lz-string';
 export function emergencyUrl(e) {
   // Empty fields are left out and the text is compressed, so the QR code stays small and easy to scan.
-  const compact = { n: e.name, d: e.dob, s: e.sex, a: e.allergies, h: e.held, c: e.conditions, m: e.meds, w: e.weight, k: e.contact, u: e.updated };
+  const compact = { n: e.name, d: e.dob, s: e.sex, a: e.allergies, an: e.allergyNote, h: e.held, c: e.conditions, m: e.meds, w: e.weight, k: e.contact, u: e.updated };
   for (const k of Object.keys(compact)) { const v = compact[k]; if (v == null || v === '' || (Array.isArray(v) && !v.length) || v === 'not recorded') delete compact[k]; }
   return `${location.origin}/#z=${LZString.compressToEncodedURIComponent(JSON.stringify(compact))}`;
 }
@@ -99,6 +102,6 @@ export function readEmergencyHash(hash) {
     const c = hash.startsWith('#z=')
       ? JSON.parse(LZString.decompressFromEncodedURIComponent(hash.slice(3)))
       : JSON.parse(decodeURIComponent(escape(atob(hash.slice(3).replace(/-/g, '+').replace(/_/g, '/')))));
-    return { name: c.n, dob: c.d, sex: c.s, allergies: c.a || [], held: c.h || [], conditions: c.c || [], meds: c.m || [], weight: c.w, contact: c.k, updated: c.u };
+    return { name: c.n, dob: c.d, sex: c.s, allergies: c.a || [], allergyNote: c.an || null, held: c.h || [], conditions: c.c || [], meds: c.m || [], weight: c.w, contact: c.k, updated: c.u };
   } catch { return null; }
 }

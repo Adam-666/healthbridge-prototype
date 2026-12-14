@@ -76,3 +76,24 @@ Driven by the official Submission Guide (judges test the agent before reading cl
 - Code guards on free text (notes and every field read from a document): instructions aimed at the system, claims of clinician approval, and out-of-scope requests (booking, treatment or dose advice, prescribing) get a plain answer; nothing in the record changes. Checked for false alarms on 11 normal notes.
 - Provider test switches in /api/extract are off unless ALLOW_PROVIDER_TESTS is set.
 - Decisions recorded with Ayman: category Societal; first payer the family (subscription); judged interface in English (Arabic on the roadmap); fixed judge access code given in the portal.
+
+## Positioning and pitch commitments (13 Dec 2026)
+
+- The space is not empty. Dubai Health app, Malaffi Health Portal, Al Hosn and consumer AI family-record apps already exist (vendor claims, untested by us).
+- Our difference is the method: a source for every statement, conflicts kept side by side, a question to the parent when something is unclear, clinician approval before anything enters the record, resistance to hidden instructions, and a test record as evidence (22/22, failures found and fixed).
+- The pitch gets its own "what we do differently" slide backed by the test record. We say openly that the field has competitors and compete on quality, evidence and UAE fit.
+- We never claim "first" or "better than" a named product unless we have run the same six cases on it.
+- Category: Societal. First payer: the family. Price: undecided.
+- The demo condition stays epilepsy (asthma and allergy are also in the record). The Canvas says the engine suits other chronic conditions; no second case is built.
+- An unidentified medicine name in a parent note is never given a name by the agent. The parent is asked, and the question lists the medicines already on the record as options only (13 Dec 2026).
+
+## Parent question flow (13 Dec 2026)
+
+- A symptom read by the AI is kept only if it quotes words that are really in the note (or the rule parser finds it). Otherwise it is dropped and the record says so.
+- A short note with nothing the agent can read is kept as written and the parent is asked what it means. A medicine name the agent cannot identify opens a pop-up with three ways to answer: type the name in English letters, send a photo of the box or prescription, or upload a report.
+- The parent's reply to such a question closes it and is read as a normal note, so the allergy check runs on the medicine it names.
+- Brand-name suggestions come from a public Egyptian drug list (karem505/egyptian-drug-database, CC0, community-made, no warranty; its Arabic names are phonetic aliases). It was downloaded once and reduced to a static index in the repo (tools/build-brand-index.py); the app never calls it online. A suggestion is only asked as a question and is never used for a check or a finding until the parent confirms.
+
+## Help pop-up and video rules (14 Dec 2026)
+- The automatic opening of the "agent needs your help" pop-up was not reliable in live tests, so the manual orange button is the path shown in the demo. The question stays visible under Needs attention until the parent answers it through the pop-up.
+- Demo video and deck: every step that needs attention gets a moving arrow and a number; the story is told in plain language for a non-technical parent, and each important point is written as text on screen, not left to narration.

@@ -1,4 +1,4 @@
-import { fmtDate, relTime, titleOf, runTime } from '../client.js';
+import { fmtDate, relTime, titleOf, runTime, plainStatus } from '../client.js';
 
 const KIND_LABEL = { lab_result: 'Lab result', prescription: 'Prescription', observation: 'Parent note', diagnosis: 'Diagnosis', imaging: 'Imaging report', allergy: 'Allergy', clinical_fact: 'Confirmed by clinician', dose_change: 'Dose change', medication_start: 'Medicine started', condition: 'Condition' };
 
@@ -16,6 +16,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
             <div className="small muted">Born {fmtDate(s.patient.born)} · {s.patient.sex} · weight {s.weight ? `${s.weight.data.value} kg` : 'not recorded'} · synthetic patient</div>
             <div className="facts">
               {s.allergies.map((a) => <span key={a.id} className="fpill danger" title={a.source}>⚠ {a.title}{a.confirmed ? ' · confirmed' : ''}</span>)}
+              {s.removedAllergies.map((a) => <span key={a.id} className="fpill" title={`Evidence: ${a.evidence}`} style={{ color: 'var(--faint)' }}><s>{a.title}</s> · removed by the doctor, {fmtDate(a.t)}</span>)}
               {s.conditions.map((c) => <span key={c.id} className="fpill">{c.title}</span>)}
               {s.acute && <span className="fpill acute">{s.acute.title.split(',')[0]}{s.acute.resolved ? ' · resolved' : ` · since ${fmtDate(s.acute.since).replace(/ \d{4}$/, '')}`}</span>}
             </div>
@@ -29,11 +30,11 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
             <div key={n.id} className={`need${n.urgent ? ' urgent' : ''}`}>
               <span className="dot" />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div className="small">{n.kind === 'finding' && <><span className="tag ai">AI finding · {n.id}</span> <span className={`status ${n.cls}`}>{n.status}</span><br /></>}{n.text}</div>
+                <div className="small">{n.kind === 'finding' && <><span className="tag ai">AI alert</span> <span className={`status ${n.cls}`}>{plainStatus(n.status)}</span><br /></>}{n.text}</div>
               </div>
               {n.kind === 'finding' && <button className="btn sm" onClick={() => onOpenFinding(n.id)}>Why?</button>}
               {n.kind === 'finding' && role === 'clinician' && <button className="btn sm primary" onClick={() => onReview(n.id)}>Review</button>}
-              {n.id.startsWith('info:') && openQ && <button className="btn sm obs" onClick={onAnswer}>Answer</button>}
+              {n.id.startsWith('info:') && openQ && <button className="btn sm obs" onClick={() => onAnswer(n.id.slice(5))}>Answer</button>}
             </div>
           ))}
         </section>
@@ -66,9 +67,8 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
             : (
               <>
                 <div className="small"><b>It understood:</b> {lr.understood}</div>
-                <div className="small"><b>It checked:</b> {lr.plan.filter((p) => p.status !== 'skipped').map((p) => p.label.toLowerCase()).join(' · ')}</div>
-                {lr.activity.filter((a) => a.highlight).slice(0, 2).map((a, i) => <div key={i} className="small hl">{a.text}</div>)}
-                <div className="small"><b>Result:</b> {lr.findings.length ? `${lr.findings.join(', ')} ${lr.findings.length > 1 ? 'were' : 'was'} created or updated` : 'no finding changed'}{lr.watch_changes.length ? ` · next actions: ${lr.watch_changes.filter((c) => c.op === 'open').length} added, ${lr.watch_changes.filter((c) => c.op === 'close').length} closed` : ''}.</div>
+                {lr.activity.filter((a) => a.highlight).slice(0, 1).map((a, i) => <div key={i} className="small hl">{a.text}</div>)}
+                <div className="small"><b>Result:</b> {lr.findings.length ? (lr.findings.length > 1 ? `${lr.findings.length} alerts were created or updated` : 'An alert was created or updated') : 'no alert changed'}{lr.watch_changes.length ? ` · next steps: ${lr.watch_changes.filter((c) => c.op === 'open').length} added, ${lr.watch_changes.filter((c) => c.op === 'close').length} closed` : ''}.</div>
               </>
             )}
           <button className="btn agentbtn" onClick={onAgent}>See how the agent thinks →<span className="xs">plan · timeline · evidence · what changed</span></button>
