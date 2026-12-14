@@ -82,7 +82,8 @@ export function titleOf(e) {
     case 'document': return `Uploaded ${({ prescription: 'prescription', lab_report: 'lab report', imaging_report: 'imaging report' })[d.document?.document_type] || 'document'}${d.file_name ? `: ${d.file_name}` : ''}`;
     case 'observation': return `“${d.text}”`;
     case 'finding_version': return d.statement;
-    case 'review': return `${d.finding}: ${d.action.replace('_', ' ')} · “${d.reason}”`;
+    case 'review': return `Doctor’s decision: ${({ accept: 'accepted the alert', dismiss: 'rejected the alert', review_later: 'review later', need_info: 'asked for more information' })[d.action] || d.action}${d.remove_allergy ? ' and removed the allergy' : ''} · “${d.reason}”`;
+    case 'allergy_removed': return `${(d.titles || []).join(', ')} removed by the doctor · evidence: ${d.evidence}`;
     default: return d.title || e.kind;
   }
 }

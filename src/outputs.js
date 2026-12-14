@@ -73,11 +73,11 @@ export function summary(m, now) {
 // What may go on the emergency card: documented or clinician-confirmed facts only.
 // An AI finding never goes on the card by itself; while a finding is open it is shown as "held for review".
 export function emergencyData(s) {
-  const held = s.findings.filter((f) => f.type === 'allergy_conflict' && !['Accepted', 'Dismissed'].includes(f.status));
+  const held = s.findings.filter((f) => f.type === 'allergy_conflict' && !['Accepted', 'Dismissed'].includes(f.status) && !/^Closed/.test(f.status));
   return {
     name: `${s.patient.name}`, dob: s.patient.born, age: s.age, sex: s.patient.sex,
     allergies: s.allergies.map((a) => `${a.title}${a.confirmed ? ' (confirmed by clinician)' : ' (hospital report)'}`),
-    held: held.map((f) => `Possible serious reaction to amoxicillin-clavulanate · awaiting clinician review (${f.id})`),
+    held: held.map((f) => `Possible serious reaction to amoxicillin-clavulanate · awaiting the doctor’s review`),
     conditions: s.conditions.map((c) => c.title),
     meds: s.meds.filter((x) => !x.prescribed).map((x) => `${x.name}${x.dose ? ` · ${x.dose}` : ''}`), // long-term medicines; short prescribed courses are in the doctor report
     weight: s.weight ? `${s.weight.data.value} ${s.weight.data.unit || 'kg'}` : 'not recorded',

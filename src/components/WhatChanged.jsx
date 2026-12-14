@@ -86,7 +86,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
             <div className="arrow">→</div>
             <div className="s4" style={{ border: '1px solid var(--line2)' }}>
               <span className="k muted">3 · RE-CHECK</span>
-              <span className="v">{next.data.balance.against > (prev?.data.balance.against || 0) ? 'Evidence against it grew' : next.data.balance.support > (prev?.data.balance.support || 0) || next.data.balance.missing < (prev?.data.balance.missing || 0) ? 'Evidence for it got stronger' : 'The same evidence, read again'}</span>
+              <span className="v">{/^Closed/.test(next.data.status) ? 'Closed by the doctor’s decision' : next.data.balance.against > (prev?.data.balance.against || 0) ? 'Evidence against it grew' : next.data.balance.support > (prev?.data.balance.support || 0) || next.data.balance.missing < (prev?.data.balance.missing || 0) ? 'Evidence for it got stronger' : 'The same evidence, read again'}</span>
               <span className="xs muted">{next.data.reason}</span>
             </div>
             <div className="arrow">→</div>
@@ -162,7 +162,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
             <div className="panel" style={{ borderColor: 'var(--line2)' }}>
               <div className="ph">{xp.method === 'template' ? <span className="tag" style={{ background: 'var(--amber-l)', color: 'var(--amber-d)' }}>BACKUP EXPLANATION · the AI explanation was unavailable</span> : <span className="tag find">WHY IT CHANGED</span>}<span className="xs muted">every claim is linked to its source records</span></div>
               <div className="xp">
-                {[['What changed', xp.what_changed], ['Why it changed', xp.why_it_changed], ['Which evidence changed', xp.evidence_changed], ['Which records were affected', xp.records_affected], ['How the next action changed', xp.next_action_changed]].map(([k, v]) => (
+                {[['What changed', xp.what_changed], ['Why it changed', xp.why_it_changed], ['Which evidence changed', xp.evidence_changed], ['Which records were affected', xp.method === 'decision' ? xp.records_affected : (xp.cited_ids || []).map((id) => byId[id] && titleOf(byId[id])).filter(Boolean).join(' · ') || xp.records_affected], ['How the next action changed', xp.next_action_changed]].map(([k, v]) => (
                   <div key={k}><div className="small b">{k}</div><div className="small" style={{ color: 'var(--ink2)' }}>{noCodes(v)}</div></div>
                 ))}
               </div>
