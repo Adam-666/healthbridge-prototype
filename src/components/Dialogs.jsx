@@ -98,7 +98,8 @@ export function ParentAnswerDialog({ question, preset, onSubmit, onClose, busy }
 }
 
 // The agent needs the parent's help (which medicine? what happened?): a clear pop-up with three ways to answer.
-export function ParentHelpDialog({ question, onSend, onUpload, onClose, busy }) {
+const YES_WORDS = /^(yes|y|ok|yeah|نعم|ايوه|أيوه|اي|أي|ايوا|صح|تمام)$/i;
+export function ParentHelpDialog({ question, suggest, onSend, onUpload, onClose, busy }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState(null);
   return (
@@ -111,7 +112,7 @@ export function ParentHelpDialog({ question, onSend, onUpload, onClose, busy }) 
       <div className="field">
         <label htmlFor="helpname">1 · Type what happened, or the medicine’s name in English letters</label>
         <input id="helpname" value={text} placeholder="for example: Depakine" onChange={(e) => { setText(e.target.value); setErr(null); }} />
-        <div style={{ marginTop: 6 }}><button className="btn primary" disabled={busy} onClick={() => (text.trim() ? onSend(text.trim()) : setErr('Write the name or what happened first.'))}>Send</button></div>
+        <div style={{ marginTop: 6 }}><button className="btn primary" disabled={busy} onClick={() => { const t = text.trim(); if (!t) return setErr('Write the name or what happened first.'); const yes = suggest && YES_WORDS.test(t); onSend(yes ? suggest : t, yes ? t : null); }}>Send</button></div>
       </div>
       <div className="field">
         <label>2 · Send a photo of the medicine box, the prescription, or a lab or imaging report</label>
