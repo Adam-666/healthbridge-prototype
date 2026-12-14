@@ -68,7 +68,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
                 <div className="small"><b>It understood:</b> {lr.understood}</div>
                 <div className="small"><b>It checked:</b> {lr.plan.filter((p) => p.status !== 'skipped').map((p) => p.label.toLowerCase()).join(' · ')}</div>
                 {lr.activity.filter((a) => a.highlight).slice(0, 2).map((a, i) => <div key={i} className="small hl">{a.text}</div>)}
-                <div className="small"><b>Result:</b> {lr.findings.length ? `${lr.findings.join(', ')} ${lr.findings.length > 1 ? 'were' : 'was'} created or updated` : 'no finding changed'}{lr.watch_changes.length ? ` · next actions: ${lr.watch_changes.filter((c) => c.op === 'open').length} added, ${lr.watch_changes.filter((c) => c.op === 'close').length} closed` : ''}.</div>
+                <div className="small"><b>Result:</b> {lr.findings.length ? (lr.findings.length > 1 ? `${lr.findings.length} alerts were created or updated` : 'An alert was created or updated') : 'no alert changed'}{lr.watch_changes.length ? ` · next actions: ${lr.watch_changes.filter((c) => c.op === 'open').length} added, ${lr.watch_changes.filter((c) => c.op === 'close').length} closed` : ''}.</div>
               </>
             )}
           <button className="btn agentbtn" onClick={onAgent}>See how the agent thinks →<span className="xs">plan · timeline · evidence · what changed</span></button>
