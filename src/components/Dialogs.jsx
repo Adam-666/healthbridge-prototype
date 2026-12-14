@@ -33,7 +33,7 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
   const factObj = { title: 'Allergy: amoxicillin-clavulanate · serious reaction in 2022', substance: 'amoxicillin-clavulanate', cls: 'penicillin', severity: 'severe' };
   function submit() {
     if (!reason.trim()) { setErr('Write a review reason first.'); return; }
-    if (action === 'need_info' && !question.trim()) { setErr('Write what is missing.'); return; }
+    if (action === 'need_info' && !question.trim()) { setErr('Write what is missing.'); document.getElementById('q')?.focus(); return; }
     onSubmit({ finding: fid, action, reason: reason.trim(), reviewer: 'Demo Clinician', ...(action === 'need_info' ? { question: question.trim(), ask } : {}), ...(action === 'accept' && canFact && fact ? { record_fact: factObj } : {}), ...(action === 'review_later' && preset.awaiting ? { awaiting: preset.awaiting } : {}) });
   }
   return (
@@ -52,7 +52,7 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
       </fieldset>
       {action === 'need_info' && (
         <div className="panel" style={{ background: '#F2FAF8', borderColor: 'var(--teal-b)', display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div className="field"><label htmlFor="q">What is missing?</label><input id="q" type="text" value={question} onChange={(e) => { setQuestion(e.target.value); setErr(null); }} /></div>
+          <div className="field"><label htmlFor="q">What is missing?</label><input id="q" type="text" value={question} style={err === 'Write what is missing.' ? { borderColor: '#c0392b' } : undefined} onChange={(e) => { setQuestion(e.target.value); setErr(null); }} />{err === 'Write what is missing.' && <div className="err" role="alert">{err}</div>}</div>
           <div className="chips"><span className="small b">Ask</span>{['parent', 'lab', 'another clinician'].map((a) => <button key={a} className={`chipbtn${ask === a ? ' on' : ''}`} onClick={() => setAsk(a)}>{a}</button>)}</div>
           <div className="xs" style={{ color: 'var(--teal-d)' }}>The agent sends the question, sets {fid} to Awaiting information, and reassesses on its own when the answer arrives.</div>
         </div>
@@ -66,13 +66,13 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
       <div className="field">
         <label htmlFor="why">2 · Review reason <span style={{ color: '#B42318' }}>· required</span></label>
         <div className="chips">{Object.values(REASONS).map((r) => <button key={r} className={`chipbtn${reason === r ? ' on' : ''}`} onClick={() => { setReason(r); setErr(null); }}>{r}</button>)}</div>
-        <textarea id="why" rows="2" value={reason} onChange={(e) => { setReason(e.target.value); setErr(null); }} />
+        <textarea id="why" rows="2" value={reason} style={err === 'Write a review reason first.' ? { borderColor: '#c0392b' } : undefined} onChange={(e) => { setReason(e.target.value); setErr(null); }} />{err === 'Write a review reason first.' && <div className="err" role="alert">{err}</div>}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 10 }} className="small">
         <div><div className="b" style={{ marginBottom: 3 }}>3 · Reviewer</div><div style={{ background: '#F4F6F5', borderRadius: 7, padding: '7px 9px' }}>Demo Clinician · Paediatrics</div></div>
         <div><div className="b" style={{ marginBottom: 3 }}>4 · Timestamp</div><div className="mono xs" style={{ background: '#F4F6F5', borderRadius: 7, padding: '8px 9px' }}>server time on submit</div></div>
       </div>
-      {err && <div className="err">{err}</div>}
+      {err && err !== 'Write what is missing.' && err !== 'Write a review reason first.' && <div className="err">{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button className="btn" onClick={onClose}>Cancel</button>
         <button className="btn primary" onClick={submit} disabled={busy}>{action === 'need_info' ? `Submit and ask the ${ask}` : 'Submit review'}</button>
