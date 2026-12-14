@@ -114,7 +114,7 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
         </div>
       )}
       {connection && (
-        <div className="connect-note"><b>Connected across time:</b> {connection.text} · <b>{connection.gap} apart</b>. The information already existed. The agent connected it.</div>
+        <div className="connect-note"><b>Connected across time:</b> {connection.text}{connection.gap ? <> · <b>{connection.gap} apart</b></> : null}. The information already existed. The agent connected it.</div>
       )}
     </div>
   );

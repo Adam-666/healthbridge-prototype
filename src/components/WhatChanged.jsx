@@ -1,4 +1,4 @@
-import { project, openWatch, fmtDate, titleOf, provText } from '../client.js';
+import { project, openWatch, fmtDate, titleOf, provText, plainStatus } from '../client.js';
 
 const LAYER_BG = { record: ['#E6EBEA', 'var(--ink2)'], observation: ['#FDE7D8', 'var(--coral-m)'], finding: ['var(--violet-l)', 'var(--violet-d)'], decision: ['#E0ECF8', '#1D4E89'] };
 const hhmm = (t) => t.slice(11, 16);
@@ -50,10 +50,10 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
       <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="What changed">
         <div className="mh">
           <h2>What changed</h2>
-          <span className="mono xs muted">review cycle #{next.data.cycle} · auto-started · demo date {when(trigger.t, today)}</span>
+          <span className="mono xs muted">demo date {when(trigger.t, today)}</span>
           <div style={{ flex: 1 }} />
           <div className="seg">
-            {all.map((v) => <button key={v.id} className={v.id === next.id ? 'on' : ''} onClick={() => onSelect(v.id)}>#{v.data.cycle} · {v.data.finding} v{v.data.version}</button>)}
+            {all.map((v) => <button key={v.id} className={v.id === next.id ? 'on' : ''} onClick={() => onSelect(v.id)}>Update {v.data.version}</button>)}
           </div>
           <button className="btn" aria-label="Close" onClick={onClose}>×</button>
         </div>
@@ -64,15 +64,15 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
             const [bg, c] = LAYER_BG[e.layer] || LAYER_BG.record;
             return <span key={e.id} style={{ display: 'contents' }}>{i > 0 && <span className="muted">→</span>}<span className="rb" style={{ background: bg, color: c, fontWeight: e.id === trigger.id ? 700 : 400 }}>{e.group ? `${fmtDate(e.group[0].t).replace(/ \d{4}$/, '')} – ${fmtDate(e.group[e.group.length - 1].t)} · ${e.group.length} parent notes` : `${when(e.t, today)} · ${e.kind === 'lab_result' ? `${e.data.test} ${e.data.value} ${e.data.unit}` : (e.provenance?.label || '').toLowerCase()}`}</span></span>;
           })}
-          <span className="muted">→</span><span className="rb" style={{ background: 'var(--violet)', color: '#fff', fontWeight: 700 }}>{fid} v{next.data.version}</span>
+          <span className="muted">→</span><span className="rb" style={{ background: 'var(--violet)', color: '#fff', fontWeight: 700 }}>Updated alert</span>
         </div>
 
         <div className="mb">
           <div className="story4">
             <div className="s4" style={{ border: '1.5px dashed #9A93CF', background: '#FAFAFD' }}>
-              <span className="k muted">1 · PREVIOUS FINDING · {prev ? when(prev.t, today).toUpperCase() : ''}</span>
+              <span className="k muted">1 · PREVIOUS ALERT · {prev ? when(prev.t, today).toUpperCase() : ''}</span>
               <span className="v">{prev?.data.statement}</span>
-              <span className="xs muted">{fid} v{prev?.data.version} · {prev?.data.status}</span>
+              <span className="xs muted">Update {prev?.data.version} · {plainStatus(prev?.data.status)}</span>
             </div>
             <div className="arrow">→</div>
             <div className="s4" style={{ border: `1.5px solid ${trigger.layer === 'observation' ? 'var(--coral)' : '#8A989C'}`, background: trigger.layer === 'observation' ? 'var(--coral-l)' : '#F6F8F7' }}>
@@ -82,24 +82,24 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
             </div>
             <div className="arrow">→</div>
             <div className="s4" style={{ border: '1px solid var(--line2)' }}>
-              <span className="k muted">3 · REASSESSMENT</span>
+              <span className="k muted">3 · RE-CHECK</span>
               <span className="v">{next.data.balance.against > (prev?.data.balance.against || 0) ? 'Evidence against it grew' : next.data.balance.support > (prev?.data.balance.support || 0) || next.data.balance.missing < (prev?.data.balance.missing || 0) ? 'Evidence for it got stronger' : 'The same evidence, read again'}</span>
               <span className="xs muted">{next.data.reason}</span>
             </div>
             <div className="arrow">→</div>
             <div className="s4" style={{ border: '2px dashed var(--violet)', background: '#F4F2FD' }}>
-              <span className="k" style={{ color: 'var(--violet-d)' }}>4 · UPDATED FINDING · {when(next.t, today).toUpperCase()}</span>
+              <span className="k" style={{ color: 'var(--violet-d)' }}>4 · UPDATED ALERT · {when(next.t, today).toUpperCase()}</span>
               <span className="v">{next.data.statement}</span>
-              <span className="xs" style={{ color: 'var(--violet-d)' }}>{fid} v{next.data.version} · <b>{next.data.status}</b></span>
+              <span className="xs" style={{ color: 'var(--violet-d)' }}>Update {next.data.version} · <b>{plainStatus(next.data.status)}</b></span>
             </div>
           </div>
 
           <div className="tracks">
             <div className="track">
-              <div className="track-h" style={{ background: '#F4F2FD', color: 'var(--violet-d)' }}>TRACK A · HOW THE FINDING CHANGED{next.data.rows ? ' · EACH EXPLANATION WEIGHED SEPARATELY' : ''}</div>
+              <div className="track-h" style={{ background: '#F4F2FD', color: 'var(--violet-d)' }}>HOW THE ALERT CHANGED{next.data.rows ? ' · EACH POSSIBLE CAUSE WEIGHED SEPARATELY' : ''}</div>
               {next.data.rows ? (
                 <table className="tbl">
-                  <thead><tr><th>Explanation</th><th>Supports it</th><th>Against it</th><th>Before (v{prev?.data.version})</th><th>After (v{next.data.version})</th></tr></thead>
+                  <thead><tr><th>Explanation</th><th>Supports it</th><th>Against it</th><th>Before</th><th>After</th></tr></thead>
                   <tbody>
                     {next.data.rows.map((r) => {
                       const pr = prev?.data.rows?.find((x) => x.key === r.key);
@@ -109,8 +109,8 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
                           <td className="b">{r.label}</td>
                           <td>{r.supports}</td>
                           <td>{pr && pr.against !== r.against ? <span className="mark add">new</span> : null} {r.against}</td>
-                          <td className="muted">{pr ? pr.status : 'Not present'}</td>
-                          <td>{changed || !pr ? <span className="mark">{r.status}</span> : r.status}{r.note && <div className="xs muted">{r.note}</div>}</td>
+                          <td className="muted">{pr ? plainStatus(pr.status) : 'Not present'}</td>
+                          <td>{changed || !pr ? <span className="mark">{plainStatus(r.status)}</span> : plainStatus(r.status)}{r.note && <div className="xs muted">{r.note}</div>}</td>
                         </tr>
                       );
                     })}
@@ -118,13 +118,13 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
                 </table>
               ) : (
                 <table className="tbl">
-                  <thead><tr><th /><th>Before (v{prev?.data.version}) · {prev && hhmm(prev.t)}</th><th>After (v{next.data.version}) · {hhmm(next.t)}</th></tr></thead>
+                  <thead><tr><th /><th>Before · {prev && hhmm(prev.t)}</th><th>After · {hhmm(next.t)}</th></tr></thead>
                   <tbody>
                     {next.data.fields.map((f, i) => {
                       const pv = prev?.data.fields?.[i]?.value;
-                      return <tr key={f.label}><td className="muted">{f.label}</td><td style={f.value === 'None' && pv !== 'None' ? {} : {}}>{pv}</td><td>{pv !== f.value ? <span className="mark">{f.value}</span> : f.value}</td></tr>;
+                      return <tr key={f.label}><td className="muted">{f.label}</td><td>{f.label === 'Status' ? plainStatus(pv) : pv}</td><td>{pv !== f.value ? <span className="mark">{f.label === 'Status' ? plainStatus(f.value) : f.value}</span> : (f.label === 'Status' ? plainStatus(f.value) : f.value)}</td></tr>;
                     })}
-                    <tr><td className="muted">Evidence balance</td><td>{prev && <Boxes b={prev.data.balance} />}</td><td><Boxes b={next.data.balance} /></td></tr>
+                    <tr><td className="muted">Evidence so far</td><td>{prev && <Boxes b={prev.data.balance} />}</td><td><Boxes b={next.data.balance} /></td></tr>
                   </tbody>
                 </table>
               )}
@@ -132,7 +132,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
             </div>
 
             <div className="track">
-              <div className="track-h" style={{ background: 'var(--teal-l)', color: 'var(--teal-d)' }}>TRACK B · HOW THE AGENT’S NEXT ACTION CHANGED</div>
+              <div className="track-h" style={{ background: 'var(--teal-l)', color: 'var(--teal-d)' }}>HOW THE NEXT STEPS CHANGED</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)' }}>
                 <div style={{ padding: '10px 12px', borderRight: '1px solid #EEF2F1', display: 'flex', flexDirection: 'column', gap: 7 }}>
                   <div className="xs b muted">BEFORE · {hhmm(trigger.t)}</div>
@@ -149,7 +149,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
                     return null;
                   })}
                   {(() => { const same = wAfter.filter((w) => beforeMap[w.id] && beforeMap[w.id].text === w.text && beforeMap[w.id].priority === w.priority); return same.length ? <div className="xs muted" title={same.map((w) => w.text).join('\n')}>= {same.length} unchanged</div> : null; })()}
-                  {briefNext && briefNext.text !== briefPrev?.text && <div className="small mark" style={{ display: 'block' }}>Brief rewritten: “{briefNext.text}”</div>}
+                  {briefNext && briefNext.text !== briefPrev?.text && <div className="small mark" style={{ display: 'block' }}>Doctor brief rewritten:“{briefNext.text}”</div>}
                 </div>
               </div>
             </div>
@@ -157,7 +157,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
 
           {xp && (
             <div className="panel" style={{ borderColor: 'var(--line2)' }}>
-              <div className="ph">{xp.method === 'template' ? <span className="tag" style={{ background: 'var(--amber-l)', color: 'var(--amber-d)' }}>BACKUP EXPLANATION · the AI explanation was unavailable</span> : <span className="tag find">WHY IT CHANGED</span>}<span className="xs muted">every claim links to a record: {xp.cited_ids?.join(', ')}</span></div>
+              <div className="ph">{xp.method === 'template' ? <span className="tag" style={{ background: 'var(--amber-l)', color: 'var(--amber-d)' }}>BACKUP EXPLANATION · the AI explanation was unavailable</span> : <span className="tag find">WHY IT CHANGED</span>}<span className="xs muted">every claim is linked to its source records</span></div>
               <div className="xp">
                 {[['What changed', xp.what_changed], ['Why it changed', xp.why_it_changed], ['Which evidence changed', xp.evidence_changed], ['Which records were affected', xp.records_affected], ['How the next action changed', xp.next_action_changed]].map(([k, v]) => (
                   <div key={k}><div className="small b">{k}</div><div className="small" style={{ color: 'var(--ink2)' }}>{v}</div></div>
@@ -167,7 +167,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button className="btn primary" onClick={() => onReview(fid)}>Review {fid} (version {next.data.version})</button>
+            <button className="btn primary" onClick={() => onReview(fid)}>Review this alert</button>
             <button className="btn" onClick={onClose}>Back to workspace</button>
           </div>
         </div>
