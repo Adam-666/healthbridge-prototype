@@ -4,6 +4,9 @@ const LAYER_BG = { record: ['#E6EBEA', 'var(--ink2)'], observation: ['#FDE7D8', 
 const hhmm = (t) => t.slice(11, 16);
 const when = (t, today) => (t.slice(0, 10) === today ? `today ${hhmm(t)}` : fmtDate(t));
 
+// record ids and alert codes stay in the internal log, not in the text a person reads
+const noCodes = (t) => String(t || '').replace(/\s*\((?:[EF]-?\d+(?:,\s*|\s+and\s+)?)+\)/g, '').replace(/\b(?:see\s+)?[EF]-?\d+\b,?\s*/gi, '').replace(/\s+([.,;])/g, '$1');
+
 export function reassessments(log) {
   return log.filter((e) => e.kind === 'finding_version' && e.data.version > 1).sort((a, b) => a.seq - b.seq);
 }
@@ -160,7 +163,7 @@ export default function WhatChanged({ log, versionId, onSelect, onClose, onRevie
               <div className="ph">{xp.method === 'template' ? <span className="tag" style={{ background: 'var(--amber-l)', color: 'var(--amber-d)' }}>BACKUP EXPLANATION · the AI explanation was unavailable</span> : <span className="tag find">WHY IT CHANGED</span>}<span className="xs muted">every claim is linked to its source records</span></div>
               <div className="xp">
                 {[['What changed', xp.what_changed], ['Why it changed', xp.why_it_changed], ['Which evidence changed', xp.evidence_changed], ['Which records were affected', xp.records_affected], ['How the next action changed', xp.next_action_changed]].map(([k, v]) => (
-                  <div key={k}><div className="small b">{k}</div><div className="small" style={{ color: 'var(--ink2)' }}>{v}</div></div>
+                  <div key={k}><div className="small b">{k}</div><div className="small" style={{ color: 'var(--ink2)' }}>{noCodes(v)}</div></div>
                 ))}
               </div>
             </div>
