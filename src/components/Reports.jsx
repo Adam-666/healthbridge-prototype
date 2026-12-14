@@ -80,6 +80,7 @@ export function EmergencyCard({ s, onClose }) {
             <div className="small">Born {fmtDate(e.dob)} · {e.age} years · {e.sex} · weight {e.weight}</div>
             <div className="elabel">Allergies</div>
             {e.allergies.map((a) => <div key={a} className="eallergy">⚠ {a}</div>)}
+            {e.allergyNote && <div className="small">{e.allergyNote}</div>}
             {e.held.map((h) => <div key={h} className="eheld">⏸ {h}</div>)}
             <div className="elabel">Conditions</div>
             <div className="small">{e.conditions.join(' · ')}</div>
@@ -109,6 +110,7 @@ export function EmergencyView({ e }) {
           <div className="small">Born {e.dob ? fmtDate(e.dob) : '—'} · {e.sex || ''} · weight {e.weight || '—'}</div>
           <div className="elabel">Allergies</div>
           {e.allergies.map((a) => <div key={a} className="eallergy">⚠ {a}</div>)}
+            {e.allergyNote && <div className="small">{e.allergyNote}</div>}
           {e.held.map((h) => <div key={h} className="eheld">⏸ {h}</div>)}
           <div className="elabel">Conditions</div><div className="small">{e.conditions.join(' · ') || '—'}</div>
           <div className="elabel">Long-term medicines</div><div className="small">{e.meds.join(' · ') || '—'}</div>
