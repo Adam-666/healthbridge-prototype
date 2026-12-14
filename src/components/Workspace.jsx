@@ -61,6 +61,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const shown = live || runView(lastRun, log);
   const lit = new Set([...runs.filter((r) => r.data.mode === 'live').flatMap((r) => r.data.concepts), ...(live?.concepts || [])]);
   const step = guide.on ? GUIDED[guide.step] : null;
+  const guided = guide.on && !!step; // a guide that has run out of steps no longer blocks the screen
   const set = (patch) => onChange({ ...session, ...patch });
   useEffect(() => { if (guide.on && step) { const want = STEP_VIEW[step.id] || 'agent'; if (want !== (ref.current.view || 'home')) setView(want); } }, [guide.on, guide.step]); // eslint-disable-line react-hooks/exhaustive-deps
   const advance = (fromId) => { if (guide.on && GUIDED[guide.step]?.id === fromId) set({ guide: { ...guide, step: guide.step + 1 } }); };
@@ -145,8 +146,8 @@ export default function Workspace({ session, onChange, onReset }) {
   // a question the parent can answer only by naming the medicine or saying what happened opens a pop-up once
   const helpQuestion = Object.values(m.infoRequests).find((r) => !r.answered && (r.kind === 'identify' || r.kind === 'unclear'));
   useEffect(() => {
-    if (helpQuestion && !guide.on && !busy && !helpSeen.has(helpQuestion.id)) { setHelp(helpQuestion); setHelpSeen((s) => new Set(s).add(helpQuestion.id)); }
-  }, [helpQuestion?.id, busy]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (helpQuestion && !guided && !busy && !helpSeen.has(helpQuestion.id)) { setHelp(helpQuestion); setHelpSeen((s) => new Set(s).add(helpQuestion.id)); }
+  }, [helpQuestion?.id, busy, guided]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function guideAction() {
     switch (step?.id) {
@@ -241,14 +242,14 @@ export default function Workspace({ session, onChange, onReset }) {
 
         <div className="eventbar">
           <span className="small b">New information</span>
-          <button className="btn sm upload" disabled={busy || guide.on} onClick={() => setUpload({})}>Upload document</button>
+          <button className="btn sm upload" disabled={busy || guided} onClick={() => setUpload({})}>Upload document</button>
           {[['prescription', 'Prescription'], ['lab_result', 'Lab result'], ['observation', 'Parent observation'], ['diagnosis', 'Medical report']].map(([k, l]) => (
-            <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guide.on} onClick={() => setAdding(k)}>{l}</button>
+            <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guided} onClick={() => setAdding(k)}>{l}</button>
           ))}
-          {helpQuestion && !guide.on && <button className="btn sm warn" disabled={busy} onClick={() => setHelp(helpQuestion)}>The agent needs your help</button>}
-          {openQuestion && !helpQuestion && !guide.on && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding })}>Answer the clinician’s question</button>}
+          {helpQuestion && !guided && <button className="btn sm warn" disabled={busy} onClick={() => setHelp(helpQuestion)}>The agent needs your help</button>}
+          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding })}>Answer the clinician’s question</button>}
           <div style={{ flex: 1 }} />
-          {guide.on ? <span className="xs muted">Guided demo · use the green button above</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>Optional · 20 Dec: parent reports recovery</button>}
+          {guided ? <span className="xs muted">Guided demo · use the green button above</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>Optional · 20 Dec: parent reports recovery</button>}
         </div>
         </>)}
       </div>
