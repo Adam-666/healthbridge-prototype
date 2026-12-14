@@ -33,7 +33,7 @@ export default function Home({ s, m, now, lastRun, live, error, onRetry, role, o
               </div>
               {n.kind === 'finding' && <button className="btn sm" onClick={() => onOpenFinding(n.id)}>Why?</button>}
               {n.kind === 'finding' && role === 'clinician' && <button className="btn sm primary" onClick={() => onReview(n.id)}>Review</button>}
-              {n.id.startsWith('info:') && openQ && <button className="btn sm obs" onClick={onAnswer}>Answer</button>}
+              {n.id.startsWith('info:') && openQ && <button className="btn sm obs" onClick={() => onAnswer(n.id.slice(5))}>Answer</button>}
             </div>
           ))}
         </section>

@@ -226,7 +226,7 @@ export default function Workspace({ session, onChange, onReset }) {
             onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
             onNote={() => setAdding('observation')} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
-            onAnswer={() => openQuestion && setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding })} />
+            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: r.question, preset: '', finding: r.finding }); }} />
         ) : (<>
         <div className="backhome"><button className="btn sm" onClick={() => setView('home')}>← Family view</button><span>Same memory, shown the way the agent works: timeline, plan before acting, real execution events, evidence and what changed.</span></div>
         <div className="body">
