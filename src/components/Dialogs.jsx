@@ -100,12 +100,12 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
   );
 }
 
-export function ParentAnswerDialog({ question, preset, onSubmit, onClose, busy }) {
+export function ParentAnswerDialog({ question, asker = 'THE DOCTOR ASKED', preset, onSubmit, onClose, busy }) {
   const [text, setText] = useState(preset || '');
   const [err, setErr] = useState(null);
   return (
     <Modal title="Answer from the parent" onClose={onClose}>
-      <div className="panel" style={{ background: 'var(--teal-l)', borderColor: 'var(--teal-b)' }}><div className="xs b" style={{ color: 'var(--teal-d)' }}>THE CLINICIAN ASKED</div><div className="small">“{question}”</div></div>
+      <div className="panel" style={{ background: 'var(--teal-l)', borderColor: 'var(--teal-b)' }}><div className="xs b" style={{ color: 'var(--teal-d)' }}>{asker}</div><div className="small">“{question}”</div></div>
       <div className="field"><label htmlFor="ans">Your answer <span className="xs muted">· you can edit it</span></label><textarea id="ans" rows="3" value={text} onChange={(e) => { setText(e.target.value); setErr(null); }} /></div>
       {err && <div className="err">{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>

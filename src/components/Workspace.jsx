@@ -225,7 +225,7 @@ export default function Workspace({ session, onChange, onReset }) {
             onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
             onNote={() => setAdding('observation')} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
-            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: r.question, preset: '', finding: r.finding }); }} />
+            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: r.question, preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>
         <div className="backhome"><button className="btn sm" onClick={() => setView('home')}>← Family view</button><span>Same memory, shown the way the agent works: timeline, plan before acting, real execution events, evidence and what changed.</span></div>
         <div className="body">
@@ -245,7 +245,7 @@ export default function Workspace({ session, onChange, onReset }) {
             <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guided} onClick={() => setAdding(k)}>{l}</button>
           ))}
           {helpQuestion && !guided && <button className="btn sm warn" disabled={busy} onClick={() => setHelp(helpQuestion)}>The agent needs your help</button>}
-          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding })}>Answer the clinician’s question</button>}
+          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding, by: openQuestion.by })}>{openQuestion.by ? 'Answer the agent’s question' : 'Answer the doctor’s question'}</button>}
           <div style={{ flex: 1 }} />
           {guided ? <span className="xs muted">Guided demo · use the green button above</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>Optional · 20 Dec: parent reports recovery</button>}
         </div>
@@ -259,7 +259,7 @@ export default function Workspace({ session, onChange, onReset }) {
       {help && <ParentHelpDialog question={help.question} suggest={help.suggest} busy={busy} onClose={() => setHelp(null)}
         onSend={(text, said) => { const id = help.id; setHelp(null); submit({ kind: 'observation', layer: 'observation', t: addMinutes(now, 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text, answers_request: id, ...(said ? { said } : {}) } }); }}
         onUpload={() => { setUpload({ answersRequest: help.id }); setHelp(null); }} />}
-      {answer && <ParentAnswerDialog question={answer.question} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
+      {answer && <ParentAnswerDialog question={answer.question} asker={answer.by ? 'THE AGENT ASKED' : 'THE DOCTOR ASKED'} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
       {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided, upload.answersRequest)} />}
       {doctor && <DoctorReport s={s} onClose={() => setDoctor(false)} />}
       {emergency && <EmergencyCard s={s} onClose={() => setEmergency(false)} />}
