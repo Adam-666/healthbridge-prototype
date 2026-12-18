@@ -4,11 +4,37 @@ import Workspace from './components/Workspace.jsx';
 import { EmergencyView } from './components/Reports.jsx';
 import { readEmergencyHash } from './outputs.js';
 import './styles.css';
+import { isAr, setLang } from './i18n.js';
+import { Mascot } from './components/ParentHome.jsx';
 
 const CONCEPTS = [
   ['Plan', 'before it acts', false], ['Remember', 'what parents noticed years ago', true],
   ['Show sources', 'fact or AI, and from where', false], ['Reassess', 'when new information arrives', false], ['Adapt', 'its next actions', false],
 ];
+
+// Arabic entry for the parent pilot: one clear button, no jargon.
+function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode, code, setCode }) {
+  return (
+    <div className="fam" style={{ marginTop: 24, paddingBottom: 32 }}>
+      <div className="ph-top"><span className="ph-brand">HealthBridge</span><button className="ph-lang" onClick={() => setLang('en')}>EN</button></div>
+      <div className="ph-hero"><Mascot size={72} /><div><h1>صحة طفلك كلها في مكان واحد</h1><span>نحفظ أوراقه وملاحظاتكم، ونربط الجديد بالقديم، وننبّهكم لما يستحق سؤال الطبيب.</span></div></div>
+      <section className="ph-card">
+        <h2>جرّب مع يوسف</h2>
+        <p style={{ fontSize: 15 }}>يوسف طفل عمره 7 سنوات (شخصية وهمية للتجربة). لديه حساسية من البنسلين ودواء للصرع. تصرّف كأنك والده أو والدته: أضف ما يصلك من أوراق، واكتب ما تلاحظه في البيت.</p>
+        {needCode && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <b>رمز الدخول</b><span className="ph-mute">أرسله لك صاحب التجربة.</span>
+            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="اكتب الرمز هنا" autoComplete="off" spellCheck={false} aria-label="رمز الدخول" style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
+          </label>
+        )}
+        <button className="ph-btn primary" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>{busy ? 'لحظة، نجهّز ملف يوسف…' : 'ابدأ'}</button>
+        {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={busy}>أكمل من حيث توقفت</button>}
+        {error && <div className="ph-err">{error}</div>}
+      </section>
+      <p className="ph-fine">كل البيانات وهمية. هذا نموذج تجريبي لمسابقة، وقواعده لم تُعتمد طبياً بعد. القرار دائماً للطبيب. السجل يبقى في هذا المتصفح.</p>
+    </div>
+  );
+}
 
 function Welcome({ onStart, busy, error, hasSession, onContinue, needCode, code, setCode }) {
   return (
@@ -83,6 +109,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
+  if (!session && isAr()) return <ParentWelcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} needCode={needCode} code={code} setCode={setCode} />;
   if (!session) return <Welcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} needCode={needCode} code={code} setCode={setCode} />;
   return <Workspace session={session} onChange={(s) => { saveSession(s); setSession(s); }} onReset={() => { clearSession(); setSession(null); }} />;
 }

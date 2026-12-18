@@ -9,7 +9,8 @@ import WhatChanged, { reassessments } from './WhatChanged.jsx';
 import FindingDrawer from './FindingDrawer.jsx';
 import { ReviewDialog, ParentAnswerDialog, ParentHelpDialog, AddEventDialog, Recap } from './Dialogs.jsx';
 import UploadDialog from './UploadDialog.jsx';
-import Home from './Home.jsx';
+import ParentHome from './ParentHome.jsx';
+import { L, isAr } from '../i18n.js';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
 import { FhirDialog, ExecutionLog } from './Extras.jsx';
 import { summary } from '../outputs.js';
@@ -188,27 +189,40 @@ export default function Workspace({ session, onChange, onReset }) {
   return (
     <div className="ws">
       <div className="shell">
+        {isAr() ? (
+        <header className="hdr famhdr">
+          <div className="topbar">
+            <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>صفحة العائلة</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>كيف يفكّر المساعد</button></div>
+            <div style={{ flex: 1 }} />
+            <button className="btn sm" onClick={() => setLogOpen(true)}>ماذا فعل المساعد</button>
+            {confirmReset
+              ? <span className="resetq"><span className="xs">مسح الذاكرة من هذا المتصفح؟</span><button className="btn sm primary" onClick={onReset}>نعم، من البداية</button><button className="btn sm" onClick={() => setConfirmReset(false)}>إلغاء</button></span>
+              : <button className="btn sm" onClick={() => setConfirmReset(true)}>إعادة التجربة</button>}
+          </div>
+        </header>
+        ) : (
         <header className="hdr">
           <div className="hdr1">
             <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
             <span className="pchip"><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></span>
             <div style={{ flex: 1 }} />
-            <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>Health-record export</b><span className="xs">for another system</span></button>
-            <button className="hbtn" onClick={() => setLogOpen(true)}><b>What the agent did</b><span className="xs">full record</span></button>
-            <button className="hbtn sos" onClick={() => setEmergency(true)}><b>Emergency card</b><span className="xs">&amp; QR</span></button>
+            <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>{L('Health-record export', 'تصدير السجل')}</b><span className="xs">{L('for another system', 'لنظام آخر')}</span></button>
+            <button className="hbtn" onClick={() => setLogOpen(true)}><b>{L('What the agent did', 'ماذا فعل المساعد')}</b><span className="xs">{L('full record', 'السجل الكامل')}</span></button>
+            <button className="hbtn sos" onClick={() => setEmergency(true)}><b>{L('Emergency card', 'بطاقة الطوارئ')}</b><span className="xs">{L('& QR', 'مع رمز QR')}</span></button>
             {confirmReset
-              ? <span className="resetq"><span className="xs">Clear the memory in this browser?</span><button className="btn sm primary" onClick={onReset}>Yes, reset</button><button className="btn sm" onClick={() => setConfirmReset(false)}>Cancel</button></span>
-              : <button className="hbtn" onClick={() => setConfirmReset(true)}><b>Reset demo</b><span className="xs">start again</span></button>}
+              ? <span className="resetq"><span className="xs">{L('Clear the memory in this browser?', 'مسح الذاكرة من هذا المتصفح؟')}</span><button className="btn sm primary" onClick={onReset}>{L('Yes, reset', 'نعم، ابدأ من جديد')}</button><button className="btn sm" onClick={() => setConfirmReset(false)}>{L('Cancel', 'إلغاء')}</button></span>
+              : <button className="hbtn" onClick={() => setConfirmReset(true)}><b>{L('Reset demo', 'إعادة التجربة')}</b><span className="xs">{L('start again', 'من البداية')}</span></button>}
           </div>
-          <div className="mission">Medical information is scattered across reports, prescriptions, visits and what parents notice at home. HealthBridge unifies it into one continuously updated picture of the child — and prepares the family and the doctor for every visit.</div>
-          <div className="disclaimer">⚠ <b>AI medical assistant</b> — for clinical decision support only. Not a substitute for professional medical advice. Synthetic patient.</div>
+          <div className="mission">{L('Medical information is scattered across reports, prescriptions, visits and what parents notice at home. HealthBridge unifies it into one continuously updated picture of the child — and prepares the family and the doctor for every visit.', 'المعلومات الطبية متفرقة بين التقارير والوصفات والزيارات وما يلاحظه الأهل في البيت. يجمعها HealthBridge في صورة واحدة محدّثة للطفل، ويجهّز الأسرة والطبيب لكل زيارة.')}</div>
+          <div className="disclaimer">⚠ {L(<><b>AI medical assistant</b> — for clinical decision support only. Not a substitute for professional medical advice. Synthetic patient.</>, <><b>مساعد طبي بالذكاء الاصطناعي</b> · لدعم قرار الطبيب فقط، ولا يغني عن استشارة الطبيب. المريض وهمي.</>)}</div>
           <div className="topbar">
-            <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>Family view</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>How the agent thinks</button></div>
-            <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>Parent</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>Clinician</button></div>
+            <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>{L('Family view', 'صفحة العائلة')}</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>{L('How the agent thinks', 'كيف يفكّر المساعد')}</button></div>
+            <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>{L('Parent', 'الأهل')}</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>{L('Clinician', 'الطبيب')}</button></div>
             <span className="mono xs muted">Demo date · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
             <div style={{ flex: 1 }} />
           </div>
         </header>
+        )}
 
         {step && (
           <div className="guide">
@@ -221,13 +235,13 @@ export default function Workspace({ session, onChange, onReset }) {
         )}
 
         {view === 'home' ? (
-          <Home s={s} m={m} now={now} role={role} lastRun={lastRun} live={live} error={error} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
+          <ParentHome s={s} m={m} now={now} role={role} lastRun={lastRun} live={live} error={error} busy={busy} guided={guided} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
-            onNote={() => setAdding('observation')} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onSendNote={(text) => addEvent('observation', { text })} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: r.question, preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>
-        <div className="backhome"><button className="btn sm" onClick={() => setView('home')}>← Family view</button><span>Same memory, shown the way the agent works: timeline, plan before acting, real execution events, evidence and what changed.</span></div>
+        <div className="backhome"><button className="btn sm" onClick={() => setView('home')}>{L('← Family view', '→ صفحة العائلة')}</button><span>{L('Same memory, shown the way the agent works: timeline, plan before acting, real execution events, evidence and what changed.', 'الذاكرة نفسها، كما يعمل بها المساعد: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body">
           <div className="main">
             <Timeline m={m} now={now} zoom={zoom} setZoom={setZoom} highlight={highlight} fresh={fresh} links={links} connection={connection} onPick={(e) => (e.kind === 'finding_version' ? setDrawer(e.data.finding) : null)} />
