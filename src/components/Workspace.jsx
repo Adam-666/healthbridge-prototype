@@ -205,25 +205,13 @@ export default function Workspace({ session, onChange, onReset }) {
   return (
     <div className="ws">
       <div className="shell">
-        {isAr() ? (
-        <header className="hdr famhdr">
-          <div className="topbar">
-            <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>صفحة العائلة</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>كيف يفكّر المساعد</button></div>
-            <div style={{ flex: 1 }} />
-            <button className="btn sm" onClick={() => setLang('en')}>English</button>
-            <button className="btn sm" onClick={() => setLogOpen(true)}>ماذا فعل المساعد</button>
-            {confirmReset
-              ? <span className="resetq"><span className="xs">مسح الذاكرة من هذا المتصفح؟</span><button className="btn sm primary" onClick={onReset}>نعم، من البداية</button><button className="btn sm" onClick={() => setConfirmReset(false)}>إلغاء</button></span>
-              : <button className="btn sm" onClick={() => setConfirmReset(true)}>إعادة التجربة</button>}
-          </div>
-        </header>
-        ) : (
+        {(
         <header className="hdr">
           <div className="hdr1">
-            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
-            <span className="pchip"><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></span>
+            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">{L('Beyond records — an agent that understands, connects & reassesses', 'أكثر من سجل: مساعد يفهم ويربط ويعيد التقييم')}</div></div></div>
+            <span className="pchip">{L(<><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></>, <><b>يوسف، {s.age} سنوات</b> · صرع وحساسية من دواء<span className="xs muted"> · طفل وهمي للتجربة</span></>)}</span>
             <div style={{ flex: 1 }} />
-            <button className="hbtn" onClick={() => setLang('ar')} title="Switch to Arabic"><b>العربية</b><span className="xs">Arabic</span></button>
+            <button className="hbtn" onClick={() => setLang(isAr() ? 'en' : 'ar')} title={L('Switch to Arabic', 'التبديل إلى الإنجليزية')}><b>{isAr() ? 'English' : 'العربية'}</b><span className="xs">{isAr() ? 'الإنجليزية' : 'Arabic'}</span></button>
             <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>{L('Health-record export', 'تصدير السجل')}</b><span className="xs">{L('for another system', 'لنظام آخر')}</span></button>
             <button className="hbtn" onClick={() => setLogOpen(true)}><b>{L('What the agent did', 'ماذا فعل المساعد')}</b><span className="xs">{L('full record', 'السجل الكامل')}</span></button>
             <button className="hbtn sos" onClick={() => setEmergency(true)}><b>{L('Emergency card', 'بطاقة الطوارئ')}</b><span className="xs">{L('& QR', 'مع رمز QR')}</span></button>
@@ -236,7 +224,7 @@ export default function Workspace({ session, onChange, onReset }) {
           <div className="topbar">
             <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>{L('Family view', 'صفحة العائلة')}</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>{L('How the agent thinks', 'كيف يفكّر المساعد')}</button></div>
             <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>{L('Parent', 'الأهل')}</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>{L('Clinician', 'الطبيب')}</button></div>
-            <span className="mono xs muted">Demo date · {now.slice(0, 10) === DEMO_TODAY ? 'Wed 9 Dec 2026' : now.slice(0, 10)} · {now.slice(11, 16)}</span>
+            <span className="mono xs muted">{L('Demo date', 'تاريخ التجربة')} · {now.slice(0, 10) === DEMO_TODAY ? L('Wed 9 Dec 2026', 'الأربعاء 9 ديسمبر 2026') : now.slice(0, 10)} · {now.slice(11, 16)}</span>
             <div style={{ flex: 1 }} />
           </div>
         </header>
@@ -255,7 +243,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <ParentHome s={s} m={m} now={now} role={role} lastRun={lastRun} live={live} error={error} busy={busy} guided={guided} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
-            onSendNote={(text) => addEvent('observation', { text })} onTodayRx={() => setUpload({ preset: 'rx-youssef-handwritten.jpg' })} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onTodayRx={() => setUpload({ preset: 'rx-youssef-handwritten.jpg' })} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>

@@ -461,3 +461,11 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 [dir=rtl] .modal, [dir=rtl] .drawer, [dir=rtl] .ws { font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif; }
 [dir=rtl] .guide .step { font-family: 'IBM Plex Sans Arabic', sans-serif; letter-spacing: 0; font-size: 13px; }
 [dir=rtl] .backhome span { font-size: 13px; }
+.ph-checks button.on { outline: 2.5px solid var(--ph-sage); }
+.ph-opts { background: #F8F5EF; border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.ph-opts > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ph-opts button { min-height: 64px; border-radius: 16px; border: 1.5px solid #E3DCCF; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700; font-size: 13px; color: var(--ph-ink); }
+.ph-opts button span { font-size: 22px; }
+.ph-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ph-inline input { width: 110px; min-height: 44px; border-radius: 14px; border: 1.5px solid #CFE6E0; padding: 0 12px; font: inherit; font-size: 16px; }
+[dir=rtl] .topbar .mono { font-family: 'IBM Plex Sans Arabic', sans-serif; letter-spacing: 0; }

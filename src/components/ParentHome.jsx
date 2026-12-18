@@ -131,16 +131,19 @@ function AgentReply({ live, lastRun, error, onRetry, onAgent }) {
   );
 }
 
+// One-tap check-in: each choice is sent as a structured answer, so the agent never has to guess what "good" means.
 const CHECKS = [
-  { e: '😊', en: 'Mood', ar: 'المزاج', bg: '#F3EFFB' },
-  { e: '🌙', en: 'Sleep', ar: 'النوم', bg: '#EAF6F3' },
-  { e: '⚡', en: 'Energy', ar: 'النشاط', bg: '#FFF6DD' },
-  { e: '🍎', en: 'Eating', ar: 'الأكل', bg: '#FFF1E6' },
+  { k: 'mood', e: '😊', en: 'Mood', ar: 'المزاج', bg: '#F3EFFB', opts: [['good', '😊', 'Good', 'جيد'], ['usual', '😐', 'As usual', 'عادي'], ['upset', '😟', 'Upset', 'متضايق']] },
+  { k: 'sleep', e: '🌙', en: 'Sleep', ar: 'النوم', bg: '#EAF6F3', opts: [['good', '😴', 'Slept well', 'نام جيداً'], ['less', '🌗', 'Slept less', 'نام أقل'], ['sleepy', '🥱', 'Sleepier than usual', 'نعسان أكثر من المعتاد']] },
+  { k: 'energy', e: '⚡', en: 'Energy', ar: 'النشاط', bg: '#FFF6DD', opts: [['active', '⚡', 'Active', 'نشيط'], ['usual', '🙂', 'As usual', 'عادي'], ['tired', '😮‍💨', 'Tired', 'متعب']] },
+  { k: 'eating', e: '🍎', en: 'Eating', ar: 'الأكل', bg: '#FFF1E6', opts: [['good', '🍽️', 'Ate well', 'أكل جيداً'], ['less', '🥄', 'Ate less', 'أكل أقل من العادة'], ['none', '🚫', 'Hardly ate', 'لم يأكل تقريباً']] },
 ];
 
-export default function ParentHome({ s, m, now, role, lastRun, live, error, onRetry, onUpload, onTodayRx, onSendNote, onDoctor, onEmergency, onAgent, onOpenFinding, onAnswer, onReview, busy, guided }) {
+export default function ParentHome({ s, m, now, role, lastRun, live, error, onRetry, onUpload, onTodayRx, onSendNote, onSendInput, onDoctor, onEmergency, onAgent, onOpenFinding, onAnswer, onReview, busy, guided }) {
   const [note, setNote] = useState('');
   const noteRef = useRef(null);
+  const [pick, setPick] = useState(null);
+  const [weight, setWeight] = useState('');
   const firstVisit = !guided && !live && (!lastRun || lastRun.data.mode !== 'live');
   const ids = byId(m);
   const open = s.findings.filter((f) => OPEN(f.status)).map((f) => ({ f, card: cardFor(m.findings[f.id], m, ids), chip: worryChip(f.status) }));
@@ -212,8 +215,13 @@ export default function ParentHome({ s, m, now, role, lastRun, live, error, onRe
         <section key={n.id} className="ph-task">
           <div className="ph-task-h">🙋 {L('The agent has a question for you', 'لدى المساعد سؤال لك')}</div>
           <div className="ph-task-t" dir="auto">{taskText(n, m)}</div>
-          {n.id.startsWith('info:') && openQ ? <button className="ph-btn primary" onClick={() => onAnswer(n.id.slice(5))} disabled={busy}>{L('Answer', 'أجِب')}</button>
-            : <button className="ph-btn primary" onClick={() => noteRef.current?.focus()} disabled={busy || guided}>{L('Write the answer below', 'اكتب الإجابة في الأسفل')}</button>}
+          {n.id === 'weight' ? (
+            <div className="ph-inline">
+              <input type="number" inputMode="decimal" min="3" max="150" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={L('e.g. 23', 'مثلاً 23')} aria-label={L('Weight in kg', 'الوزن بالكيلوجرام')} disabled={busy || guided} />
+              <span>{L('kg', 'كجم')}</span>
+              <button className="ph-btn primary" disabled={busy || guided || !(Number(weight) >= 3 && Number(weight) <= 150)} onClick={() => { const v = Math.round(Number(weight) * 10) / 10; setWeight(''); onSendInput({ text: `Weight: ${v} kg`, weight: { value: v } }); }}>{L('Save weight', 'احفظ الوزن')}</button>
+            </div>
+          ) : (n.id.startsWith('info:') || n.id.startsWith('identify:')) && <button className="ph-btn primary" onClick={() => onAnswer(n.id.startsWith('info:') ? n.id.slice(5) : null)} disabled={busy || guided}>{L('Answer', 'أجِب')}</button>}
         </section>
       ))}
 
@@ -234,11 +242,19 @@ export default function ParentHome({ s, m, now, role, lastRun, live, error, onRe
         <div className="ph-row"><h2>{L(`How is ${name} today?`, `كيف حال ${name} اليوم؟`)}</h2><span className="ph-mute">{L('1 tap · no streak', 'لمسة واحدة · بلا التزام يومي')}</span></div>
         <div className="ph-checks">
           {CHECKS.map((c) => (
-            <button key={c.en} style={{ background: c.bg }} onClick={() => setNote((v) => (v ? v : `${L(c.en, c.ar)}: `))} disabled={busy || guided}>
+            <button key={c.k} className={pick === c.k ? 'on' : ''} style={{ background: c.bg }} onClick={() => setPick(pick === c.k ? null : c.k)} disabled={busy || guided} aria-expanded={pick === c.k}>
               <span aria-hidden="true">{c.e}</span>{L(c.en, c.ar)}
             </button>
           ))}
         </div>
+        {pick && (() => { const c = CHECKS.find((x) => x.k === pick); return (
+          <div className="ph-opts">
+            <span className="ph-mute">{L(`${c.en} today: tap one`, `${c.ar} اليوم: اختر واحداً`)}</span>
+            <div>{c.opts.map(([v, em, en, ar]) => (
+              <button key={v} disabled={busy} onClick={() => { setPick(null); onSendInput({ text: `${c.en}: ${en}`, checkin: { kind: c.k, value: v, label_ar: ar } }); }}><span aria-hidden="true">{em}</span>{L(en, ar)}</button>
+            ))}</div>
+          </div>
+        ); })()}
         <div className="ph-compose">
           <input ref={noteRef} aria-label={L(`Write a note about ${name}`, `اكتب ملاحظة عن ${name}`)} placeholder={L('Or write a note…', 'أو اكتب ملاحظة…')} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} disabled={busy || guided} dir="auto" />
           <button className="ph-round" aria-label={L('Add a photo of a paper', 'أضف صورة ورقة')} title={L('Add a photo of a paper', 'أضف صورة ورقة')} onClick={onUpload} disabled={busy}>📷</button>
