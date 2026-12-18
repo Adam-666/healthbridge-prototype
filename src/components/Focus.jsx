@@ -1,3 +1,4 @@
+import { L } from '../i18n.js';
 import { fmtDate, relTime, titleOf, provText, factStatus, displayStatus, statusClass, plainStatus } from '../client.js';
 
 function FactCard({ e, now, hit }) {
@@ -5,7 +6,7 @@ function FactCard({ e, now, hit }) {
   return (
     <div className={`fcard${hit ? ' hit' : ''}${obs ? ' obs' : ''}`}>
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-        <span className="tag fact">FACT</span>
+        <span className="tag fact">{L('FACT', 'معلومة')}</span>
         <span className={`prov ${e.provenance?.source}`}>{provText(e)}</span>
       </div>
       <div className="title">{titleOf(e)}</div>
@@ -21,13 +22,13 @@ function FindingCard({ m, fid, now, onOpen }) {
   return (
     <button className="fcard finding" onClick={() => onOpen(fid)}>
       <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
-        <span className="tag find">AI FINDING</span>
+        <span className="tag find">{L('AI FINDING', 'تنبيه من الذكاء الاصطناعي')}</span>
         <span className="prov ai" title="Finding number and version: a new version is created each time the agent reassesses it">AI-generated alert · version {v.data.version}</span>
         <span className={`status ${statusClass(st)}`}>{plainStatus(st)}</span>
       </div>
       <div className="title">{v.data.statement}</div>
       <div className="meta">{v.data.kind === 'contextual' ? 'Contextual pattern' : 'Rule-based'} · {fmtDate(v.t)} · {relTime(v.t, now)}<br />Evidence: {v.data.evidence.length} records · {f.versions.length > 1 ? `${f.versions.length} versions` : 'first version'}</div>
-      <span className="small b" style={{ color: 'var(--teal)' }}>Open the alert →</span>
+      <span className="small b" style={{ color: 'var(--teal)' }}>{L('Open the alert →', 'افتح التنبيه ←')}</span>
     </button>
   );
 }
@@ -47,13 +48,13 @@ export default function Focus({ m, now, ids, hit, findingIds, onOpen }) {
           <div className="fcol-h" style={{ color: col.c, borderColor: col.b }}><span>{col.k}</span><span>{col.items.length ? `${col.items.length} in focus` : ''}</span></div>
           {col.items.slice(0, 2).map((e) => <FactCard key={e.id} e={e} now={now} hit={hit.has(e.id)} />)}
           {col.items.length > 2 && <div className="xs muted">+{col.items.length - 2} more on the timeline</div>}
-          {!col.items.length && <div className="xs muted">Nothing in focus.</div>}
+          {!col.items.length && <div className="xs muted">{L('Nothing in focus.', 'لا شيء هنا.')}</div>}
         </div>
       ))}
       <div>
-        <div className="fcol-h" style={{ color: 'var(--violet-d)', borderColor: 'var(--violet)' }}><span>AGENT FINDINGS</span><span>{findingIds.length || ''}</span></div>
+        <div className="fcol-h" style={{ color: 'var(--violet-d)', borderColor: 'var(--violet)' }}><span>{L('AGENT FINDINGS', 'تنبيهات المساعد')}</span><span>{findingIds.length || ''}</span></div>
         {findingIds.map((fid) => <FindingCard key={fid} m={m} fid={fid} now={now} onOpen={onOpen} />)}
-        {!findingIds.length && <div className="xs muted">No findings in focus.</div>}
+        {!findingIds.length && <div className="xs muted">{L('No findings in focus.', 'لا تنبيهات هنا.')}</div>}
       </div>
     </div>
   );

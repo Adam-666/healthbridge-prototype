@@ -50,7 +50,10 @@ const DOSE = [[/twice daily/gi, 'مرتين يومياً'], [/once daily/gi, 'م
 export function term(t) {
   if (lang !== 'ar' || !t) return t;
   const hit = TERMS.find(([re]) => re.test(t.trim()));
-  return hit ? hit[1] : t;
+  if (hit) return hit[1];
+  const fact = t.match(/^Allergy: (.+?) · serious reaction in (\d{4})$/i);
+  if (fact) return `حساسية من ${fact[1]} · تفاعل شديد عام ${fact[2]}`;
+  return t;
 }
 export function doseL(t) {
   if (lang !== 'ar' || !t) return t;

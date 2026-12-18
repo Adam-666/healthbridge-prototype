@@ -28,6 +28,7 @@ export default async function handler(req, res) {
   if (log.some((e) => !e || typeof e !== 'object' || typeof e.kind !== 'string' || typeof e.seq !== 'number' || typeof e.id !== 'string') || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(input.t)) {
     refuse(res, 'cycle', 400, 'The saved case in this browser looks damaged. Reset the demo to start again.', 'malformed log entry or time'); return;
   }
+  if (input.lang !== 'ar') delete input.lang; // only the interface language, nothing else, rides along
   if (input.data?.text && String(input.data.text).length > 600) { refuse(res, 'cycle', 400, 'Notes are limited to 600 characters.', 'note too long'); return; }
   if (input.kind === 'document') {
     const d = input.data?.document;

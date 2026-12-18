@@ -10,11 +10,27 @@ import FindingDrawer from './FindingDrawer.jsx';
 import { ReviewDialog, ParentAnswerDialog, ParentHelpDialog, AddEventDialog, Recap } from './Dialogs.jsx';
 import UploadDialog from './UploadDialog.jsx';
 import ParentHome from './ParentHome.jsx';
-import { L, isAr } from '../i18n.js';
+import { L, isAr, setLang } from '../i18n.js';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
 import { FhirDialog, ExecutionLog } from './Extras.jsx';
 import { summary } from '../outputs.js';
 
+// Arabic text for the guided demo (same steps and same actions as the English demo)
+const GUIDED_AR = {
+  memory: ['الذاكرة', 'هذا ملف يوسف الصحي كما تراه أسرته: الحساسية، والأمراض، والأدوية، وآخر التحاليل. ووراءه سبع سنوات من التقارير وملاحظات الأهل.'],
+  rx: ['معلومة جديدة', 'اليوم وصف الطبيب مضاداً حيوياً لالتهاب الأذن. ارفع صورة الوصفة: يقرؤها الذكاء الاصطناعي، وتراجعها أنت، ثم ترى المساعد يضع خطته قبل أن يعمل.'],
+  connect: ['الربط', 'وجد المساعد ورقتين قديمتين من 2022، واحدة من المستشفى وواحدة من الأهل، وربطهما بوصفة اليوم. افتح التنبيه لترى السبب.'],
+  needinfo: ['الطبيب يسأل', 'الآن أنت الطبيب: شدة تفاعل 2022 غير معروفة. اختر «أحتاج معلومات إضافية» واسأل الأهل.'],
+  answer: ['الأهل يجيبون', 'عُد إلى دور الأهل وأرسل الإجابة. سيعيد المساعد التقييم وحده.'],
+  whatchanged1: ['ما الذي تغيّر', 'هذا هو القلب: كيف تغيّر التنبيه، وكيف تغيّرت خطوة المساعد التالية.'],
+  accept1: ['الطبيب يقرر', 'اقبل التنبيه، وسجّل الحساسية كحقيقة طبية.'],
+  lab: ['تحليل جديد', 'بعد الظهر وصلت نتيجة تحليل الكبد المعاد كملف PDF. ارفعه وشاهد المساعد يعيد تقييم تنبيه قديم، في الاتجاه المعاكس هذه المرة.'],
+  accept2: ['الطبيب يقرر', 'راجع التنبيه الثاني واقبله مع ذكر السبب.'],
+  outputs: ['النتائج', 'عدنا إلى صفحة العائلة. ملاحظة الطبيب وبطاقة الطوارئ تأتيان من الذاكرة نفسها: الحساسية التي أكدها الطبيب صارت على البطاقة، وكل تنبيه من الذكاء الاصطناعي عليه علامة.'],
+  recap: ['الخلاصة', 'رأيت المساعد يتذكر ويخطط ويربط ويعيد التقييم ويتكيّف. جرّب الآن ملاحظتك أنت عن يوسف.'],
+};
+const ACTION_AR = { rx: 'ارفع صورة الوصفة', connect: 'افتح التنبيه', needinfo: 'الطبيب يراجع التنبيه', answer: 'أجِب كأحد الأهل', whatchanged1: 'افتح «ما الذي تغيّر»', accept1: 'راجِع التنبيه كطبيب', lab: 'ارفع التحليل (PDF)', outputs: 'افتح ملاحظة الطبيب', accept2: 'راجِع التنبيه الثاني كطبيب', recap: 'اعرض الخلاصة' };
+const qText = (r) => (isAr() ? r.question_ar || r.question : r.question);
 const CONCEPTS = ['Plan', 'Observation memory', 'Provenance', 'Reassessment', 'Adaptation'];
 const G = Object.fromEntries(GUIDED.map((s, i) => [s.id, { ...s, index: i }]));
 const CLIN = { source: 'clinician', label: 'Clinician review', chain: ['Clinician'] };
@@ -104,7 +120,7 @@ export default function Workspace({ session, onChange, onReset }) {
       const created = await runCycle(ref.current.log, input, (ev) => {
         switch (ev.type) {
           case 'cycle_start': state.cycle = ev.cycle; state.triggerId = ev.trigger.id; break;
-          case 'understood': state.understood = ev.text; state.understood_by = ev.method; break;
+          case 'understood': state.understood = ev.text; state.understood_ar = ev.ar; state.understood_by = ev.method; break;
           case 'plan': state.plan = ev.items.map((i) => ({ ...i })); state.planner = ev.planner; break;
           case 'plan_item': state.plan = state.plan.map((p) => (p.id === ev.id ? { ...p, status: ev.status, result: ev.result } : p)); break;
           case 'plan_add': { const i = state.plan.findIndex((p) => p.id === ev.after); state.plan.splice(i + 1, 0, ev.item); break; }
@@ -154,12 +170,12 @@ export default function Workspace({ session, onChange, onReset }) {
     switch (step?.id) {
       case 'rx': return setUpload({ preset: 'rx-youssef-handwritten.jpg', guided: 'rx' });
       case 'connect': return setDrawer('F1');
-      case 'needinfo': return openReview('F1', { action: 'need_info', question: 'How serious was the 2022 reaction? Was emergency treatment needed?', reason: 'Severity of the earlier reaction decides the next step.' });
-      case 'answer': set({ role: 'parent' }); return setAnswer({ question: openQuestion?.question, preset: G.answer.input.data.text, finding: 'F1', guided: true });
+      case 'needinfo': return openReview('F1', { action: 'need_info', question: L('How serious was the 2022 reaction? Was emergency treatment needed?', 'ما مدى شدة تفاعل 2022؟ هل احتاج علاجاً طارئاً؟'), reason: L('Severity of the earlier reaction decides the next step.', 'شدة التفاعل السابق تحدد الخطوة التالية.') });
+      case 'answer': set({ role: 'parent' }); return setAnswer({ question: openQuestion ? qText(openQuestion) : '', preset: L(G.answer.input.data.text, 'نعم. أعطوه حقنة في العيادة وراقبوه عدة ساعات.'), finding: 'F1', guided: true });
       case 'whatchanged1': return setChanged(reassessments(log).slice(-1)[0]?.id);
-      case 'accept1': return openReview('F1', { action: 'accept', reason: 'Consistent with evidence. Antibiotic stopped; family advised.', record_fact: true });
+      case 'accept1': return openReview('F1', { action: 'accept', reason: L('Consistent with evidence. Antibiotic stopped; family advised.', 'متّسق مع الأدلة. أُوقف المضاد الحيوي وأُبلغت الأسرة.'), record_fact: true });
       case 'lab': return setUpload({ preset: 'lab-liver-youssef.pdf', guided: 'lab' });
-      case 'accept2': return openReview('F2', { action: 'accept', reason: 'Consistent with evidence: liver test normal; follow the drowsiness after the infection.' });
+      case 'accept2': return openReview('F2', { action: 'accept', reason: L('Consistent with evidence: liver test normal; follow the drowsiness after the infection.', 'متّسق مع الأدلة: تحليل الكبد طبيعي، ونتابع النعاس بعد انتهاء الالتهاب.') });
       case 'outputs': return setDoctor(true);
       case 'recap': return setRecap(true);
       default: return null;
@@ -194,6 +210,7 @@ export default function Workspace({ session, onChange, onReset }) {
           <div className="topbar">
             <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>صفحة العائلة</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>كيف يفكّر المساعد</button></div>
             <div style={{ flex: 1 }} />
+            <button className="btn sm" onClick={() => setLang('en')}>English</button>
             <button className="btn sm" onClick={() => setLogOpen(true)}>ماذا فعل المساعد</button>
             {confirmReset
               ? <span className="resetq"><span className="xs">مسح الذاكرة من هذا المتصفح؟</span><button className="btn sm primary" onClick={onReset}>نعم، من البداية</button><button className="btn sm" onClick={() => setConfirmReset(false)}>إلغاء</button></span>
@@ -206,6 +223,7 @@ export default function Workspace({ session, onChange, onReset }) {
             <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
             <span className="pchip"><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></span>
             <div style={{ flex: 1 }} />
+            <button className="hbtn" onClick={() => setLang('ar')} title="Switch to Arabic"><b>العربية</b><span className="xs">Arabic</span></button>
             <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>{L('Health-record export', 'تصدير السجل')}</b><span className="xs">{L('for another system', 'لنظام آخر')}</span></button>
             <button className="hbtn" onClick={() => setLogOpen(true)}><b>{L('What the agent did', 'ماذا فعل المساعد')}</b><span className="xs">{L('full record', 'السجل الكامل')}</span></button>
             <button className="hbtn sos" onClick={() => setEmergency(true)}><b>{L('Emergency card', 'بطاقة الطوارئ')}</b><span className="xs">{L('& QR', 'مع رمز QR')}</span></button>
@@ -226,23 +244,23 @@ export default function Workspace({ session, onChange, onReset }) {
 
         {step && (
           <div className="guide">
-            <span className="step">STEP {guide.step + 1} OF {GUIDED.length} · {step.title.toUpperCase()}</span>
-            <span className="txt">{step.text}</span>
-            {ACTION_LABEL[step.id] && <button className="btn mint" onClick={guideAction} disabled={busy}>{ACTION_LABEL[step.id]}</button>}
-            {freeNext && <button className="btn mint" style={{ background: 'transparent', color: 'var(--mint)', border: '1px solid var(--mint)' }} onClick={() => advance(step.id)} disabled={busy}>Next</button>}
-            <button className="btn ghost" style={{ color: 'var(--dark-m)' }} onClick={() => set({ guide: { ...guide, on: false } })}>Exit guide</button>
+            <span className="step">{isAr() ? `الخطوة ${guide.step + 1} من ${GUIDED.length} · ${GUIDED_AR[step.id]?.[0] || ''}` : `STEP ${guide.step + 1} OF ${GUIDED.length} · ${step.title.toUpperCase()}`}</span>
+            <span className="txt">{isAr() ? GUIDED_AR[step.id]?.[1] || step.text : step.text}</span>
+            {ACTION_LABEL[step.id] && <button className="btn mint" onClick={guideAction} disabled={busy}>{isAr() ? ACTION_AR[step.id] : ACTION_LABEL[step.id]}</button>}
+            {freeNext && <button className="btn mint" style={{ background: 'transparent', color: 'var(--mint)', border: '1px solid var(--mint)' }} onClick={() => advance(step.id)} disabled={busy}>{L('Next', 'التالي')}</button>}
+            <button className="btn ghost" style={{ color: 'var(--dark-m)' }} onClick={() => set({ guide: { ...guide, on: false } })}>{L('Exit guide', 'إنهاء الجولة')}</button>
           </div>
         )}
 
         {view === 'home' ? (
           <ParentHome s={s} m={m} now={now} role={role} lastRun={lastRun} live={live} error={error} busy={busy} guided={guided} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
-            onSendNote={(text) => addEvent('observation', { text })} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onSendNote={(text) => addEvent('observation', { text })} onTodayRx={() => setUpload({ preset: 'rx-youssef-handwritten.jpg' })} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
-            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: r.question, preset: '', finding: r.finding, by: r.by }); }} />
+            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>
         <div className="backhome"><button className="btn sm" onClick={() => setView('home')}>{L('← Family view', '→ صفحة العائلة')}</button><span>{L('Same memory, shown the way the agent works: timeline, plan before acting, real execution events, evidence and what changed.', 'الذاكرة نفسها، كما يعمل بها المساعد: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
-        <div className="body">
+        <div className="body" dir="ltr">
           <div className="main">
             <Timeline m={m} now={now} zoom={zoom} setZoom={setZoom} highlight={highlight} fresh={fresh} links={links} connection={connection} onPick={(e) => (e.kind === 'finding_version' ? setDrawer(e.data.finding) : null)} />
             <Focus m={m} now={now} ids={focusIds} hit={highlight} findingIds={findingIds.filter((f) => m.findings[f])} onOpen={setDrawer} />
@@ -253,27 +271,27 @@ export default function Workspace({ session, onChange, onReset }) {
         </div>
 
         <div className="eventbar">
-          <span className="small b">New information</span>
-          <button className="btn sm upload" disabled={busy || guided} onClick={() => setUpload({})}>Upload document</button>
-          {[['prescription', 'Prescription'], ['lab_result', 'Lab result'], ['observation', 'Parent observation'], ['diagnosis', 'Medical report']].map(([k, l]) => (
+          <span className="small b">{L('New information', 'معلومة جديدة')}</span>
+          <button className="btn sm upload" disabled={busy || guided} onClick={() => setUpload({})}>{L('Upload document', 'ارفع مستنداً')}</button>
+          {[['prescription', L('Prescription', 'وصفة')], ['lab_result', L('Lab result', 'نتيجة تحليل')], ['observation', L('Parent observation', 'ملاحظة من الأهل')], ['diagnosis', L('Medical report', 'تقرير طبي')]].map(([k, l]) => (
             <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guided} onClick={() => setAdding(k)}>{l}</button>
           ))}
-          {helpQuestion && !guided && <button className="btn sm warn" disabled={busy} onClick={() => setHelp(helpQuestion)}>The agent needs your help</button>}
-          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: openQuestion.question, preset: '', finding: openQuestion.finding, by: openQuestion.by })}>{openQuestion.by ? 'Answer the agent’s question' : 'Answer the doctor’s question'}</button>}
+          {helpQuestion && !guided && <button className="btn sm warn" disabled={busy} onClick={() => setHelp(helpQuestion)}>{L('The agent needs your help', 'المساعد يحتاج مساعدتك')}</button>}
+          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: qText(openQuestion), preset: '', finding: openQuestion.finding, by: openQuestion.by })}>{openQuestion.by ? L('Answer the agent’s question', 'أجِب عن سؤال المساعد') : L('Answer the doctor’s question', 'أجِب عن سؤال الطبيب')}</button>}
           <div style={{ flex: 1 }} />
-          {guided ? <span className="xs muted">Guided demo · use the green button above</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>Optional · 20 Dec: parent reports recovery</button>}
+          {guided ? <span className="xs muted">{L('Guided demo · use the green button above', 'جولة مرشدة · استخدم الزر الأخضر في الأعلى')}</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>{L('Optional · 20 Dec: parent reports recovery', 'اختياري · 20 ديسمبر: الأهل يبلغون بتحسّنه')}</button>}
         </div>
         </>)}
       </div>
-      <div className="footer foot2"><span>HealthBridge AI · demo environment · synthetic data · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser</span><span>Built with pediatric medication-safety and human-oversight principles</span></div>
+      <div className="footer foot2"><span>{L('HealthBridge AI · demo environment · synthetic data · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser', 'HealthBridge AI · نسخة تجريبية · بيانات وهمية · ليست للاستخدام الطبي الحقيقي · القواعد لم تُعتمد طبياً بعد · الذاكرة تبقى في هذا المتصفح')}</span><span>{L('Built with pediatric medication-safety and human-oversight principles', 'مبني على مبادئ سلامة أدوية الأطفال وإشراف الطبيب')}</span></div>
 
       {drawer && <FindingDrawer m={m} fid={drawer} now={now} role={role} onClose={() => setDrawer(null)} onReview={(fid) => openReview(fid)} onWhatChanged={(id) => { setDrawer(null); setChanged(id); }} />}
       {changed && <WhatChanged log={log} versionId={changed} today={DEMO_TODAY} onSelect={setChanged} onClose={() => { setChanged(null); advance('whatchanged1'); }} onReview={(fid) => openReview(fid)} />}
       {review && <ReviewDialog m={m} fid={review.fid} preset={review.preset} busy={busy} onClose={() => setReview(null)} onSubmit={submitReview} />}
-      {help && <ParentHelpDialog question={help.question} suggest={help.suggest} busy={busy} onClose={() => setHelp(null)}
+      {help && <ParentHelpDialog question={qText(help)} suggest={help.suggest} busy={busy} onClose={() => setHelp(null)}
         onSend={(text, said) => { const id = help.id; setHelp(null); submit({ kind: 'observation', layer: 'observation', t: addMinutes(now, 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text, answers_request: id, ...(said ? { said } : {}) } }); }}
         onUpload={() => { setUpload({ answersRequest: help.id }); setHelp(null); }} />}
-      {answer && <ParentAnswerDialog question={answer.question} asker={answer.by ? 'THE AGENT ASKED' : 'THE DOCTOR ASKED'} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
+      {answer && <ParentAnswerDialog question={answer.question} asker={answer.by ? L('THE AGENT ASKED', 'سؤال المساعد') : L('THE DOCTOR ASKED', 'سؤال الطبيب')} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
       {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided, upload.answersRequest)} />}
       {doctor && <DoctorReport s={s} onClose={() => setDoctor(false)} />}
       {emergency && <EmergencyCard s={s} onClose={() => setEmergency(false)} />}

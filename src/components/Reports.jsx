@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { fmtDate } from '../client.js';
 import { emergencyData, emergencyUrl } from '../outputs.js';
+import { L, isAr } from '../i18n.js';
+// In Arabic, labels on the emergency card are shown in both languages: the card is read by ER staff as well as by family.
+const B = (en, ar) => (isAr() ? `${en} · ${ar}` : en);
 
 function Sheet({ title, onClose, children, actions }) {
   return (
     <div className="scrim" onClick={onClose}>
       <div className="modal report" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
-        <div className="mh no-print"><h2 style={{ fontSize: 18 }}>{title}</h2><div style={{ flex: 1 }} />{actions}<button className="btn sm" aria-label="Close" onClick={onClose}>×</button></div>
+        <div className="mh no-print"><h2 style={{ fontSize: 18 }}>{title}</h2><div style={{ flex: 1 }} />{actions}<button className="btn sm" aria-label={L('Close', 'إغلاق')} onClick={onClose}>×</button></div>
         <div className="mb print-area">{children}</div>
       </div>
     </div>
@@ -19,8 +22,9 @@ const PR = { urgent: 'Urgent', high: 'Discuss', normal: 'Note', info: 'Resolved 
 export function DoctorReport({ s, onClose }) {
   const brief = s.findings.filter((f) => f.brief).map((f) => ({ ...f.brief, f })).sort((a, b) => ['urgent', 'high', 'normal', 'info'].indexOf(a.priority) - ['urgent', 'high', 'normal', 'info'].indexOf(b.priority));
   return (
-    <Sheet title="Doctor visit report" onClose={onClose} actions={<button className="btn sm primary" onClick={() => window.print()}>Print / save as PDF</button>}>
-      <div className="rep">
+    <Sheet title={L('Doctor visit report', 'ملاحظة لطبيبه قبل الزيارة')} onClose={onClose} actions={<button className="btn sm primary" onClick={() => window.print()}>{L('Print / save as PDF', 'اطبع أو احفظ PDF')}</button>}>
+      {isAr() && <div className="banner no-print" style={{ background: 'var(--teal-l)', color: 'var(--teal-d)' }}>هذه الملاحظة مكتوبة بالإنجليزية لأنها موجّهة للطبيب، وهي لغة التقارير الطبية عادةً. اطبعها أو احفظها PDF وأعطها له في الزيارة.</div>}
+      <div className="rep" dir="ltr" lang="en">
         <div className="rhead">
           <div><div className="rtitle">Pre-visit report · {s.patient.name}</div><div className="small muted">{s.age} years · born {fmtDate(s.patient.born)} · {s.patient.sex} · prepared {fmtDate(s.now)} {s.now.slice(11, 16)} by HealthBridge AI</div></div>
           <div className="rlogo"><img src="/favicon-32.png" alt="" /> HealthBridge AI</div>
@@ -71,22 +75,23 @@ export function EmergencyCard({ s, onClose }) {
   const [qr, setQr] = useState(null);
   useEffect(() => { QRCode.toDataURL(url, { margin: 2, width: 560, errorCorrectionLevel: 'L' }).then(setQr).catch(() => setQr(null)); }, [url]);
   return (
-    <Sheet title="Emergency card" onClose={onClose} actions={<button className="btn sm primary" onClick={() => window.print()}>Print card</button>}>
-      <div className="ecard">
+    <Sheet title={L('Emergency card', 'بطاقة الطوارئ')} onClose={onClose} actions={<button className="btn sm primary" onClick={() => window.print()}>{L('Print card', 'اطبع البطاقة')}</button>}>
+      {isAr() && <div className="banner no-print" style={{ background: 'var(--teal-l)', color: 'var(--teal-d)' }}>اطبعها وضعها في حقيبة المدرسة أو مع الجدة. رمز QR يفتح البطاقة على أي هاتف دون تطبيق. لا يظهر عليها إلا ما هو موثّق أو أكّده الطبيب.</div>}
+      <div className="ecard" dir="ltr">
         <div className="ehead"><span>🆘 EMERGENCY · MEDICAL INFORMATION</span><span>HealthBridge AI</span></div>
         <div className="ebody">
           <div className="emain">
             <div className="ename">{e.name}</div>
             <div className="small">Born {fmtDate(e.dob)} · {e.age} years · {e.sex} · weight {e.weight}</div>
-            <div className="elabel">Allergies</div>
+            <div className="elabel">{B('Allergies', 'الحساسية')}</div>
             {e.allergies.map((a) => <div key={a} className="eallergy">⚠ {a}</div>)}
             {e.allergyNote && <div className="small">{e.allergyNote}</div>}
             {e.held.map((h) => <div key={h} className="eheld">⏸ {h}</div>)}
-            <div className="elabel">Conditions</div>
+            <div className="elabel">{B('Conditions', 'الأمراض')}</div>
             <div className="small">{e.conditions.join(' · ')}</div>
-            <div className="elabel">Long-term medicines</div>
+            <div className="elabel">{B('Long-term medicines', 'أدوية دائمة')}</div>
             <div className="small">{e.meds.join(' · ')}</div>
-            <div className="elabel">Emergency contact</div>
+            <div className="elabel">{B('Emergency contact', 'للتواصل في الطوارئ')}</div>
             <div className="small">{e.contact}</div>
           </div>
           <div className="eqr">

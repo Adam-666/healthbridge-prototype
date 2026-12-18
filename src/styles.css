@@ -447,3 +447,17 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .ph-care { margin: 6px 24px 0; font-size: 14px; color: #4F5B59; text-align: center; }
 .ph-fine { margin: 0 24px; font-size: 12px; color: #6A7775; text-align: center; }
 .fam button:disabled { opacity: .5; }
+.ph-guard { background: #FFF6DD; color: #5A4300; border-radius: 12px; padding: 8px 10px; font-size: 13.5px; }
+.ph-busy { background: #F1EEE8; color: #4F4636; border-radius: 12px; padding: 8px 10px; font-size: 13px; }
+.ph-start { margin: 0 16px; background: #fff; border: 2px solid var(--ph-sage); border-radius: 24px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.ph-start h2 { font-size: 18px; font-weight: 800; color: #1F4A43; }
+.ph-start ol { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.ph-wide { display: block; width: 100%; margin-top: 8px; }
+.ph-acts { margin: 0 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ph-acts button { min-height: 60px; border-radius: 20px; border: 1.5px solid #CFE6E0; background: #fff; display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-weight: 800; font-size: 14px; color: #1F4A43; text-align: start; }
+.ph-acts button span { font-size: 22px; }
+.plainbox { background: #FFF6EE; border: 1.5px solid #F4C9A0; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+[dir=rtl] .drawer { right: auto; left: 0; }
+[dir=rtl] .modal, [dir=rtl] .drawer, [dir=rtl] .ws { font-family: 'IBM Plex Sans Arabic', 'IBM Plex Sans', system-ui, sans-serif; }
+[dir=rtl] .guide .step { font-family: 'IBM Plex Sans Arabic', sans-serif; letter-spacing: 0; font-size: 13px; }
+[dir=rtl] .backhome span { font-size: 13px; }

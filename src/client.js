@@ -1,5 +1,6 @@
 // Client helpers: persistence (this browser only), API calls, display helpers.
 import { project, openWatch, latestReview, fmtDate, relTime } from '../lib/agent/memory.js';
+import { isAr } from './i18n.js';
 
 const KEY = 'healthbridge.session.v1';
 const ACCESS = 'healthbridge.access.v1';
@@ -36,7 +37,7 @@ export async function fetchCase() {
 
 // Streams one real agent cycle. onEvent gets every execution event as it happens.
 export async function runCycle(log, input, onEvent) {
-  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ log, input }) });
+  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ log, input: isAr() ? { ...input, lang: 'ar' } : input }) });
   await failOn401(r);
   if (r.status === 400) { const b = await r.json().catch(() => ({})); throw new Error(b.error || 'The request was refused.'); }
   if (!r.ok || !r.body) throw new Error(`Agent run failed (${r.status})`);
@@ -89,14 +90,15 @@ export function titleOf(e) {
 }
 
 export function factStatus(e) {
-  if (e.kind === 'observation') return 'Reported';
-  if (e.kind === 'clinical_fact') return 'Confirmed';
-  if (e.data.quarantined) return 'Set aside · identity unconfirmed';
-  return e.data.status || 'Documented';
+  if (e.kind === 'observation') return isAr() ? 'أبلغ عنه الأهل' : 'Reported';
+  if (e.kind === 'clinical_fact') return isAr() ? 'مؤكد' : 'Confirmed';
+  if (e.data.quarantined) return isAr() ? 'موضوع جانباً · الهوية غير مؤكدة' : 'Set aside · identity unconfirmed';
+  return e.data.status || (isAr() ? 'موثّق' : 'Documented');
 }
 
 export const PLAIN_STATUS = { Strengthened: 'strong evidence', Potential: 'possible', 'Needs clinician': 'needs a doctor', Accepted: 'accepted', Dismissed: 'rejected', 'Review later': 'for later review', 'Awaiting information': 'waiting for an answer', 'Potential inconsistency': 'possible inconsistency', 'Closed · allergy removed by the doctor': 'closed: allergy removed by the doctor', 'Needs clinician review now': 'needs a doctor now', Weakened: 'weaker evidence' };
-export const plainStatus = (s) => PLAIN_STATUS[s] || s;
+const PLAIN_STATUS_AR = { Strengthened: 'أدلة قوية', Potential: 'محتمل', 'Needs clinician': 'يحتاج الطبيب', Accepted: 'قبله الطبيب', Dismissed: 'رفضه الطبيب', 'Review later': 'للمراجعة لاحقاً', 'Awaiting information': 'في انتظار إجابة', 'Potential inconsistency': 'تعارض محتمل', 'Closed · allergy removed by the doctor': 'أُغلق: أزال الطبيب الحساسية', 'Needs clinician review now': 'يحتاج الطبيب الآن', Weakened: 'أدلة أضعف', 'Resolved – causality unconfirmed': 'انتهى · السبب غير مؤكد' };
+export const plainStatus = (s) => (isAr() ? PLAIN_STATUS_AR[s] : null) || PLAIN_STATUS[s] || s;
 export function displayStatus(m, fid) {
   const f = m.findings[fid];
   const r = latestReview(m, fid);

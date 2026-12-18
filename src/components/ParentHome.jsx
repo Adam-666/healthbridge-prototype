@@ -1,7 +1,7 @@
 // The family's home screen: warm, simple, and reassuring the way a good doctor is: plain words, never vague.
 // Every card is built from the agent's memory by fixed code (the level of worry comes from the code rules, never
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { fmtDate } from '../client.js';
 import { L, dateL, isAr, setLang, term, doseL } from '../i18n.js';
 
@@ -21,17 +21,17 @@ export function Mascot({ size = 60 }) {
 }
 
 // How worried to be, from the finding's status (set by the code rules).
-function worryChip(status) {
+export function worryChip(status) {
   if (/Needs clinician review now/.test(status)) return { cls: 'now', text: L('Contact his doctor now', 'تواصل مع طبيبه الآن') };
   if (/Awaiting/.test(status)) return { cls: 'wait', text: L('Waiting for an answer', 'في انتظار إجابة') };
   if (/Review later/.test(status)) return { cls: 'wait', text: L('His doctor will look at it later', 'سينظر فيه طبيبه لاحقاً') };
   return { cls: 'today', text: L('Ask his doctor today · not an emergency', 'اسأل طبيبه اليوم · ليست حالة طارئة') };
 }
 
-function byId(m) { return Object.fromEntries(m.events.map((e) => [e.id, e])); }
+export function byId(m) { return Object.fromEntries(m.events.map((e) => [e.id, e])); }
 
 // The plain card for one open finding: headline, one sentence, and where it came from.
-function cardFor(f, m, ids) {
+export function cardFor(f, m, ids) {
   const d = f.latest.data;
   const ev = (d.evidence || []).map((id) => ids[id]).filter(Boolean);
   const rx = ev.filter((e) => e.kind === 'prescription').pop();
@@ -87,6 +87,16 @@ function cardFor(f, m, ids) {
   }
 }
 
+// The text of an open task, in the interface language when an Arabic version was stored.
+function taskText(n, m) {
+  if (n.id.startsWith('info:')) { const r = m.infoRequests[n.id.slice(5)]; if (r) return isAr() ? r.question_ar || r.question : r.question; }
+  if (!isAr()) return n.text;
+  if (n.id === 'weight') return 'ما وزنه الآن؟ جرعات الأطفال تعتمد على الوزن.';
+  if (n.id.startsWith('identity:')) return 'هل المستند المرفوع يخص يوسف؟';
+  if (n.id.startsWith('identify:')) return `ما المادة الفعّالة في «${n.id.slice(9).replace('unlisted:', '')}»؟ فحص الحساسية لم يكتمل بعد.`;
+  return n.text;
+}
+
 function AgentReply({ live, lastRun, error, onRetry, onAgent }) {
   const lr = lastRun?.data;
   if (live) {
@@ -107,7 +117,11 @@ function AgentReply({ live, lastRun, error, onRetry, onAgent }) {
   return (
     <section className="ph-reply">
       <div className="ph-reply-h">💬 {L('The agent’s reply', 'ردّ المساعد')}</div>
-      <div className="ph-reply-t"><b>{L('It understood: ', 'فهمَ: ')}</b><span dir="auto">{lr.understood}</span></div>
+      <div className="ph-reply-t"><b>{L('It understood: ', 'فهمَ: ')}</b><span dir="auto">{isAr() ? lr.understood_ar || lr.understood : lr.understood}</span></div>
+      {lr.activity.filter((a) => a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE' || a.tool === 'check.identity' || a.tool === 'rule.R-OBS-01')).slice(0, 2).map((a, i) => (
+        <div key={i} className="ph-guard" dir="auto">{isAr() ? a.ar || a.text : a.text}</div>
+      ))}
+      {lr.stats?.degraded && <div className="ph-busy">⏳ {L('The AI service is busy right now, so the agent worked with its basic rules. Every safety check still ran; nothing was guessed. Try again later for a fuller reading.', 'خدمة الذكاء الاصطناعي مزدحمة الآن، فعمل المساعد بقواعده الأساسية. كل فحوص السلامة اكتملت، ولم يُخمَّن شيء. جرّب لاحقاً لقراءة أدق.')}</div>}
       <div className="ph-reply-t">
         {nf ? L(nf > 1 ? `${nf} alerts were updated. See them above.` : 'An alert was created or updated. See it above.', nf > 1 ? `حُدِّث ${nf} تنبيهات، تجدها في الأعلى.` : 'أُضيف تنبيه أو حُدِّث، تجده في الأعلى.') : L('Nothing worrying changed. It is saved in his story.', 'لم يتغيّر شيء مقلق. حُفظت في قصته الصحية.')}
         {opened ? L(` ${opened} next step${opened > 1 ? 's' : ''} added.`, ` وأُضيفت ${opened === 1 ? 'خطوة تالية' : `${opened} خطوات تالية`}.`) : ''}
@@ -124,8 +138,10 @@ const CHECKS = [
   { e: '🍎', en: 'Eating', ar: 'الأكل', bg: '#FFF1E6' },
 ];
 
-export default function ParentHome({ s, m, now, role, lastRun, live, error, onRetry, onUpload, onSendNote, onDoctor, onEmergency, onAgent, onOpenFinding, onAnswer, onReview, busy, guided }) {
+export default function ParentHome({ s, m, now, role, lastRun, live, error, onRetry, onUpload, onTodayRx, onSendNote, onDoctor, onEmergency, onAgent, onOpenFinding, onAnswer, onReview, busy, guided }) {
   const [note, setNote] = useState('');
+  const noteRef = useRef(null);
+  const firstVisit = !guided && !live && (!lastRun || lastRun.data.mode !== 'live');
   const ids = byId(m);
   const open = s.findings.filter((f) => OPEN(f.status)).map((f) => ({ f, card: cardFor(m.findings[f.id], m, ids), chip: worryChip(f.status) }));
   const attention = open.filter((x) => x.card.kind === 'attention');
@@ -153,6 +169,24 @@ export default function ParentHome({ s, m, now, role, lastRun, live, error, onRe
         </div>
       </div>
 
+      {firstVisit && (
+        <section className="ph-start">
+          <h2>{L('Start here 👋', 'ابدأ من هنا 👋')}</h2>
+          <ol>
+            <li>{L('This is Youssef’s health file (a made-up child): his allergy, his medicines and what his family noticed, gathered from his papers since birth.', 'هذا ملف يوسف الصحي (طفل وهمي للتجربة): حساسيته وأدويته وما لاحظته أسرته، مجمّعة من أوراقه منذ ولادته.')}</li>
+            <li>{L('Today his doctor gave him a new medicine for an ear infection. Add the prescription:', 'اليوم أعطاه الطبيب دواءً جديداً لالتهاب الأذن. أضِف صورة الوصفة:')}
+              <button className="ph-btn primary ph-wide" onClick={onTodayRx} disabled={busy}>📷 {L('Add today’s prescription', 'أضِف وصفة اليوم')}</button></li>
+            <li>{L('The agent reads it, compares it with his whole story, and tells you here if something needs his doctor.', 'يقرؤها المساعد ويقارنها بقصته كلها، ثم يخبرك هنا إن كان هناك ما يستحق سؤال الطبيب.')}</li>
+          </ol>
+          <span className="ph-mute">{L('You can also write what you noticed at home, below.', 'ويمكنك أيضاً أن تكتب ما لاحظته في البيت، في الأسفل.')}</span>
+        </section>
+      )}
+
+      <div className="ph-acts">
+        <button onClick={onUpload} disabled={busy}><span aria-hidden="true">📷</span>{L('Add a prescription, test or report', 'أضِف وصفة أو تحليلاً أو تقريراً')}</button>
+        <button onClick={() => noteRef.current?.focus()} disabled={busy || guided}><span aria-hidden="true">✍️</span>{L('Write what you noticed', 'اكتب ما لاحظته')}</button>
+      </div>
+
       <AgentReply live={live} lastRun={lastRun} error={error} onRetry={onRetry} onAgent={onAgent} />
 
       {(attention.length > 0 || tasks.length > 0) && <h2 className="ph-h peach">{L('Needs your attention', 'يحتاج انتباهك')}</h2>}
@@ -177,8 +211,9 @@ export default function ParentHome({ s, m, now, role, lastRun, live, error, onRe
       {tasks.map((n) => (
         <section key={n.id} className="ph-task">
           <div className="ph-task-h">🙋 {L('The agent has a question for you', 'لدى المساعد سؤال لك')}</div>
-          <div className="ph-task-t" dir="auto">{n.text}</div>
-          {n.id.startsWith('info:') && openQ && <button className="ph-btn primary" onClick={() => onAnswer(n.id.slice(5))} disabled={busy}>{L('Answer', 'أجِب')}</button>}
+          <div className="ph-task-t" dir="auto">{taskText(n, m)}</div>
+          {n.id.startsWith('info:') && openQ ? <button className="ph-btn primary" onClick={() => onAnswer(n.id.slice(5))} disabled={busy}>{L('Answer', 'أجِب')}</button>
+            : <button className="ph-btn primary" onClick={() => noteRef.current?.focus()} disabled={busy || guided}>{L('Write the answer below', 'اكتب الإجابة في الأسفل')}</button>}
         </section>
       ))}
 
@@ -205,7 +240,7 @@ export default function ParentHome({ s, m, now, role, lastRun, live, error, onRe
           ))}
         </div>
         <div className="ph-compose">
-          <input aria-label={L(`Write a note about ${name}`, `اكتب ملاحظة عن ${name}`)} placeholder={L('Or write a note…', 'أو اكتب ملاحظة…')} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} disabled={busy || guided} dir="auto" />
+          <input ref={noteRef} aria-label={L(`Write a note about ${name}`, `اكتب ملاحظة عن ${name}`)} placeholder={L('Or write a note…', 'أو اكتب ملاحظة…')} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} disabled={busy || guided} dir="auto" />
           <button className="ph-round" aria-label={L('Add a photo of a paper', 'أضف صورة ورقة')} title={L('Add a photo of a paper', 'أضف صورة ورقة')} onClick={onUpload} disabled={busy}>📷</button>
           <button className="ph-round send" aria-label={L('Send the note', 'أرسل الملاحظة')} onClick={send} disabled={busy || guided || !note.trim()}>➤</button>
         </div>

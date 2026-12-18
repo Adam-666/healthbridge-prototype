@@ -27,7 +27,9 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
             <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="اكتب الرمز هنا" autoComplete="off" spellCheck={false} aria-label="رمز الدخول" style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
           </label>
         )}
-        <button className="ph-btn primary" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>{busy ? 'لحظة، نجهّز ملف يوسف…' : 'ابدأ'}</button>
+        <button className="ph-btn primary" onClick={() => onStart(true)} disabled={busy || (needCode && !code.trim())}>{busy ? 'لحظة، نجهّز ملف يوسف…' : 'ابدأ جولة مرشدة (نحو 3 دقائق)'}</button>
+        <span className="ph-mute" style={{ textAlign: 'center' }}>نرشدك خطوة بخطوة: ترفع وصفة اليوم، وترى كيف يربطها المساعد بقصة يوسف، ثم تأخذ دور الطبيب لحظات.</span>
+        <button className="ph-btn sm" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>أو جرّب بنفسك بدون جولة</button>
         {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={busy}>أكمل من حيث توقفت</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
@@ -43,6 +45,7 @@ function Welcome({ onStart, busy, error, hasSession, onContinue, needCode, code,
         <div className="wtop">
           <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><img src="/icon-192.png" alt="" style={{ width: 44, height: 44, borderRadius: 10 }} /><div><div className="brand">HealthBridge <span>AI</span></div><div className="xs muted">Beyond records — an agent that understands, connects &amp; reassesses</div></div></div>
           <div className="synth">Synthetic patient · not for clinical use</div>
+          <button className="btn sm" onClick={() => setLang('ar')}>العربية</button>
         </div>
         <div className="whero">
           <div style={{ flex: '1 1 460px', display: 'flex', flexDirection: 'column', gap: 16 }}>

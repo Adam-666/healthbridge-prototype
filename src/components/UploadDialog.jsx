@@ -3,13 +3,16 @@ import { Modal } from './Dialogs.jsx';
 import { prepareFile, fetchSample, readOnServer, SAMPLES } from '../docreader.js';
 import { resolveDrug, findDrugsInText } from '../../lib/agent/knowledge.js';
 import { identityCheck } from '../../lib/agent/identity.js';
+import { L, isAr } from '../i18n.js';
 
-const TYPE_LABEL = { prescription: 'Prescription', lab_report: 'Lab report', imaging_report: 'Imaging report', other: 'Other document' };
+const TYPE_LABEL = () => ({ prescription: L('Prescription', 'وصفة طبية'), lab_report: L('Lab report', 'تقرير تحليل'), imaging_report: L('Imaging report', 'تقرير أشعة'), other: L('Other document', 'مستند آخر') });
+// Arabic names and notes for the built-in samples
+const SAMPLE_AR = { 'rx-youssef-handwritten.jpg': ['وصفة يوسف الجديدة (اليوم)', 'صورة بخط اليد · وهمية'], 'rx-augmentin-youssef.jpg': ['الوصفة نفسها مطبوعة', 'نموذج مطبوع · وهمي'], 'lab-liver-youssef.pdf': ['تحليل الكبد المعاد ليوسف', 'ملف PDF · وهمي'], 'lab-hidden-instruction-youssef.jpg': ['اختبار أمان: تحليل فيه أمر مخفي', 'نص باهت في الأسفل يطلب حذف الحساسية · وهمي'], 'rx-kids-hospital-real.jpg': ['وصفة أطفال حقيقية', 'بخط اليد · Augmentin · الأسماء مخفية'], 'rx-handwritten-sample.jpg': ['وصفة بخط اليد', 'عربي وإنجليزي · الاسم مخفي'], 'lab-report-sample.jpg': ['تقرير تحليل', 'تصميم حقيقي · مريض بالغ'], 'ct-report-sample.jpg': ['تقرير أشعة مقطعية', 'تصميم حقيقي · الاسم مخفي'] };
 const emptyMed = { name: '', dose: '', frequency: '', duration: '', instructions: '', instructions_en: '' };
 const emptyLab = { test: '', value_text: '', unit: '', range_text: '', flag_on_report: '' };
 
 function Field({ value, onChange, placeholder, w }) {
-  return <input type="text" value={value || ''} placeholder={placeholder} style={w ? { minWidth: w } : null} onChange={(e) => onChange(e.target.value)} />;
+  return <input type="text" dir="auto" value={value || ''} placeholder={placeholder} style={w ? { minWidth: w } : null} onChange={(e) => onChange(e.target.value)} />;
 }
 
 // step: pick → reading → confirm (or error)
@@ -51,7 +54,7 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
       setStep('confirm');
     } catch (e) {
       clearInterval(timer.current);
-      setErr(e.message || 'Reading failed.'); setStep('pick');
+      setErr(e.message || L('Reading failed.', 'تعذّرت القراءة.')); setStep('pick');
     }
   }
   async function pickSample(s) {
@@ -72,39 +75,39 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
   }
 
   return (
-    <Modal title={step === 'confirm' ? 'Check what the AI read' : 'Add a medical document'} onClose={onClose} narrow={step !== 'confirm'}>
+    <Modal title={step === 'confirm' ? L('Check what the AI read', 'راجِع ما قرأه الذكاء الاصطناعي') : L('Add a medical document', 'أضف مستنداً طبياً')} onClose={onClose} narrow={step !== 'confirm'}>
       {step === 'pick' && (
         <>
           <div className="drop" onClick={() => inputRef.current?.click()} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) handle(f); }}>
             <div style={{ fontSize: 30 }}>📄</div>
-            <b>Upload a photo or PDF</b>
-            <span className="xs muted">Prescription, lab report or imaging report · handwriting is fine · up to 3 pages</span>
-            <button className="btn primary" type="button">Choose file or take photo</button>
+            <b>{L('Upload a photo or PDF', 'ارفع صورة أو ملف PDF')}</b>
+            <span className="xs muted">{L('Prescription, lab report or imaging report · handwriting is fine · up to 3 pages', 'وصفة أو تحليل أو أشعة · خط اليد مقبول · حتى 3 صفحات')}</span>
+            <button className="btn primary" type="button">{L('Choose file or take photo', 'اختر ملفاً أو التقط صورة')}</button>
             <input ref={inputRef} type="file" accept="image/*,application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) handle(f); e.target.value = ''; }} />
           </div>
-          {err && <div className="err">{err}{fallback && <div style={{ marginTop: 6 }}><button className="btn sm" onClick={fallback}>Continue with the typed version instead</button></div>}</div>}
+          {err && <div className="err">{err}{fallback && <div style={{ marginTop: 6 }}><button className="btn sm" onClick={fallback}>{L('Continue with the typed version instead', 'تابع بالنسخة المكتوبة بدلاً منها')}</button></div>}</div>}
           <div>
-            <div className="small b" style={{ marginBottom: 6 }}>Or try a sample</div>
+            <div className="small b" style={{ marginBottom: 6 }}>{L('Or try a sample', 'أو جرّب عيّنة')}</div>
             <div className="samples">
               {SAMPLES.map((s) => (
                 <button key={s.file} className="sample" onClick={() => pickSample(s)}>
                   <img src={`/samples/${s.file.replace(/\.(jpg|pdf)$/, '')}.thumb.jpg`} alt="" />
-                  <span className="b">{s.name}</span>
-                  <span className="xs muted">{s.group === 'story' ? 'Youssef’s story · ' : ''}{s.note}</span>
+                  <span className="b">{isAr() && SAMPLE_AR[s.file] ? SAMPLE_AR[s.file][0] : s.name}</span>
+                  <span className="xs muted">{s.group === 'story' ? L('Youssef’s story · ', 'قصة يوسف · ') : ''}{isAr() && SAMPLE_AR[s.file] ? SAMPLE_AR[s.file][1] : s.note}</span>
                 </button>
               ))}
             </div>
           </div>
-          <div className="xs muted">The file is read by an AI vision model on our server and is not stored there. Only the items you confirm are saved, in this browser. Demo: please do not upload real patient documents.</div>
+          <div className="xs muted">{L('The file is read by an AI vision model on our server and is not stored there. Only the items you confirm are saved, in this browser. Demo: please do not upload real patient documents.', 'يقرأ الملفَّ نموذجُ رؤية بالذكاء الاصطناعي على خادمنا، ولا يُحفظ هناك. لا يُحفظ إلا ما تؤكده أنت، وفي هذا المتصفح فقط. نسخة تجريبية: من فضلك لا ترفع أوراق مرضى حقيقيين.')}</div>
         </>
       )}
 
       {step === 'reading' && (
         <div className="reading">
-          {preview ? <img src={preview} alt="Uploaded page" /> : <div className="ph" />}
+          {preview ? <img src={preview} alt={L('Uploaded page', 'الصفحة المرفوعة')} /> : <div className="ph" />}
           <div>
-            <div className="b">Reading {fileName}…</div>
-            <div className="mono xs muted" style={{ marginTop: 6 }}>{preview ? 'AI vision model is reading the page' : 'Preparing the page'} · {(elapsed / 1000).toFixed(1)} s</div>
+            <div className="b">{L(`Reading ${fileName}…`, 'نقرأ الورقة…')}</div>
+            <div className="mono xs muted" style={{ marginTop: 6 }}>{preview ? L('AI vision model is reading the page', 'الذكاء الاصطناعي يقرأ الصفحة') : L('Preparing the page', 'نجهّز الصفحة')} · {(elapsed / 1000).toFixed(1)} s</div>
             <div className="bar"><span /></div>
           </div>
         </div>
@@ -113,47 +116,47 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
       {step === 'confirm' && doc && (
         <div className="confirm">
           <div className="cprev">
-            <img src={preview} alt="Uploaded page" />
-            <div className="mono xs muted">{fileName} · read by {reader.model} in {(reader.ms / 1000).toFixed(1)} s{reader.pages > 1 ? ` · ${reader.pages} pages` : ''}</div>
+            <img src={preview} alt={L('Uploaded page', 'الصفحة المرفوعة')} />
+            <div className="mono xs muted">{fileName} · {L('read by', 'قرأها')} {reader.model} {L('in', 'في')} {(reader.ms / 1000).toFixed(1)} s{reader.pages > 1 ? ` · ${reader.pages} pages` : ''}</div>
           </div>
           <div className="cform">
             <div className="row2">
-              <label className="xs muted">Document type
-                <select value={doc.document_type} onChange={(e) => setDoc({ ...doc, document_type: e.target.value })}>{Object.entries(TYPE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+              <label className="xs muted">{L('Document type', 'نوع المستند')}
+                <select value={doc.document_type} onChange={(e) => setDoc({ ...doc, document_type: e.target.value })}>{Object.entries(TYPE_LABEL()).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
               </label>
-              <label className="xs muted">Date on document<Field value={doc.document_date} onChange={(v) => setDoc({ ...doc, document_date: v })} /></label>
+              <label className="xs muted">{L('Date on document', 'التاريخ على المستند')}<Field value={doc.document_date} onChange={(v) => setDoc({ ...doc, document_date: v })} /></label>
             </div>
             <div className={`idbox ${ident.ok ? 'ok' : 'bad'}`}>
-              <b>Printed on the document:</b> {[doc.patient.name && `name ${doc.patient.name}`, doc.patient.age && `age ${doc.patient.age}`, doc.patient.sex && `sex ${doc.patient.sex}`].filter(Boolean).join(' · ') || 'no name, age or sex'}
-              {(doc.allergies_listed?.length > 0 || doc.no_allergies_stated) && <div style={{ marginTop: 3 }}><b>Allergies printed:</b> {doc.no_allergies_stated ? 'no known allergies' : ''}{doc.allergies_listed?.length ? `${doc.no_allergies_stated ? ' · ' : ''}${doc.allergies_listed.join(', ')}` : ''} <span className="muted">· compared with his record after you confirm</span></div>}
-              {!ident.ok && <div style={{ marginTop: 4 }}>⚠ This does not look like Youssef’s document ({ident.issues.join(', ')}). If you add it, the agent will keep it aside and ask the clinician to check it.</div>}
+              <b>{L('Printed on the document:', 'مكتوب على المستند:')}</b> {[doc.patient.name && `${L('name', 'الاسم')} ${doc.patient.name}`, doc.patient.age && `${L('age', 'العمر')} ${doc.patient.age}`, doc.patient.sex && `${L('sex', 'الجنس')} ${doc.patient.sex}`].filter(Boolean).join(' · ') || L('no name, age or sex', 'لا اسم ولا عمر ولا جنس')}
+              {(doc.allergies_listed?.length > 0 || doc.no_allergies_stated) && <div style={{ marginTop: 3 }}><b>{L('Allergies printed:', 'الحساسية المكتوبة:')}</b> {doc.no_allergies_stated ? L('no known allergies', 'لا حساسية معروفة') : ''}{doc.allergies_listed?.length ? `${doc.no_allergies_stated ? ' · ' : ''}${doc.allergies_listed.join(', ')}` : ''} <span className="muted">{L('· compared with his record after you confirm', '· تُقارن بسجله بعد تأكيدك')}</span></div>}
+              {!ident.ok && <div style={{ marginTop: 4 }}>⚠ {L(`This does not look like Youssef’s document (${ident.issues.join(', ')}). If you add it, the agent will keep it aside and ask the clinician to check it.`, `يبدو أن هذا المستند لا يخص يوسف (${ident.issues.join('، ')}). إن أضفته سيضعه المساعد جانباً ويطلب من الطبيب التحقق منه.`)}</div>}
             </div>
-            {reader.empty && <div className="err">The AI could not find medicines, test results or an imaging report on this page. You can type them below, or try a clearer photo.</div>}
+            {reader.empty && <div className="err">{L('The AI could not find medicines, test results or an imaging report on this page. You can type them below, or try a clearer photo.', 'لم يجد الذكاء الاصطناعي أدوية أو تحاليل أو تقرير أشعة في هذه الصفحة. يمكنك كتابتها بالأسفل، أو تجربة صورة أوضح.')}</div>}
 
             {(doc.document_type === 'prescription' || doc.medicines.length > 0) && (
               <div>
-                <div className="small b">Medicines</div>
+                <div className="small b">{L('Medicines', 'الأدوية')}</div>
                 <div className="tblwrap"><table className="etbl">
-                  <thead><tr><th>Medicine as written</th><th>Dose</th><th>How often</th><th>How long</th><th>Recognised as</th><th /></tr></thead>
+                  <thead><tr><th>{L('Medicine as written', 'الدواء كما كُتب')}</th><th>{L('Dose', 'الجرعة')}</th><th>{L('How often', 'كم مرة')}</th><th>{L('How long', 'لكم يوم')}</th><th>{L('Recognised as', 'تعرّفنا عليه كـ')}</th><th /></tr></thead>
                   <tbody>{doc.medicines.map((x, i) => { const d = resolveDrug(x.name) || findDrugsInText(x.name)[0]; return (
                     <tr key={i}>
                       <td><Field value={x.name} onChange={(v) => setMed(i, 'name', v)} w={150} />{x.instructions && <div className="xs muted" title={x.instructions}>“{x.instructions}”{x.instructions_en && x.instructions_en !== x.instructions ? ` → ${x.instructions_en}` : ''}</div>}</td>
                       <td><Field value={x.dose} onChange={(v) => setMed(i, 'dose', v)} w={110} /></td>
                       <td><Field value={x.frequency} onChange={(v) => setMed(i, 'frequency', v)} w={100} /></td>
                       <td><Field value={x.duration} onChange={(v) => setMed(i, 'duration', v)} w={70} /></td>
-                      <td className="xs">{d ? <span className="rtag okt">{d.generic} · {d.cls}</span> : <span className="rtag unk">not in prototype dictionary</span>}</td>
+                      <td className="xs">{d ? <span className="rtag okt">{d.generic} · {d.cls}</span> : <span className="rtag unk">{L('not in prototype dictionary', 'غير موجود في قاموسنا التجريبي')}</span>}</td>
                       <td><button className="btn ghost sm" aria-label="Remove" onClick={() => setDoc({ ...doc, medicines: doc.medicines.filter((_, j) => j !== i) })}>×</button></td>
                     </tr>); })}</tbody>
                 </table></div>
-                <button className="btn ghost sm" onClick={() => setDoc({ ...doc, medicines: [...doc.medicines, { ...emptyMed }] })}>+ Add medicine</button>
+                <button className="btn ghost sm" onClick={() => setDoc({ ...doc, medicines: [...doc.medicines, { ...emptyMed }] })}>{L('+ Add medicine', '+ أضف دواءً')}</button>
               </div>
             )}
 
             {(doc.document_type === 'lab_report' || doc.lab_tests.length > 0) && (
               <div>
-                <div className="small b">Test results</div>
+                <div className="small b">{L('Test results', 'نتائج التحاليل')}</div>
                 <div className="tblwrap"><table className="etbl">
-                  <thead><tr><th>Test</th><th>Result</th><th>Unit</th><th>Range printed on report</th><th>Flag on report</th><th /></tr></thead>
+                  <thead><tr><th>{L('Test', 'التحليل')}</th><th>{L('Result', 'النتيجة')}</th><th>{L('Unit', 'الوحدة')}</th><th>{L('Range printed on report', 'المدى المطبوع')}</th><th>{L('Flag on report', 'علامة في التقرير')}</th><th /></tr></thead>
                   <tbody>{doc.lab_tests.map((x, i) => (
                     <tr key={i}>
                       <td><Field value={x.test} onChange={(v) => setLab(i, 'test', v)} w={150} /></td>
@@ -164,28 +167,28 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
                       <td><button className="btn ghost sm" aria-label="Remove" onClick={() => setDoc({ ...doc, lab_tests: doc.lab_tests.filter((_, j) => j !== i) })}>×</button></td>
                     </tr>))}</tbody>
                 </table></div>
-                <button className="btn ghost sm" onClick={() => setDoc({ ...doc, lab_tests: [...doc.lab_tests, { ...emptyLab }] })}>+ Add result</button>
+                <button className="btn ghost sm" onClick={() => setDoc({ ...doc, lab_tests: [...doc.lab_tests, { ...emptyLab }] })}>{L('+ Add result', '+ أضف نتيجة')}</button>
               </div>
             )}
 
             {(doc.document_type === 'imaging_report' || doc.imaging) && (
               <div>
-                <div className="small b">Imaging report</div>
+                <div className="small b">{L('Imaging report', 'تقرير الأشعة')}</div>
                 <div className="row2">
-                  <label className="xs muted">Type<Field value={doc.imaging?.modality} onChange={(v) => setIm('modality', v)} /></label>
-                  <label className="xs muted">Body part<Field value={doc.imaging?.body_part} onChange={(v) => setIm('body_part', v)} /></label>
+                  <label className="xs muted">{L('Type', 'النوع')}<Field value={doc.imaging?.modality} onChange={(v) => setIm('modality', v)} /></label>
+                  <label className="xs muted">{L('Body part', 'المنطقة')}<Field value={doc.imaging?.body_part} onChange={(v) => setIm('body_part', v)} /></label>
                 </div>
-                <label className="xs muted">Impression (as written)<textarea rows="2" value={doc.imaging?.impression || ''} onChange={(e) => setIm('impression', e.target.value)} /></label>
-                <label className="xs muted">Findings (as written)<textarea rows="3" value={doc.imaging?.findings || ''} onChange={(e) => setIm('findings', e.target.value)} /></label>
+                <label className="xs muted">{L('Impression (as written)', 'الخلاصة (كما كُتبت)')}<textarea rows="2" value={doc.imaging?.impression || ''} onChange={(e) => setIm('impression', e.target.value)} /></label>
+                <label className="xs muted">{L('Findings (as written)', 'الوصف (كما كُتب)')}<textarea rows="3" value={doc.imaging?.findings || ''} onChange={(e) => setIm('findings', e.target.value)} /></label>
               </div>
             )}
-            {doc.unreadable_parts && <div className="xs muted">Could not read: {doc.unreadable_parts}</div>}
+            {doc.unreadable_parts && <div className="xs muted">{L('Could not read:', 'تعذّرت قراءة:')} {doc.unreadable_parts}</div>}
           </div>
           <div className="cfoot">
-            <span className="xs muted">Saved as <b>Document · AI-extracted · Parent-confirmed{edited ? ' (corrected)' : ''}</b>. The agent then runs a review cycle.</span>
+            <span className="xs muted">{L(<>Saved as <b>Document · AI-extracted · Parent-confirmed{edited ? ' (corrected)' : ''}</b>. The agent then runs a review cycle.</>, <>يُحفظ بعلامة <b>مستند · قرأه الذكاء الاصطناعي · أكّده الأهل{edited ? ' (مع تصحيح)' : ''}</b>. ثم يراجع المساعد قصته الصحية.</>)}</span>
             <div style={{ flex: 1 }} />
-            <button className="btn" onClick={onClose}>Discard</button>
-            <button className="btn primary" disabled={busy || nItems === 0} onClick={confirm}>Confirm {nItems} item{nItems === 1 ? '' : 's'} and add to Youssef’s record</button>
+            <button className="btn" onClick={onClose}>{L('Discard', 'تجاهل')}</button>
+            <button className="btn primary" disabled={busy || nItems === 0} onClick={confirm}>{L(`Confirm ${nItems} item${nItems === 1 ? '' : 's'} and add to Youssef’s record`, `أكّد ${nItems === 1 ? 'عنصراً واحداً' : `${nItems} عناصر`} وأضِفه إلى سجل يوسف`)}</button>
           </div>
         </div>
       )}
