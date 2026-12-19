@@ -21,7 +21,12 @@ export function Mascot({ size = 60 }) {
 }
 
 // How worried to be, from the finding's status (set by the code rules).
+const DRUG_AR = { valproate: 'الفالبروات (ديباكين)', levetiracetam: 'الليفيتيراسيتام (كيبرا)', 'amoxicillin-clavulanate': 'أوجمنتين', paracetamol: 'الباراسيتامول (بنادول)' };
+const SIGN = { drowsiness: ['More sleepiness', 'زيادة النعاس'], reduced_appetite: ['Eating less', 'قلة الأكل'], lethargy: ['Less energy, more tired', 'خمول وتعب'], breathing_difficulty: ['Shortness of breath', 'ضيق في التنفس (نهجان)'],
+  mental_status_change: ['A change in alertness or focus', 'تغيّر في انتباهه أو تركيزه'], seizure_like: ['Seizures', 'نوبات'], vomiting: ['Vomiting', 'ترجيع'], rash: ['Rash', 'طفح جلدي'], fever: ['Fever', 'حرارة'], cough: ['Cough', 'كحة'],
+  dizziness: ['Dizziness', 'دوخة'], 'weight gain': ['Weight gain', 'زيادة الوزن'], 'nasal congestion': ['Blocked nose', 'انسداد الأنف'] };
 export function worryChip(status) {
+  if (/Improving per parent/.test(status)) return { cls: 'today', text: L('Improving · contact his doctor today', 'يتحسن · تواصلوا مع الطبيب اليوم') };
   if (/Corrected by parent/.test(status)) return { cls: 'wait', text: L('You corrected it · waiting for the doctor', 'صحّحتموه · ينتظر الطبيب') };
   if (/Needs clinician review now/.test(status)) return { cls: 'now', text: L('Contact his doctor now', 'تواصل مع طبيبه الآن') };
   if (/Awaiting/.test(status)) return { cls: 'wait', text: L('Waiting for an answer', 'في انتظار إجابة') };
@@ -133,7 +138,7 @@ function stepsFromRun(lr, m) {
   else if (trig?.kind === 'observation') out.push(['✅', L('We read your note.', 'قرأنا ملاحظتكم.')]);
   else if (trig?.kind === 'review') out.push(['✅', L('We saved the doctor’s decision.', 'حفظنا قرار الطبيب.')]);
   // what the agent actually did (its action log), then the safety guards
-  for (const a of lr.data.agent?.actions || []) out.push(['🔎', L(a.en, a.ar)]);
+  for (const a of (lr.data.agent?.actions || []).filter((x) => x.who !== 'doctor')) out.push(['🔎', L(a.en, a.ar)]);
   // safety guards (hidden instructions, removal requests, notes signed as a doctor, requests outside what it does) come first
   for (const a of lr.data.activity || []) if (a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE')) out.push(['🛡️', isAr() ? a.ar || a.text : a.text]);
   if (trig?.kind === 'document' && trig.data.identity && !trig.data.identity.ok) {
@@ -183,6 +188,7 @@ function stageOf(live) {
 function actionLine(m, lr) {
   const touched = (lr?.data.findings || []).map((id) => m.findings[id]).filter(Boolean);
   if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call an ambulance (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
+  if (touched.some((f) => /Improving per parent/.test(f.latest.data.status))) return ['today', L('Contact his doctor today. If breathing gets hard again, or his lips or face swell, call an ambulance (998 in the UAE · 123 in Egypt).', 'تواصلوا مع طبيبه اليوم. وإن عادت صعوبة التنفس أو تورّمت شفتاه أو وجهه فاتصلوا بالإسعاف (998 في الإمارات · 123 في مصر).')];
   if (touched.some((f) => ['allergy_conflict', 'allergy_exposure'].includes(f.latest.data.type) && !/^(Dismissed|Closed)/.test(f.latest.data.status))) return ['today', L('Before the next dose: talk to his doctor or pharmacist now.', 'قبل الجرعة التالية: كلّم طبيبه أو الصيدلي الآن.')];
   return null;
 }
@@ -196,7 +202,8 @@ function wowOf(lr, m) {
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
     if (['allergy_conflict', 'allergy_exposure'].includes(v.type) && !prev) out.push(['w1', L('Found: today’s medicine linked to an allergy recorded years ago', 'اكتشاف: ربطنا دواء اليوم بحساسية مسجّلة منذ سنوات'), L('A new paper was checked against his whole history, not read on its own.', 'لم تُقرأ الورقة الجديدة وحدها، بل قورنت بتاريخه الصحي كله.')]);
     else if (v.type === 'med_effect_pattern' && prev && (v.balance?.against > prev.balance?.against || /Resolved|Weakened/.test(v.status))) out.push(['w3', L('Re-assessed: new information lowered the concern', 'إعادة تقييم: المعلومة الجديدة خفّضت درجة القلق'), L('The agent changed its own earlier conclusion, and explains why.', 'غيّر المساعد استنتاجه السابق بنفسه، ويشرح السبب.')]);
-    else if (v.type === 'med_effect_pattern') out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);
+    // the discovery is shown once: when this link is first made, not again with every new note
+    else if (v.type === 'med_effect_pattern' && !(m.runs || []).some((r) => r.id !== lr.id && r.t <= lr.t && r.data.mode === 'live' && (r.data.findings || []).includes(fid))) out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);
   }
   return out.filter((x, k) => out.findIndex((y) => y[0] === x[0]) === k);
 }
@@ -232,7 +239,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
             <div className="ph-agent">
               <div className="ph-agent-h">💬 {L('HealthBridge’s reply', 'ردّ HealthBridge')}</div>
               <p dir="auto">{lr.data.agent.compose.summary_parent}</p>
-              {lr.data.agent.labels?.filter((l) => l.found && l.dailymed).map((l) => <a key={l.drug} className="ph-srcl" href={l.dailymed} target="_blank" rel="noreferrer">📘 {L(`Official ${l.drug} label (FDA) · DailyMed`, `النشرة الرسمية لدواء ${l.drug} (FDA) · DailyMed`)}</a>)}
+              {lr.data.agent.labels?.filter((l) => l.found && l.dailymed).map((l) => <a key={l.drug} className="ph-srcl" href={l.dailymed} target="_blank" rel="noreferrer">📘 {L(`Official ${l.drug} label (FDA) · DailyMed`, `النشرة الرسمية لدواء ${DRUG_AR[l.drug] || l.drug} (FDA) · DailyMed`)}</a>)}
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
@@ -280,7 +287,12 @@ function storyPoints(m, ids) {
   if (pat) {
     const val = m.meds.valproate; const ch = val?.changes?.[val.changes.length - 1];
     const since = ch?.t || '0';
-    const notes = m.observations.filter((o) => o.t > since && (o.data.extracted?.symptoms || []).some((x) => x === 'drowsiness' || x === 'reduced_appetite'));
+    const notes = m.observations.filter((o) => o.t > since && ((o.data.extracted?.symptoms || []).some((x) => x !== 'other') || (o.data.extracted?.other_symptoms || []).length));
+    // what the family reported since the dose change, newest first, with the latest state the agent understood (improving / not present)
+    const state = {};
+    for (const r of m.runs || []) for (const f of r.data.agent?.facts || []) if (f.code !== 'other') state[f.code] = f.status;
+    const seen = [];
+    for (const o of [...notes].reverse()) for (const c of [...(o.data.extracted.symptoms || []).filter((x) => x !== 'other'), ...(o.data.extracted.other_symptoms || [])]) if (!seen.includes(c)) seen.push(c);
     const alts = m.events.filter((e) => e.kind === 'lab_result' && e.data.test === 'ALT').sort((a, b) => (a.t < b.t ? -1 : 1));
     const before = [...alts].reverse().find((e) => e.t < since); const high = alts.find((e) => e.t >= since && e.data.value > e.data.range_high);
     const last = alts[alts.length - 1];
@@ -292,12 +304,13 @@ function storyPoints(m, ids) {
       title: normalAgain ? L('The new liver test is normal, so we lowered the concern', 'تحليل الكبد الجديد طبيعي، فخفّضنا درجة القلق') : L('🟣 Changes to review with his doctor', '🟣 تغيّرات نحتاج إلى مراجعتها مع الطبيب'),
       lead: normalAgain ? null : L('We noticed recently:', 'لاحظنا مؤخراً:'),
       bullets: normalAgain ? [L('The new liver test is inside the range.', 'تحليل الكبد الجديد ضمن المدى.'), drowsy && L('Sleepiness stays on the list to follow.', 'النعاس يبقى في قائمة المتابعة.')].filter(Boolean)
-        : [drowsy && L('More sleepiness.', 'زيادة النعاس.'), eats && L('Eating less.', 'قلة الأكل.'), high && L('A test result that needs review.', 'نتيجة تحليل تحتاج إلى مراجعة.')].filter(Boolean),
+        : [...seen.slice(0, 5).map((c) => { const n = SIGN[c] ? L(SIGN[c][0], SIGN[c][1]) : c; const st = state[c]; return st === 'improving' ? L(`${n} (improving, per your latest note)`, `${n} (يتحسن حسب آخر ملاحظة)`) : st === 'absent' ? L(`${n} (not there now, per your latest note)`, `${n} (غير موجود الآن حسب آخر ملاحظة)`) : n; }),
+          high && L('A test result that needs review.', 'نتيجة تحليل تحتاج إلى مراجعة.')].filter(Boolean),
       todo: normalAgain ? L('Share this with his doctor at the next visit.', 'اعرض هذا على الطبيب في الزيارة القادمة.') : L('Show this to his doctor, and do not change his medicines without asking him.', 'اعرض هذه المعلومات على الطبيب، ولا تغيّر الأدوية دون استشارته.'),
       details: true,
       body: [
         ch && L(`The valproate dose went up on ${dateL(ch.t)}.`, `رُفعت جرعة الفالبروات في ${dateL(ch.t)}.`),
-        notes.length && L(`After that you recorded ${notes.length} notes about sleepiness or eating less (latest ${dateL(notes[notes.length - 1].t)}).`, `بعدها سجّلتم ${notes.length} ملاحظات عن النعاس أو قلة الأكل (آخرها ${dateL(notes[notes.length - 1].t)}).`),
+        notes.length && L(`After that you recorded ${notes.length} notes about these changes (latest ${dateL(notes[notes.length - 1].t)}).`, `بعدها سجّلتم ${notes.length} ملاحظات عن هذه التغيّرات (آخرها ${dateL(notes[notes.length - 1].t)}).`),
         high && L(`ALT went from ${before ? `${before.data.value} (${dateL(before.t)})` : 'normal'} to ${high.data.value} ${high.data.unit} (${dateL(high.t)}); the range on the report is ${high.data.range_low}–${high.data.range_high}.`, `وارتفع تحليل الكبد ALT من ${before ? `${before.data.value} (${dateL(before.t)})` : 'قيمة طبيعية'} إلى ${high.data.value} ${high.data.unit} (${dateL(high.t)})، والمدى في التقرير ${high.data.range_low}–${high.data.range_high}.`),
         normalAgain && L(`The new test on ${dateL(last.t)} is ${last.data.value} ${last.data.unit}, inside the range.`, `والتحليل الجديد في ${dateL(last.t)}: ${last.data.value} ${last.data.unit}، ضمن المدى.`),
         label && L(`The official valproate label (FDA) lists ${[...new Set(label.matches.map((q) => q.term))].slice(0, 3).join(', ')} among possible effects.`, `والنشرة الرسمية للفالبروات (FDA) تذكر ${[...new Set(label.matches.map((q) => q.term))].slice(0, 3).join('، ')} ضمن الآثار المحتملة.`),

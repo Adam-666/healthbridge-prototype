@@ -87,6 +87,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           <div className="agnotes"><div className="b">{L('Agent notes from the family’s messages', 'ملاحظات المساعد من رسائل الأهل')}</div>
             {notes.map((r) => { const trig = m.events.find((e) => e.id === r.data.trigger); return (
               <div key={r.id} className="agnote"><span className="muted xs">{dateL(r.t)} · “{trig?.data?.text?.slice(0, 80)}”</span><div dir="auto">{r.data.agent.compose.doctor_note}</div>
+                {r.data.agent.actions?.length > 0 && <details className="xs"><summary>{L('What the agent did', 'ماذا فعل المساعد')}</summary><ul>{r.data.agent.actions.map((x, i) => <li key={i}>{x.en}</li>)}</ul></details>}
                 {r.data.agent.facts?.length > 0 && <div className="xs">{r.data.agent.facts.map((f, i) => <span key={i} className={`fact ${f.status}`}>{f.status === 'absent' ? '✕ ' : f.status === 'uncertain' ? '? ' : '✓ '}{f.what}</span>)}</div>}
               </div>); })}
           </div>); })()}

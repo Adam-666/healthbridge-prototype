@@ -57,7 +57,10 @@ export function summary(m, now) {
   const questions = [];
   // questions the agent asks the family to understand a note (which medicine, what happened) are not questions for the visit
   for (const r of Object.values(m.infoRequests)) if (!r.answered && !['identify', 'unclear'].includes(r.kind)) questions.push({ q: r.question, why: r.by ? 'asked by the agent' : r.finding ? `asked by the clinician about ${r.finding}` : 'asked by the clinician' });
-  for (const f of findings) if (!['Accepted', 'Dismissed'].includes(f.status)) for (const q of f.missing) questions.push({ q, why: `missing for ${f.id}` });
+  // a question the family has already answered (alert corrected or improving per the family) is not asked again
+  for (const f of findings) if (!['Accepted', 'Dismissed', 'Corrected by parent', 'Improving per parent'].includes(f.status)) for (const q of f.missing) questions.push({ q, why: `missing for ${f.id}` });
+  // the same question asked twice (in two words) is listed once
+  { const seen = new Set(); for (let i = questions.length - 1; i >= 0; i--) { const k = String(questions[i].q).toLowerCase().replace(/[^a-z\u0600-\u06ff]+/g, ' ').trim().split(' ').filter((w) => w.length > 3).sort().slice(0, 6).join(' '); if (seen.has(k)) questions.splice(i, 1); else seen.add(k); } }
   for (const w of watch) {
     if (w.id === 'weight') questions.push({ q: 'What is his current weight? Doses for children depend on it.', why: 'dose check could not run' });
     if (w.id.startsWith('identify:')) questions.push({ q: `Which active ingredient is in “${w.id.slice(9).replace('unlisted:', '')}”?`, why: 'allergy check incomplete' });
