@@ -50,7 +50,14 @@ function briefOf(f, m, ids) {
   return { title: d.statement, bullets: [], review: L('The evidence below.', 'الأدلة أدناه.') };
 }
 
-export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, onChanged, children }) {
+// An alert that joins records from different years or from both the record and the family's notes
+function connectedAcrossTime(f, ids) {
+  const ev = (f.latest.data.evidence || []).map((id) => ids[id]).filter(Boolean);
+  const years = new Set(ev.map((e) => e.t.slice(0, 4)));
+  return years.size > 1 || (ev.some((e) => e.kind === 'observation') && ev.some((e) => e.kind !== 'observation'));
+}
+
+export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, onExplain, onChanged, children }) {
   const [deep, setDeep] = useState(false);
   const ids = Object.fromEntries(m.events.map((e) => [e.id, e]));
   const all = Object.values(m.findings).map((f) => ({ f, st: displayStatus(m, f.id) }));
@@ -71,7 +78,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
         <div className={`dhead ${open.length ? 'red' : 'ok'}`}>{open.length ? `🔴 ${L(`${open.length} finding${open.length > 1 ? 's' : ''} require${open.length > 1 ? '' : 's'} clinical review`, `${open.length} ${open.length > 1 ? 'تنبيهات تحتاج' : 'تنبيه يحتاج'} مراجعة الطبيب`)}` : `✅ ${L('No open findings', 'لا تنبيهات مفتوحة')}`}</div>
         {open.map(({ f, st }, i) => { const b = briefOf(f, m, ids); return (
           <div key={f.id} className="bitem">
-            <div className="bt">{i + 1}. {b.title} <span className="dst">{plainStatus(st)}</span></div>
+            <div className="bt">{i + 1}. {b.title} <span className="dst">{plainStatus(st)}</span>{connectedAcrossTime(f, ids) && <span className="wowtag">✨ {L('Connected across time', 'ربط عبر الزمن')}</span>}</div>
             <ul>{b.bullets.map((x, k) => <li key={k}>{x}</li>)}<li><b>{L('Review: ', 'للمراجعة: ')}</b>{b.review}</li></ul>
           </div>
         ); })}
@@ -116,13 +123,20 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           <div key={f.id} className={`evalert${closed ? ' closed' : ''}`}>
             <div className="bt">{b.title} <span className="dst">{plainStatus(st)}</span></div>
             <ul>{(f.latest.data.evidence || []).map((id) => ids[id]).filter(Boolean).map((e) => (
-              <li key={e.id}><span className="evk">{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {dateL(e.t)}</span></li>
+              <li key={e.id}><span className="evk">{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span>
+                {e.kind === 'observation' && <div className="evq" dir="auto">“{e.data.text}”</div>}</li>
             ))}</ul>
             <div className="dbtns">
+              <button className="btn sm why" onClick={() => onExplain(f.id)}>ⓘ {L('Why was this flagged?', 'لماذا ظهر هذا التنبيه؟')}</button>
               <button className="btn sm" onClick={() => onWhy(f.id)}>{L('Open original evidence', 'افتح الأدلة الأصلية')}</button>
               {f.versions.length > 1 && <button className="btn sm" onClick={() => onChanged(f.id)}>{L('What changed', 'ما الذي تغيّر')}</button>}
-              {!closed && <button className="btn sm primary" disabled={busy} onClick={() => onReview(f.id)}>{L('Review this alert', 'راجِع هذا التنبيه')}</button>}
             </div>
+            {!closed && <div className="ddec"><span className="xs b">{L('Doctor’s decision:', 'قرار الطبيب:')}</span>
+              <button className="btn sm primary" disabled={busy} onClick={() => onReview(f.id, { action: 'accept' })}>✓ {L('Accept', 'قبول')}</button>
+              <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'dismiss' })}>✕ {L('Dismiss', 'رفض')}</button>
+              <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'review_later' })}>⏸ {L('Review later', 'لاحقاً')}</button>
+              <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'need_info' })}>? {L('Ask the parent', 'اسأل الأهل')}</button>
+            </div>}
           </div>
         ); })}
       </section>

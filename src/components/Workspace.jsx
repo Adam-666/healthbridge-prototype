@@ -11,6 +11,7 @@ import { ReviewDialog, ParentAnswerDialog, ParentHelpDialog, AddEventDialog, Rec
 import UploadDialog from './UploadDialog.jsx';
 import ParentHome from './ParentHome.jsx';
 import DoctorScreen from './DoctorScreen.jsx';
+import WhyModal from './WhyModal.jsx';
 import { L, isAr, setLang } from '../i18n.js';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
 import { FhirDialog, ExecutionLog } from './Extras.jsx';
@@ -56,6 +57,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const [retryInput, setRetryInput] = useState(null);
   const [zoom, setZoom] = useState('8y');
   const [drawer, setDrawer] = useState(null);
+  const [why, setWhy] = useState(null);
   const [review, setReview] = useState(null);
   const [changed, setChanged] = useState(null);
   const [answer, setAnswer] = useState(null);
@@ -248,9 +250,9 @@ export default function Workspace({ session, onChange, onReset }) {
           <ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
             onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
-            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
+            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>
-        <DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid) => openReview(fid)} onWhy={setDrawer} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
+        <DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid, preset) => openReview(fid, preset)} onWhy={setDrawer} onExplain={setWhy} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
         <div className="backhome"><span>{L('How the agent works on the same memory: timeline, plan before acting, real execution events, evidence and what changed.', 'كيف يعمل المساعد على الذاكرة نفسها: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body" dir="ltr">
           <div className="main">
@@ -269,7 +271,7 @@ export default function Workspace({ session, onChange, onReset }) {
             <button key={k} className={`btn sm${k === 'observation' ? ' obs' : ''}`} disabled={busy || guided} onClick={() => setAdding(k)}>{l}</button>
           ))}
           {helpQuestion && !guided && <button className="btn sm warn" disabled={busy} onClick={() => setHelp(helpQuestion)}>{L('The agent needs your help', 'المساعد يحتاج مساعدتك')}</button>}
-          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ question: qText(openQuestion), preset: '', finding: openQuestion.finding, by: openQuestion.by })}>{openQuestion.by ? L('Answer the agent’s question', 'أجِب عن سؤال المساعد') : L('Answer the doctor’s question', 'أجِب عن سؤال الطبيب')}</button>}
+          {openQuestion && !helpQuestion && !guided && <button className="btn sm obs" disabled={busy} onClick={() => setAnswer({ id: openQuestion.id, question: qText(openQuestion), preset: '', finding: openQuestion.finding, by: openQuestion.by })}>{openQuestion.by ? L('Answer the agent’s question', 'أجِب عن سؤال المساعد') : L('Answer the doctor’s question', 'أجِب عن سؤال الطبيب')}</button>}
           <div style={{ flex: 1 }} />
           {guided ? <span className="xs muted">{L('Guided demo · use the green button above', 'جولة مرشدة · استخدم الزر الأخضر في الأعلى')}</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>{L('Optional · 20 Dec: parent reports recovery', 'اختياري · 20 ديسمبر: الأهل يبلغون بتحسّنه')}</button>}
         </div>
@@ -280,11 +282,12 @@ export default function Workspace({ session, onChange, onReset }) {
 
       {drawer && <FindingDrawer m={m} fid={drawer} now={now} role={role} onClose={() => setDrawer(null)} onReview={(fid) => openReview(fid)} onWhatChanged={(id) => { setDrawer(null); setChanged(id); }} />}
       {changed && <WhatChanged log={log} versionId={changed} today={DEMO_TODAY} onSelect={setChanged} onClose={() => { setChanged(null); advance('whatchanged1'); }} onReview={(fid) => openReview(fid)} />}
+      {why && <WhyModal m={m} s={s} fid={why} onClose={() => setWhy(null)} onEvidence={setDrawer} />}
       {review && <ReviewDialog m={m} fid={review.fid} preset={review.preset} busy={busy} onClose={() => setReview(null)} onSubmit={submitReview} />}
       {help && <ParentHelpDialog question={qText(help)} suggest={help.suggest} busy={busy} onClose={() => setHelp(null)}
         onSend={(text, said) => { const id = help.id; setHelp(null); submit({ kind: 'observation', layer: 'observation', t: addMinutes(now, 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text, answers_request: id, ...(said ? { said } : {}) } }); }}
         onUpload={() => { setUpload({ answersRequest: help.id }); setHelp(null); }} />}
-      {answer && <ParentAnswerDialog question={answer.question} asker={answer.by ? L('THE AGENT ASKED', 'سؤال المساعد') : L('THE DOCTOR ASKED', 'سؤال الطبيب')} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
+      {answer && <ParentAnswerDialog question={answer.question} asker={answer.by ? L('THE AGENT ASKED', 'سؤال المساعد') : L('THE DOCTOR ASKED', 'سؤال الطبيب')} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, ...(answer.finding ? { answers: answer.finding } : {}), ...(answer.id ? { answers_request: answer.id } : {}) } }, answer.guided ? advanceIn('answer') : null); }} />}
       {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} sampleFallback={(file) => ({ 'rx-youssef-handwritten.jpg': 'rx', 'rx-augmentin-youssef.jpg': 'rx', 'lab-liver-youssef.pdf': 'lab' })[file] && (() => { const g = ({ 'rx-youssef-handwritten.jpg': 'rx', 'rx-augmentin-youssef.jpg': 'rx', 'lab-liver-youssef.pdf': 'lab' })[file]; setUpload(null); typedFallback(g); })} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided, upload.answersRequest)} />}
       {doctor && <DoctorReport s={s} onClose={() => setDoctor(false)} />}
       {emergency && <EmergencyCard s={s} onClose={() => setEmergency(false)} />}

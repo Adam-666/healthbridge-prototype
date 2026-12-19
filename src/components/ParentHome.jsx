@@ -128,6 +128,10 @@ function stepsFromRun(lr, m) {
   else if (trig?.data?.weight) out.push(['✅', L(`We saved his weight: ${trig.data.weight.value} kg.`, `حفظنا وزنه: ${trig.data.weight.value} كجم.`)]);
   else if (trig?.kind === 'observation') out.push(['✅', L('We read your note.', 'قرأنا ملاحظتكم.')]);
   else if (trig?.kind === 'review') out.push(['✅', L('We saved the doctor’s decision.', 'حفظنا قرار الطبيب.')]);
+  if (trig?.kind === 'document' && trig.data.identity && !trig.data.identity.ok) {
+    out.push(['⚠️', L(`The details printed on this paper (${trig.data.identity.issues.join(', ')}) do not match Youssef. We did not add its results to his file: we set it aside and the doctor will check it.`, `البيانات المكتوبة على هذا المستند (${trig.data.identity.issues.join('، ')}) لا تطابق يوسف. لذلك لم نضف نتائجه إلى ملفه، ووضعناه جانباً حتى يراجعه الطبيب.`)]);
+    return out;
+  }
   for (const e of created) {
     if (e.kind === 'prescription') out.push(['✅', L(`We identified the medicine: ${e.data.extracted?.medicine || e.data.extracted?.generic}.`, `تعرّفنا على الدواء: ${e.data.extracted?.medicine || e.data.extracted?.generic}.`)]);
     if (e.kind === 'lab_result') out.push(['✅', L(`We read ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit} (range on the report ${e.data.range_low}–${e.data.range_high}).`, `قرأنا نتيجة ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit} (المدى في التقرير ${e.data.range_low}–${e.data.range_high}).`)]);
@@ -174,6 +178,20 @@ function actionLine(m, lr) {
   return null;
 }
 
+// The three moments that show an agent at work, detected from what the run actually changed.
+function wowOf(lr, m) {
+  const out = [];
+  for (const fid of lr?.data.findings || []) {
+    const f = m.findings[fid]; if (!f) continue;
+    const i = f.versions.findIndex((x) => x.data.trigger === lr.data.trigger); if (i < 0) continue;
+    const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
+    if (['allergy_conflict', 'allergy_exposure'].includes(v.type) && !prev) out.push(['w1', L('Found: today’s medicine linked to an allergy recorded years ago', 'اكتشاف: ربطنا دواء اليوم بحساسية مسجّلة منذ سنوات'), L('A new paper was checked against his whole history, not read on its own.', 'لم تُقرأ الورقة الجديدة وحدها، بل قورنت بتاريخه الصحي كله.')]);
+    else if (v.type === 'med_effect_pattern' && prev && (v.balance?.against > prev.balance?.against || /Resolved|Weakened/.test(v.status))) out.push(['w3', L('Re-assessed: new information lowered the concern', 'إعادة تقييم: المعلومة الجديدة خفّضت درجة القلق'), L('The agent changed its own earlier conclusion, and explains why.', 'غيّر المساعد استنتاجه السابق بنفسه، ويشرح السبب.')]);
+    else if (v.type === 'med_effect_pattern') out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);
+  }
+  return out.filter((x, k) => out.findIndex((y) => y[0] === x[0]) === k);
+}
+
 function NowPanel({ live, lastRun, m, error, onRetry }) {
   const lr = lastRun?.data?.mode === 'live' ? lastRun : null;
   const st = stageOf(live);
@@ -200,6 +218,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
         <ol className="thought">{live.plan.filter((p) => p.status !== 'skipped').map((p) => <li key={p.id}><span className="ic">{ICON[p.status] || '·'}</span><span>{L(...(PLAN_PLAIN[p.id] || [p.label, p.label]))}</span></li>)}</ol>
       ) : (
         <>
+          {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">✨</span><div><b>{t}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was sent to the doctor screen for review, and the summary was updated.', 'تم تحويل التنبيه إلى شاشة الطبيب للمراجعة، وتحديث الملخص.')}</div>}
@@ -326,12 +345,15 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const trigOf = (r) => m.events.find((e) => e.id === r.data.trigger);
   const uploaded = userRuns.some((r) => ['document', 'prescription', 'lab_result'].includes(trigOf(r)?.kind));
   const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
-  const tour = tourOff || live ? -1 : !uploaded ? 0 : !noted ? 1 : 2;
+  const [replay, setReplay] = useState(null);
+  const tour = replay != null ? replay : tourOff || live ? -1 : !uploaded ? 0 : !noted ? 1 : 2;
+  const nextTour = () => (replay != null ? setReplay(replay >= 2 ? null : replay + 1) : endTour());
   const nowRef = useRef(null);
   const ids = byId(m);
   const story = storyPoints(m, ids);
   const questions = visitQuestions(m);
-  const tasks = s.needs.filter((n) => n.kind === 'task');
+  // the identity check of an uploaded paper is the doctor's decision: the family sees it explained in the steps instead
+  const tasks = s.needs.filter((n) => n.kind === 'task' && !n.id.startsWith('identity:'));
   const name = L('Youssef', 'يوسف');
   const hour = Number(now.slice(11, 13));
   const send = () => { const t = note.trim(); if (!t || busy) return; onSendNote(t); setNote(''); };
@@ -348,14 +370,15 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         <div>
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
+          <button className="ph-how" onClick={() => setReplay(0)}>❓ {L('How does it work?', 'كيف يعمل؟')}</button>
         </div>
       </div>
 
       {/* 2 · add */}
       <section className="ph-card">
-        <Bubble show={tour === 0} text={L('Step 1 · Upload any medical paper (prescription, test, X-ray report) by tapping here. You can pick a ready sample for Youssef.', 'الخطوة 1 · ارفع أي مستند طبي (روشتة، تحليل، تقرير أشعة) بالضغط هنا. ويمكنك اختيار عيّنة جاهزة ليوسف.')} onDone={endTour} />
+        <Bubble show={tour === 0} text={L('Step 1 · Upload any medical paper (prescription, test, X-ray report) by tapping here. You can pick a ready sample for Youssef.', 'الخطوة 1 · ارفع أي مستند طبي (روشتة، تحليل، تقرير أشعة) بالضغط هنا. ويمكنك اختيار عيّنة جاهزة ليوسف.')} onDone={nextTour} />
         <button className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
-        <Bubble show={tour === 1} text={L('Step 2 · Write anything you noticed on your child: eating, sleep, mood, skin, eyes… by tapping here.', 'الخطوة 2 · اكتب أي ملاحظة ظهرت على طفلك تتعلق بالطعام أو النوم أو المزاج أو الجلد أو العين… بالضغط هنا.')} onDone={endTour} />
+        <Bubble show={tour === 1} text={L('Step 2 · Write anything you noticed on your child: eating, sleep, mood, skin, eyes… by tapping here.', 'الخطوة 2 · اكتب أي ملاحظة ظهرت على طفلك تتعلق بالطعام أو النوم أو المزاج أو الجلد أو العين… بالضغط هنا.')} onDone={nextTour} />
         <button className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
         {noteOpen && (
           <div className="ph-notebox">
@@ -370,7 +393,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
 
       {/* 3 · now */}
       <div ref={nowRef}><NowPanel live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></div>
-      <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={endTour} />
+      <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={nextTour} />
 
       {/* open questions from the agent */}
       {tasks.map((n) => (
