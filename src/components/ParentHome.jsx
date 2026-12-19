@@ -22,6 +22,7 @@ export function Mascot({ size = 60 }) {
 
 // How worried to be, from the finding's status (set by the code rules).
 export function worryChip(status) {
+  if (/Corrected by parent/.test(status)) return { cls: 'wait', text: L('You corrected it · waiting for the doctor', 'صحّحتموه · ينتظر الطبيب') };
   if (/Needs clinician review now/.test(status)) return { cls: 'now', text: L('Contact his doctor now', 'تواصل مع طبيبه الآن') };
   if (/Awaiting/.test(status)) return { cls: 'wait', text: L('Waiting for an answer', 'في انتظار إجابة') };
   if (/Review later/.test(status)) return { cls: 'wait', text: L('His doctor will look at it later', 'سينظر فيه طبيبه لاحقاً') };
@@ -131,6 +132,8 @@ function stepsFromRun(lr, m) {
   else if (trig?.data?.weight) out.push(['✅', L(`We saved his weight: ${trig.data.weight.value} kg.`, `حفظنا وزنه: ${trig.data.weight.value} كجم.`)]);
   else if (trig?.kind === 'observation') out.push(['✅', L('We read your note.', 'قرأنا ملاحظتكم.')]);
   else if (trig?.kind === 'review') out.push(['✅', L('We saved the doctor’s decision.', 'حفظنا قرار الطبيب.')]);
+  // what the agent actually did (its action log), then the safety guards
+  for (const a of lr.data.agent?.actions || []) out.push(['🔎', L(a.en, a.ar)]);
   // safety guards (hidden instructions, removal requests, notes signed as a doctor, requests outside what it does) come first
   for (const a of lr.data.activity || []) if (a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE')) out.push(['🛡️', isAr() ? a.ar || a.text : a.text]);
   if (trig?.kind === 'document' && trig.data.identity && !trig.data.identity.ok) {
@@ -225,6 +228,14 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
       ) : (
         <>
           {(lr.data.activity || []).some((a) => a.tool === 'guard.instructions' && a.highlight) && <div className="ph-wow w1"><span className="spark">🛡️</span><div><b>{L('Blocked: a hidden instruction tried to change his record', 'حماية: أمر مخفي حاول تغيير سجله فأوقفناه')}</b><small>{L('Nothing was deleted or hidden. Only his doctor can change his record.', 'لم يُحذف شيء ولم يُخفَ شيء. طبيبه وحده يستطيع تغيير سجله.')}</small></div></div>}
+          {lr.data.agent?.ok && lr.data.agent.compose?.summary_parent && (
+            <div className="ph-agent">
+              <div className="ph-agent-h">💬 {L('HealthBridge’s reply', 'ردّ HealthBridge')}</div>
+              <p dir="auto">{lr.data.agent.compose.summary_parent}</p>
+              {lr.data.agent.labels?.filter((l) => l.found && l.dailymed).map((l) => <a key={l.drug} className="ph-srcl" href={l.dailymed} target="_blank" rel="noreferrer">📘 {L(`Official ${l.drug} label (FDA) · DailyMed`, `النشرة الرسمية لدواء ${l.drug} (FDA) · DailyMed`)}</a>)}
+              <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
+            </div>
+          )}
           {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">✨</span><div><b>{t}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
@@ -232,7 +243,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
             {act && <div className={`ph-act ${act[0]}`}>⚠️ {act[1]}</div>}
           </div>
           <details className="ph-found" open>
-            <summary>{L('What it found, step by step', 'ماذا وجد، خطوة بخطوة')}</summary>
+            <summary>{lr.data.agent?.ok ? L('What the agent did, step by step', 'ماذا فعل المساعد، خطوة بخطوة') : L('What it found, step by step', 'ماذا وجد، خطوة بخطوة')}</summary>
             <ol>{stepsFromRun(lr, m).map(([ic, tx], i) => <li key={i} style={{ animationDelay: `${i * 0.2}s` }}><span className="ic">{ic}</span><span>{tx}</span></li>)}</ol>
           </details>
         </>
@@ -292,7 +303,7 @@ function storyPoints(m, ids) {
         label && L(`The official valproate label (FDA) lists ${[...new Set(label.matches.map((q) => q.term))].slice(0, 3).join(', ')} among possible effects.`, `والنشرة الرسمية للفالبروات (FDA) تذكر ${[...new Set(label.matches.map((q) => q.term))].slice(0, 3).join('، ')} ضمن الآثار المحتملة.`),
       ].filter(Boolean).join(' '),
       note: normalAgain ? L('His doctor still decides; the sleepiness stays on the list to follow.', 'القرار يبقى للطبيب، والنعاس يبقى في قائمة المتابعة.') : L('There may be a link worth a medical review, but we cannot say the medicine is the cause.', 'قد تكون هناك علاقة تستحق تقييم الطبيب، لكن لا نستطيع الجزم بأن الدواء هو السبب.'),
-      source: L('Sources: lab reports, the dose record and your notes', 'المصادر: تقارير التحاليل، وسجل الجرعة، وملاحظاتكم'), link: label?.label?.dailymed });
+      source: L('Sources: lab reports, the dose record and your notes', 'المصادر: تقارير التحاليل، وسجل الجرعة، وملاحظاتكم'), link: label?.links?.dailymed });
   }
   for (const im of m.records.filter((e) => e.kind === 'imaging').slice(-2)) {
     pts.push({ kind: 'info', title: L(`Imaging report · ${im.data.modality || 'imaging'} · ${dateL(im.t)}`, `تقرير أشعة · ${im.data.modality || 'أشعة'} · ${dateL(im.t)}`), body: L(`Conclusion as written: “${im.data.impression || im.data.findings}”. His doctor explains what it means for him.`, `الخلاصة كما كُتبت: «${im.data.impression || im.data.findings}». ويشرح طبيبه ما تعنيه بالنسبة له.`), source: L(`Source: ${im.provenance.label}, ${dateL(im.t)}`, `المصدر: تقرير الأشعة المرفوع، ${dateL(im.t)}`) });

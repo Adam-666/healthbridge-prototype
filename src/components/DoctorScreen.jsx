@@ -83,6 +83,13 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           </div>
         ); })}
         {evidenceTypes.length > 0 && <div className="xs muted">{L('Evidence: ', 'الأدلة: ')}{evidenceTypes.join(' + ')}</div>}
+        {(() => { const notes = m.runs.filter((r) => r.data.agent?.ok && r.data.agent.compose?.doctor_note).slice(-3).reverse(); return notes.length > 0 && (
+          <div className="agnotes"><div className="b">{L('Agent notes from the family’s messages', 'ملاحظات المساعد من رسائل الأهل')}</div>
+            {notes.map((r) => { const trig = m.events.find((e) => e.id === r.data.trigger); return (
+              <div key={r.id} className="agnote"><span className="muted xs">{dateL(r.t)} · “{trig?.data?.text?.slice(0, 80)}”</span><div dir="auto">{r.data.agent.compose.doctor_note}</div>
+                {r.data.agent.facts?.length > 0 && <div className="xs">{r.data.agent.facts.map((f, i) => <span key={i} className={`fact ${f.status}`}>{f.status === 'absent' ? '✕ ' : f.status === 'uncertain' ? '? ' : '✓ '}{f.what}</span>)}</div>}
+              </div>); })}
+          </div>); })()}
         <div className="dbtns">
           <a className="btn sm" href="#devidence">{L('View evidence', 'عرض الأدلة')}</a>
           <button className="btn sm" onClick={() => { setDeep(true); setTimeout(() => document.getElementById('dreason')?.scrollIntoView({ behavior: 'smooth' }), 50); }}>{L('Review agent analysis', 'تحليل المساعد')}</button>
