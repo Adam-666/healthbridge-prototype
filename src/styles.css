@@ -515,3 +515,46 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .dast { flex: none; font-size: 12px; font-weight: 700; border-radius: 8px; padding: 3px 8px; background: #EEE; }
 .dast.s0 { background: #C62828; color: #fff; } .dast.s1 { background: #FFE0C7; color: #8A3D0C; } .dast.s2 { background: #EDE7DD; } .dast.s3 { background: #DDF0EA; color: #1F4A43; }
 .daact { display: flex; gap: 6px; }
+.ph-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.ph-big small { font-size: 12.5px; font-weight: 600; opacity: .85; }
+.ph-btn.line.ph-big { border-width: 2px; border-color: #3D8B7D; color: #1F4A43; }
+.ph-notebox { display: flex; flex-direction: column; gap: 8px; }
+.ph-notebox textarea { border-radius: 16px; border: 1.5px solid #CFE6E0; padding: 10px 12px; font: inherit; font-size: 16px; resize: vertical; }
+.ph-now.idle p { font-size: 15.5px; color: #3F5B56; }
+.ph-stages { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ph-stages > span { font-size: 13.5px; font-weight: 700; border-radius: 12px; padding: 4px 10px; background: #F1EEE8; color: #7A7466; display: inline-flex; align-items: center; gap: 6px; }
+.ph-stages > span.done { background: #DDF0EA; color: #1F4A43; }
+.ph-stages > span.on { background: #3D8B7D; color: #fff; }
+.ph-stages > span.on .ph-dot { background: #fff; }
+.ph-now ol.thought li { font-size: 14.5px; color: #3F4B49; }
+.ph-result { display: flex; flex-direction: column; gap: 6px; font-size: 17px; font-weight: 700; color: #1F4A43; margin-bottom: 8px; }
+.ph-act { border-radius: 14px; padding: 10px 12px; font-size: 17px; }
+.ph-act.today { background: #FFF1E6; color: #8A2A0C; border: 2px solid #E76F51; }
+.ph-act.now { background: #C62828; color: #fff; }
+.ph-found summary, .ph-more summary { cursor: pointer; font-weight: 800; color: #2F7468; font-size: 14.5px; margin: 4px 0; }
+.ph-found ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ph-found li { display: flex; gap: 10px; font-size: 15.5px; animation: phIn .4s ease both; } .ph-found li .ic { flex: none; width: 24px; text-align: center; }
+.ph-bul { margin: 0; padding-inline-start: 22px; font-size: 16px; font-weight: 700; }
+.ph-pt p.todo { font-size: 15px; background: rgba(255,255,255,.6); border-radius: 12px; padding: 8px 10px; }
+.ph-medlist { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.ph-medlist li.bad { color: #8C1D18; } .ph-medlist.past { color: #6A7775; }
+.ph-medlist .tag-ai, .ph-medlist .tag-doc { margin-inline-start: 6px; }
+.docscreen { display: flex; flex-direction: column; gap: 12px; margin: 10px 0; font-size: 14.5px; }
+.dcard { background: #fff; border: 1px solid #E3E8E6; border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; }
+.dcard.brief { border: 2px solid #2F7468; }
+.dtitle { font-size: 17px; font-weight: 800; color: #1F4A43; }
+.dhead { font-size: 16px; font-weight: 800; } .dhead.red { color: #B42318; } .dhead.ok { color: #1F4A43; }
+.bitem .bt, .evalert .bt { font-weight: 700; font-size: 15px; }
+.bitem ul, .evalert ul { margin: 4px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 3px; }
+.dst { font-size: 12px; font-weight: 700; border-radius: 8px; padding: 1px 8px; background: #FFE0C7; color: #8A3D0C; margin-inline-start: 6px; }
+.dbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.dcard.wide { grid-column: 1 / -1; }
+.dbox { font-size: 13px; font-weight: 800; letter-spacing: .02em; color: #2F7468; text-transform: uppercase; border-bottom: 2px solid #DDF0EA; padding-bottom: 4px; }
+[dir=rtl] .dbox { text-transform: none; letter-spacing: 0; }
+.dsub { font-size: 12.5px; font-weight: 800; color: #5F6C6A; margin-top: 4px; }
+.dcard .bad { color: #B42318; } .dcard .okc { color: #1F7A4D; font-weight: 700; font-size: 12.5px; } .dcard span.bad { font-weight: 700; font-size: 12.5px; }
+.dnote { font-size: 14px; }
+.evalert { border-top: 1px solid #EEF2F1; padding-top: 8px; } .evalert.closed { opacity: .6; }
+.evk { font-size: 11.5px; font-weight: 800; background: #F1F4F3; border-radius: 6px; padding: 1px 6px; }
+.asum { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }

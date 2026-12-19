@@ -102,7 +102,7 @@ function Watch({ watch, lastChanges }) {
 function Planner({ p, plan }) {
   const ai = plan.filter((x) => x.origin === 'ai').length;
   const req = plan.filter((x) => x.origin === 'mandatory').length;
-  if (p.by !== 'ai') return <div className="xs muted" style={{ paddingBottom: 4 }}>Planner: fixed fallback steps · {p.reason}. The {req} required checks ran as always.</div>;
+  if (p.by !== 'ai') return <div className="xs muted" style={{ paddingBottom: 4 }}>{L(`Planner: ${p.reason}. The ${req} required safety checks ran as always.`, `المخطِّط: المخطِّط الذكي مشغول أو لم يجب، فاستُخدمت خطة السلامة الثابتة. وفحوص السلامة الإلزامية (${req}) اكتملت كالمعتاد.`)}</div>;
   return (
     <div className="xs" style={{ paddingBottom: 5, marginBottom: 4, borderBottom: '1px solid #EEF2F1', color: 'var(--ink2)' }}>
       <b>Planner (AI, {p.model}{p.ms ? `, ${(p.ms / 1000).toFixed(1)} s` : ''}):</b> {req} required checks fixed by code, then {ai} step{ai === 1 ? '' : 's'} chosen from {p.offered.length} available tools.

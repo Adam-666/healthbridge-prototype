@@ -10,7 +10,7 @@ import FindingDrawer from './FindingDrawer.jsx';
 import { ReviewDialog, ParentAnswerDialog, ParentHelpDialog, AddEventDialog, Recap } from './Dialogs.jsx';
 import UploadDialog from './UploadDialog.jsx';
 import ParentHome from './ParentHome.jsx';
-import DoctorAlerts from './DoctorAlerts.jsx';
+import DoctorScreen from './DoctorScreen.jsx';
 import { L, isAr, setLang } from '../i18n.js';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
 import { FhirDialog, ExecutionLog } from './Extras.jsx';
@@ -247,13 +247,10 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onTryRx={() => setUpload({ preset: 'rx-youssef-handwritten.jpg', guided: 'rx' })}
-            onTryLab={() => setUpload({ preset: 'lab-liver-youssef.pdf', guided: 'lab' })}
-            onTryNote={() => addEvent('observation', { text: L('He has been very sleepy this week and is eating much less than usual.', 'نعسان جداً هذا الأسبوع ويأكل أقل بكثير من المعتاد.') })}
             onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>
-        <DoctorAlerts m={m} busy={busy} onReview={(fid) => openReview(fid)} onWhy={setDrawer} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }} />
+        <DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid) => openReview(fid)} onWhy={setDrawer} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
         <div className="backhome"><span>{L('How the agent works on the same memory: timeline, plan before acting, real execution events, evidence and what changed.', 'كيف يعمل المساعد على الذاكرة نفسها: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body" dir="ltr">
           <div className="main">
@@ -276,6 +273,7 @@ export default function Workspace({ session, onChange, onReset }) {
           <div style={{ flex: 1 }} />
           {guided ? <span className="xs muted">{L('Guided demo · use the green button above', 'جولة مرشدة · استخدم الزر الأخضر في الأعلى')}</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>{L('Optional · 20 Dec: parent reports recovery', 'اختياري · 20 ديسمبر: الأهل يبلغون بتحسّنه')}</button>}
         </div>
+        </DoctorScreen>
         </>)}
       </div>
       <div className="footer foot2"><span>{L('HealthBridge AI · demo environment · synthetic data · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser', 'HealthBridge AI · نسخة تجريبية · بيانات وهمية · ليست للاستخدام الطبي الحقيقي · القواعد لم تُعتمد طبياً بعد · الذاكرة تبقى في هذا المتصفح')}</span><span>{L('Built with pediatric medication-safety and human-oversight principles', 'مبني على مبادئ سلامة أدوية الأطفال وإشراف الطبيب')}</span></div>
@@ -287,7 +285,7 @@ export default function Workspace({ session, onChange, onReset }) {
         onSend={(text, said) => { const id = help.id; setHelp(null); submit({ kind: 'observation', layer: 'observation', t: addMinutes(now, 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text, answers_request: id, ...(said ? { said } : {}) } }); }}
         onUpload={() => { setUpload({ answersRequest: help.id }); setHelp(null); }} />}
       {answer && <ParentAnswerDialog question={answer.question} asker={answer.by ? L('THE AGENT ASKED', 'سؤال المساعد') : L('THE DOCTOR ASKED', 'سؤال الطبيب')} preset={answer.preset} busy={busy} onClose={() => setAnswer(null)} onSubmit={(text) => { setAnswer(null); submit({ ...G.answer.input, t: answer.guided ? G.answer.input.t : addMinutes(now, 10), data: { text, answers: answer.finding } }, answer.guided ? advanceIn('answer') : null); }} />}
-      {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided, upload.answersRequest)} />}
+      {upload && <UploadDialog preset={upload.preset} busy={busy} storyTime={upload.guided ? G[upload.guided].input.t : addMinutes(now, 10)} fallback={upload.guided ? () => typedFallback(upload.guided) : null} sampleFallback={(file) => ({ 'rx-youssef-handwritten.jpg': 'rx', 'rx-augmentin-youssef.jpg': 'rx', 'lab-liver-youssef.pdf': 'lab' })[file] && (() => { const g = ({ 'rx-youssef-handwritten.jpg': 'rx', 'rx-augmentin-youssef.jpg': 'rx', 'lab-liver-youssef.pdf': 'lab' })[file]; setUpload(null); typedFallback(g); })} onClose={() => setUpload(null)} onConfirm={(d) => addDocument(d, upload.guided, upload.answersRequest)} />}
       {doctor && <DoctorReport s={s} onClose={() => setDoctor(false)} />}
       {emergency && <EmergencyCard s={s} onClose={() => setEmergency(false)} />}
       {fhir && <FhirDialog m={m} onClose={() => setFhir(false)} />}

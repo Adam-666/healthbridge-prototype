@@ -16,11 +16,13 @@ function Field({ value, onChange, placeholder, w }) {
 }
 
 // step: pick → reading → confirm (or error)
-export default function UploadDialog({ onClose, onConfirm, busy, storyTime, preset, fallback }) {
+export default function UploadDialog({ onClose, onConfirm, busy, storyTime, preset, fallback: fixedFallback, sampleFallback }) {
   const [step, setStep] = useState('pick');
   const [err, setErr] = useState(null);
   const [preview, setPreview] = useState(null);
   const [fileName, setFileName] = useState('');
+  // a story sample that cannot be read right now (AI busy) can continue with its typed version
+  const fallback = fixedFallback || (sampleFallback ? sampleFallback(fileName) : null);
   const [elapsed, setElapsed] = useState(0);
   const [reader, setReader] = useState(null);
   const [doc, setDoc] = useState(null);

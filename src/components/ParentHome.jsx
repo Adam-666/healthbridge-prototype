@@ -156,25 +156,62 @@ function stepsFromRun(lr, m) {
   return out;
 }
 
+const STAGES = [['Reading', 'يقرأ'], ['Understanding', 'يفهم'], ['Checking his record and sources', 'يبحث في سجله والمصادر'], ['Deciding on alerts', 'يقرر التنبيه'], ['Sending to the doctor screen', 'يرسله لشاشة الطبيب']];
+
+function stageOf(live) {
+  if (!live?.running) return 5;
+  if (!live.understood) return 0;
+  if (!live.plan.length) return 1;
+  const left = live.plan.filter((p) => p.status === 'pending' || p.status === 'running').length;
+  return left ? 2 : 3;
+}
+
+// What the family should do now: only from the open alert levels set by the code rules.
+function actionLine(m, lr) {
+  const touched = (lr?.data.findings || []).map((id) => m.findings[id]).filter(Boolean);
+  if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call an ambulance (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
+  if (touched.some((f) => ['allergy_conflict', 'allergy_exposure'].includes(f.latest.data.type) && !/^(Dismissed|Closed)/.test(f.latest.data.status))) return ['today', L('Before the next dose: talk to his doctor or pharmacist now.', 'قبل الجرعة التالية: كلّم طبيبه أو الصيدلي الآن.')];
+  return null;
+}
+
 function NowPanel({ live, lastRun, m, error, onRetry }) {
   const lr = lastRun?.data?.mode === 'live' ? lastRun : null;
-  let rows; let title;
-  if (live) {
-    title = live.running ? L('HealthBridge is working on it…', 'HealthBridge يعمل الآن…') : L('HealthBridge stopped', 'توقّف HealthBridge');
-    rows = live.plan.filter((p) => p.status !== 'skipped').map((p) => [ICON[p.status] || '·', L(...(PLAN_PLAIN[p.id] || [p.label, p.label]))]);
-    if (!rows.length) rows = [['⏳', L('Reading what you sent and making a plan…', 'نقرأ ما أرسلتموه ونضع خطة…')]];
-  } else if (lr) {
-    title = L('What HealthBridge just did', 'ماذا فعل HealthBridge الآن');
-    rows = stepsFromRun(lr, m);
-  } else {
-    title = L('What is HealthBridge doing now?', 'ماذا يفعل HealthBridge الآن؟');
-    rows = [['💚', L('Waiting for something new. Add a prescription, a test or a note, and you will see each step here.', 'ينتظر شيئاً جديداً. أضِف وصفة أو تحليلاً أو ملاحظة، وسترى كل خطوة هنا.')]];
+  const st = stageOf(live);
+  if (!live && !lr) {
+    return (
+      <section className="ph-now idle">
+        <h2>🔍 {L('What is HealthBridge doing now?', 'ماذا يفعل HealthBridge الآن؟')}</h2>
+        <p>{L('Waiting for something new. When you add a report or a note, you will see it think here, step by step.', 'ينتظر شيئاً جديداً. عندما تضيف تقريراً أو ملاحظة سترى هنا كيف يفكّر، خطوة بخطوة.')}</p>
+      </section>
+    );
   }
+  const trig = lr && m.events.find((e) => e.id === lr.data.trigger);
+  const saved = trig?.kind === 'document' || trig?.kind === 'prescription' || trig?.kind === 'lab_result' ? L('Saved in his file.', 'تم حفظ المستند في ملفه.') : trig?.kind === 'review' ? L('The doctor’s decision is saved.', 'تم حفظ قرار الطبيب.') : L('Your note is saved in his record.', 'تم حفظ ملاحظتك في السجل.');
+  const act = !live && lr ? actionLine(m, lr) : null;
   return (
     <section className={`ph-now${live ? ' working' : ''}`} aria-live="polite">
-      <h2>🔍 {title}</h2>
-      <ol>{rows.map(([ic, tx], i) => <li key={i} style={{ animationDelay: `${i * 0.25}s` }}><span className="ic">{ic}</span><span>{tx}</span></li>)}</ol>
-      {lr?.data.stats?.degraded && <div className="ph-busy">⏳ {L('The AI service is busy, so HealthBridge used its basic rules. Every safety check still ran.', 'خدمة الذكاء الاصطناعي مزدحمة، فعمل HealthBridge بقواعده الأساسية. وكل فحوص السلامة اكتملت.')}</div>}
+      <h2>🔍 {live ? L('HealthBridge is thinking…', 'HealthBridge يفكّر الآن…') : L('What HealthBridge just did', 'ماذا فعل HealthBridge')}</h2>
+      <div className="ph-stages">
+        {STAGES.map(([en, ar], i) => (
+          <span key={i} className={i < st ? 'done' : i === st ? 'on' : ''}>{i < st ? '✓' : i === st ? <span className="ph-dot" /> : '○'} {L(en, ar)}</span>
+        ))}
+      </div>
+      {live ? (
+        <ol className="thought">{live.plan.filter((p) => p.status !== 'skipped').map((p) => <li key={p.id}><span className="ic">{ICON[p.status] || '·'}</span><span>{L(...(PLAN_PLAIN[p.id] || [p.label, p.label]))}</span></li>)}</ol>
+      ) : (
+        <>
+          <div className="ph-result">
+            <div>✅ {saved}</div>
+            {lr.data.findings.length > 0 && <div>✅ {L('The alert was sent to the doctor screen for review, and the summary was updated.', 'تم تحويل التنبيه إلى شاشة الطبيب للمراجعة، وتحديث الملخص.')}</div>}
+            {act && <div className={`ph-act ${act[0]}`}>⚠️ {act[1]}</div>}
+          </div>
+          <details className="ph-found" open={lr.data.findings.length > 0}>
+            <summary>{L('What it found, step by step', 'ماذا وجد، خطوة بخطوة')}</summary>
+            <ol>{stepsFromRun(lr, m).map(([ic, tx], i) => <li key={i} style={{ animationDelay: `${i * 0.2}s` }}><span className="ic">{ic}</span><span>{tx}</span></li>)}</ol>
+          </details>
+        </>
+      )}
+      {lr?.data.stats?.degraded && !live && <div className="ph-busy">⏳ {L('The AI service is busy, so HealthBridge used its basic rules. Every safety check still ran.', 'خدمة الذكاء الاصطناعي مزدحمة، فعمل HealthBridge بقواعده الأساسية. وكل فحوص السلامة اكتملت.')}</div>}
       {error && <div className="ph-err">{error} <button className="ph-btn sm" onClick={onRetry}>{L('Try again', 'حاول مرة أخرى')}</button></div>}
     </section>
   );
@@ -212,8 +249,15 @@ function storyPoints(m, ids) {
     const last = alts[alts.length - 1];
     const normalAgain = high && last && last.t > high.t && last.data.value <= last.data.range_high;
     const label = (m.runs || []).flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && r.drug === 'valproate');
+    const drowsy = notes.some((o) => o.data.extracted.symptoms.includes('drowsiness'));
+    const eats = notes.some((o) => o.data.extracted.symptoms.includes('reduced_appetite'));
     pts.push({ kind: normalAgain ? 'calm' : 'watch', wow: true,
-      title: normalAgain ? L('The new liver test is normal, so we lowered the concern', 'تحليل الكبد الجديد طبيعي، فخفّضنا درجة القلق') : L('Changes worth reviewing', 'تغيّرات تستحق المراجعة'),
+      title: normalAgain ? L('The new liver test is normal, so we lowered the concern', 'تحليل الكبد الجديد طبيعي، فخفّضنا درجة القلق') : L('🟣 Changes to review with his doctor', '🟣 تغيّرات نحتاج إلى مراجعتها مع الطبيب'),
+      lead: normalAgain ? null : L('We noticed recently:', 'لاحظنا مؤخراً:'),
+      bullets: normalAgain ? [L('The new liver test is inside the range.', 'تحليل الكبد الجديد ضمن المدى.'), drowsy && L('Sleepiness stays on the list to follow.', 'النعاس يبقى في قائمة المتابعة.')].filter(Boolean)
+        : [drowsy && L('More sleepiness.', 'زيادة النعاس.'), eats && L('Eating less.', 'قلة الأكل.'), high && L('A test result that needs review.', 'نتيجة تحليل تحتاج إلى مراجعة.')].filter(Boolean),
+      todo: normalAgain ? L('Share this with his doctor at the next visit.', 'اعرض هذا على الطبيب في الزيارة القادمة.') : L('Show this to his doctor, and do not change his medicines without asking him.', 'اعرض هذه المعلومات على الطبيب، ولا تغيّر الأدوية دون استشارته.'),
+      details: true,
       body: [
         ch && L(`The valproate dose went up on ${dateL(ch.t)}.`, `رُفعت جرعة الفالبروات في ${dateL(ch.t)}.`),
         notes.length && L(`After that you recorded ${notes.length} notes about sleepiness or eating less (latest ${dateL(notes[notes.length - 1].t)}).`, `بعدها سجّلتم ${notes.length} ملاحظات عن النعاس أو قلة الأكل (آخرها ${dateL(notes[notes.length - 1].t)}).`),
@@ -258,29 +302,31 @@ const CHECKS = [
   { k: 'eating', e: '🍎', en: 'Eating', ar: 'الأكل', bg: '#FFF1E6', opts: [['good', '🍽️', 'Ate well', 'أكل جيداً'], ['less', '🥄', 'Ate less', 'أكل أقل من العادة'], ['none', '🚫', 'Hardly ate', 'لم يأكل تقريباً']] },
 ];
 
-// first-use help bubbles, shown once per browser
-const TOUR_KEY = 'healthbridge.tour.v1';
-const TOUR = [
-  ['try', () => L('Start here: tap one of these three to see what HealthBridge does.', 'ابدأ من هنا: اضغط واحداً من هذه الثلاثة لترى ماذا يفعل HealthBridge.')],
-  ['now', () => L('Each step HealthBridge takes appears here, in plain words.', 'كل خطوة يقوم بها HealthBridge تظهر هنا بكلام بسيط.')],
-  ['story', () => L('What it understood from his whole file, with the source of each point.', 'ما فهمه من ملفه كله، ومع كل نقطة مصدرها.')],
-];
-function Bubble({ id, tour, setTour }) {
-  if (tour < 0 || TOUR[tour]?.[0] !== id) return null;
-  const next = () => { const n = tour + 1 >= TOUR.length ? -1 : tour + 1; setTour(n); if (n < 0) try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* ignore */ } };
+// First-use help bubbles: step 1 points at the report button; step 2 appears after the first upload; step 3 after the first note.
+const TOUR_KEY = 'healthbridge.tour.v2';
+function Bubble({ show, text, onDone, last }) {
+  if (!show) return null;
   return (
     <div className="ph-bubble" role="note">
-      <span>{TOUR[tour][1]()}</span>
-      <button onClick={next}>{tour + 1 >= TOUR.length ? L('Got it', 'فهمت') : L('Next', 'التالي')} ({tour + 1}/{TOUR.length})</button>
+      <span>{text}</span>
+      {onDone && <button onClick={onDone}>{last ? L('Got it', 'فهمت') : L('Skip', 'تخطَّ')}</button>}
     </div>
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onTryRx, onTryNote, onTryLab, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
-  const [tour, setTour] = useState(() => { try { return localStorage.getItem(TOUR_KEY) ? -1 : 0; } catch { return -1; } });
+  const [tourOff, setTourOff] = useState(() => { try { return Boolean(localStorage.getItem(TOUR_KEY)); } catch { return true; } });
+  const endTour = () => { setTourOff(true); try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* ignore */ } };
+  const [noteOpen, setNoteOpen] = useState(false);
+  const noteRef = useRef(null);
+  const userRuns = m.runs.filter((r) => r.data.mode === 'live');
+  const trigOf = (r) => m.events.find((e) => e.id === r.data.trigger);
+  const uploaded = userRuns.some((r) => ['document', 'prescription', 'lab_result'].includes(trigOf(r)?.kind));
+  const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
+  const tour = tourOff || live ? -1 : !uploaded ? 0 : !noted ? 1 : 2;
   const nowRef = useRef(null);
   const ids = byId(m);
   const story = storyPoints(m, ids);
@@ -289,9 +335,6 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const name = L('Youssef', 'يوسف');
   const hour = Number(now.slice(11, 13));
   const send = () => { const t = note.trim(); if (!t || busy) return; onSendNote(t); setNote(''); };
-  const tried = (k) => m.events.some((e) => k(e));
-  const rxDone = tried((e) => e.kind === 'prescription' && /amoxicillin-clavulanate/.test(e.data.extracted?.generic || ''));
-  const labDone = tried((e) => e.kind === 'lab_result' && e.data.test === 'ALT' && e.t > '2026-12-01');
   useEffect(() => { if (live) nowRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }, [Boolean(live)]);
 
   const curMeds = s.meds;
@@ -310,19 +353,24 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
 
       {/* 2 · add */}
       <section className="ph-card">
-        <button className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📷 {L('Add a prescription, test or report', 'أضِف وصفة أو تحليلاً أو تقريراً')}</button>
-        <div className="ph-try-h">{L('Or try one of these (made-up papers for Youssef):', 'أو جرّب واحداً من هذه (أوراق تجريبية ليوسف):')}</div>
-        <div className="ph-try">
-          <button onClick={onTryRx} disabled={busy || rxDone}><b>①</b><span>{L('Today’s prescription', 'وصفة اليوم')}</span><small>{rxDone ? L('done ✓', 'تمّت ✓') : L('a new antibiotic', 'مضاد حيوي جديد')}</small></button>
-          <button onClick={onTryNote} disabled={busy}><b>②</b><span>{L('A note: sleepy, eating less', 'ملاحظة: نعسان ولا يأكل')}</span><small>{L('from home', 'من البيت')}</small></button>
-          <button onClick={onTryLab} disabled={busy || labDone}><b>③</b><span>{L('The new liver test', 'تحليل الكبد الجديد')}</span><small>{labDone ? L('done ✓', 'تمّ ✓') : 'PDF'}</small></button>
-        </div>
-        <Bubble id="try" tour={tour} setTour={setTour} />
+        <Bubble show={tour === 0} text={L('Step 1 · Upload any medical paper (prescription, test, X-ray report) by tapping here. You can pick a ready sample for Youssef.', 'الخطوة 1 · ارفع أي مستند طبي (روشتة، تحليل، تقرير أشعة) بالضغط هنا. ويمكنك اختيار عيّنة جاهزة ليوسف.')} onDone={endTour} />
+        <button className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
+        <Bubble show={tour === 1} text={L('Step 2 · Write anything you noticed on your child: eating, sleep, mood, skin, eyes… by tapping here.', 'الخطوة 2 · اكتب أي ملاحظة ظهرت على طفلك تتعلق بالطعام أو النوم أو المزاج أو الجلد أو العين… بالضغط هنا.')} onDone={endTour} />
+        <button className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
+        {noteOpen && (
+          <div className="ph-notebox">
+            <textarea ref={noteRef} rows={3} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder={L('For example: he is sleepier than usual and eating less.', 'مثلاً: نعسان أكثر من المعتاد ويأكل أقل.')} aria-label={L('Write your note', 'اكتب ملاحظتك')} disabled={busy} />
+            <div className="ph-two">
+              <button className="ph-btn primary" onClick={() => { send(); setNoteOpen(false); }} disabled={busy || !note.trim()}>{L('Send', 'أرسل')}</button>
+              <button className="ph-btn line" onClick={() => setNoteOpen(false)}>{L('Cancel', 'إلغاء')}</button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* 3 · now */}
       <div ref={nowRef}><NowPanel live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></div>
-      <Bubble id="now" tour={tour} setTour={setTour} />
+      <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={endTour} />
 
       {/* open questions from the agent */}
       {tasks.map((n) => (
@@ -342,12 +390,18 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {/* 4 · what we understood */}
       <section className="ph-story">
         <h2>💚 {L(`What we understood about ${name}’s health`, `ماذا فهمنا عن صحة ${name}؟`)}</h2>
-        <Bubble id="story" tour={tour} setTour={setTour} />
         {story.map((p, i) => (
           <div key={i} className={`ph-pt ${p.kind}${p.wow ? ' wow' : ''}`}>
             <h3>{p.title}</h3>
-            <p>{p.body}</p>
-            {p.note && <p className="note">{p.note}</p>}
+            {p.bullets ? (
+              <>
+                {p.lead && <p>{p.lead}</p>}
+                <ul className="ph-bul">{p.bullets.map((b, k) => <li key={k}>{b}</li>)}</ul>
+                <p className="todo"><b>{L('What to do? ', 'ماذا نفعل؟ ')}</b>{p.todo}</p>
+                <details className="ph-more"><summary>{L('Show details', 'عرض التفاصيل')}</summary><p>{p.body}</p>{p.note && <p className="note">{p.note}</p>}</details>
+              </>
+            ) : <p>{p.body}</p>}
+            {!p.bullets && p.note && <p className="note">{p.note}</p>}
             {p.line998 && <div className="ph-998"><span className="ph-reddot" /><span>{L(<>If his lips or face swell, or he struggles to breathe: <b>call 998 now</b>.</>, <>إذا تورّمت شفتاه أو وجهه، أو صعب عليه التنفّس: <b>اتصل بالإسعاف فوراً</b> (998 في الإمارات · 123 في مصر).</>)}</span></div>}
             {p.source && <span className="ph-src">{p.source}{p.link && <> · <a href={p.link} target="_blank" rel="noreferrer">DailyMed</a></>}</span>}
           </div>
@@ -357,27 +411,24 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
 
       {/* 5 · doctor's instructions and treatment plan */}
       <section className="ph-card">
-        <h2>💊 {L('Doctor’s instructions and treatment plan', 'تعليمات الطبيب وخطة العلاج')}</h2>
-        <div className="ph-sub">{L('Medicines now', 'الأدوية الحالية')}</div>
-        {curMeds.map((x) => {
-          const rx = (m.meds[x.name] || m.meds[`unlisted:${x.name}`])?.start;
-          const ai = rx?.kind === 'prescription' && (rx.provenance.chain || []).includes('AI-extracted');
-          const xr = rx?.data?.extracted || {};
-          return (
-            <div key={x.name} className={`ph-med${x.conflict ? ' bad' : ''}`}>
-              <div><b dir="ltr">{x.name}</b> <span dir="auto">{doseL(x.dose) || L('dose not recorded', 'الجرعة غير مسجّلة')}</span>{x.conflict && <span className="ph-warn"> · {L('same family as his allergy', 'من عائلة دواء الحساسية')}</span>}</div>
-              {ai ? (
-                <div className="ph-asw">
-                  <span className="tag-ai">{L('Read by AI from the photo · confirmed by you', 'قرأه الذكاء الاصطناعي من الصورة · وأكّدتموه')}</span>
-                  <span className="ph-asw-t" dir="ltr">{[xr.medicine, xr.dose, xr.frequency, xr.duration].filter(Boolean).join(' · ')}</span>
-                </div>
-              ) : rx?.kind === 'prescription' ? <span className="tag-doc">{L(`From the prescription · ${dateL(rx.t)}`, `من الوصفة · ${dateL(rx.t)}`)}</span>
-                : <span className="tag-doc">{L(`From his record${rx ? ` · since ${dateL(rx.t)}` : ''}`, `من سجله${rx ? ` · منذ ${dateL(rx.t)}` : ''}`)}</span>}
-            </div>
-          );
-        })}
-        {pastMeds.length > 0 && <div className="ph-sub">{L('Earlier medicines', 'أدوية سابقة')}</div>}
-        {pastMeds.map((o) => <div key={o.id} className="ph-line ph-mute" dir="auto">{(o.data.extracted.medicines || []).map((x) => x.as_written || x.generic).join('، ') || (o.data.extracted.medicines_mentioned || []).join('، ')} · {dateL(o.t)} · {L('stopped after a reaction (your note)', 'أُوقف بعد تفاعل (ملاحظتكم)')}</div>)}
+        <h2>💊 {L('Doctor’s instructions and medicines', 'تعليمات الطبيب والأدوية')}</h2>
+        <div className="ph-sub">{L('Current medicines', 'الأدوية الحالية')}</div>
+        <ul className="ph-medlist">
+          {curMeds.map((x) => {
+            const rx = (m.meds[x.name] || m.meds[`unlisted:${x.name}`])?.start;
+            const ai = rx?.kind === 'prescription' && (rx.provenance.chain || []).includes('AI-extracted');
+            return (
+              <li key={x.name} className={x.conflict ? 'bad' : ''}>
+                <b dir="ltr">{x.name}</b> <span dir="auto">{doseL(x.dose)}</span>
+                {x.conflict && <span className="ph-warn"> · {L('same family as his allergy', 'من عائلة دواء الحساسية')}</span>}
+                {rx?.kind === 'prescription' && <span className={ai ? 'tag-ai' : 'tag-doc'}>{ai ? L('read by AI from the photo · you confirmed it', 'قرأه الذكاء الاصطناعي من الصورة · وأكّدتموه') : L('from the prescription', 'من الوصفة')}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {pastMeds.length > 0 && <><div className="ph-sub">{L('Earlier medicines', 'أدوية سابقة')}</div>
+          <ul className="ph-medlist past">{pastMeds.map((o) => <li key={o.id} dir="auto">{(o.data.extracted.medicines || []).map((x) => x.as_written || x.generic).join('، ') || (o.data.extracted.medicines_mentioned || []).join('، ')} · {dateL(o.t)}</li>)}</ul></>}
+        <span className="ph-mute">{L('From his record. If a medicine’s status is not recent, confirm it with his doctor.', 'المعلومات مأخوذة من سجله. وإن لم تكن حالة الدواء حديثة فتأكد منها مع الطبيب.')}</span>
       </section>
 
       {/* 6 · how is he today */}
@@ -398,10 +449,6 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
             ))}</div>
           </div>
         ); })()}
-        <div className="ph-compose">
-          <input aria-label={L(`Write a note about ${name}`, `اكتب ملاحظة عن ${name}`)} placeholder={L('Or write what you noticed…', 'أو اكتب ما لاحظته…')} value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') send(); }} disabled={busy} dir="auto" />
-          <button className="ph-round send" aria-label={L('Send the note', 'أرسل الملاحظة')} onClick={send} disabled={busy || !note.trim()}>➤</button>
-        </div>
         <span className="ph-mute">{L('You can record any change you notice. HealthBridge organises these notes and makes them available to his doctor in his health file for review.', 'يمكنك تسجيل أي تغير تلاحظه على طفلك، وسيتم تنظيم هذه الملاحظات وإتاحتها للطبيب ضمن ملفه الصحي لمراجعتها.')}</span>
       </section>
 
