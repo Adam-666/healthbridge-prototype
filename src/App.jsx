@@ -4,7 +4,7 @@ import Workspace from './components/Workspace.jsx';
 import { EmergencyView } from './components/Reports.jsx';
 import { readEmergencyHash } from './outputs.js';
 import './styles.css';
-import { isAr, setLang } from './i18n.js';
+import { isAr, setLang, L } from './i18n.js';
 import { Mascot } from './components/ParentHome.jsx';
 
 const CONCEPTS = [
@@ -12,28 +12,32 @@ const CONCEPTS = [
   ['Show sources', 'fact or AI, and from where', false], ['Reassess', 'when new information arrives', false], ['Adapt', 'its next actions', false],
 ];
 
-// Arabic entry for the parent pilot: one clear button, no jargon.
+// One welcome card for everyone (families and judges), in both languages.
 function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode, code, setCode }) {
   return (
     <div className="fam" style={{ marginTop: 24, paddingBottom: 32 }}>
-      <div className="ph-top"><span className="ph-brand">HealthBridge</span><button className="ph-lang" onClick={() => setLang('en')}>EN</button></div>
-      <div className="ph-hero"><Mascot size={72} /><div><h1>صحة طفلك كلها في مكان واحد</h1><span>نحفظ أوراقه وملاحظاتكم، ونربط الجديد بالقديم، وننبّهكم لما يستحق سؤال الطبيب.</span></div></div>
+      <div className="ph-top"><span className="ph-brand">HealthBridge AI</span><button className="ph-lang" onClick={() => setLang(isAr() ? 'en' : 'ar')}>{isAr() ? 'English' : 'العربية'}</button></div>
+      <div className="ph-hero"><Mascot size={72} /><div><h1>{L('Welcome to HealthBridge AI 💚', 'مرحباً بك في HealthBridge AI 💚')}</h1></div></div>
       <section className="ph-card">
-        <h2>جرّب مع يوسف</h2>
-        <p style={{ fontSize: 15 }}>يوسف طفل عمره 7 سنوات (شخصية وهمية للتجربة). لديه حساسية من البنسلين ودواء للصرع. تصرّف كأنك والده أو والدته: أضف ما يصلك من أوراق، واكتب ما تلاحظه في البيت.</p>
+        <h2>{L('We help you:', 'نساعدك على:')}</h2>
+        <ul className="ph-qs">
+          <li>{L('Keep your child’s medical information in one place.', 'الاحتفاظ بمعلومات طفلك الطبية في مكان واحد.')}</li>
+          <li>{L('Understand prescriptions, tests and reports easily.', 'فهم الوصفات والتحاليل والتقارير بسهولة.')}</li>
+          <li>{L('Spot what is worth asking the doctor about.', 'اكتشاف الملاحظات التي تستحق مراجعة الطبيب.')}</li>
+          <li>{L('Get ready for the next doctor visit.', 'الاستعداد لزيارة الطبيب القادمة.')}</li>
+        </ul>
+        <p className="ph-mute" style={{ fontSize: 13.5 }}>{L('This is a demo with Youssef, a made-up 7-year-old. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you exactly.', 'هذه نسخة تجريبية مع يوسف، طفل افتراضي عمره 7 سنوات. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط.')}</p>
         {needCode && (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <b>رمز الدخول</b><span className="ph-mute">أرسله لك صاحب التجربة.</span>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="اكتب الرمز هنا" autoComplete="off" spellCheck={false} aria-label="رمز الدخول" style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
+            <b>{L('Access code', 'رمز الدخول')}</b>
+            <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} aria-label={L('Access code', 'رمز الدخول')} style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
           </label>
         )}
-        <button className="ph-btn primary" onClick={() => onStart(true)} disabled={busy || (needCode && !code.trim())}>{busy ? 'لحظة، نجهّز ملف يوسف…' : 'ابدأ جولة مرشدة (نحو 3 دقائق)'}</button>
-        <span className="ph-mute" style={{ textAlign: 'center' }}>نرشدك خطوة بخطوة: ترفع وصفة اليوم، وترى كيف يربطها المساعد بقصة يوسف، ثم تأخذ دور الطبيب لحظات.</span>
-        <button className="ph-btn sm" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>أو جرّب بنفسك بدون جولة</button>
-        {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={busy}>أكمل من حيث توقفت</button>}
+        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : L('Let’s start', 'لنبدأ')}</button>
+        {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={busy}>{L('Continue where you left off', 'أكمل من حيث توقفت')}</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
-      <p className="ph-fine">كل البيانات وهمية. هذا نموذج تجريبي لمسابقة، وقواعده لم تُعتمد طبياً بعد. القرار دائماً للطبيب. السجل يبقى في هذا المتصفح.</p>
+      <p className="ph-fine">{L('Synthetic data only. A prototype for a competition; its rules are not clinically validated yet. The doctor always decides. The record stays in this browser.', 'كل البيانات وهمية. نموذج تجريبي لمسابقة، وقواعده لم تُعتمد طبياً بعد. القرار دائماً للطبيب. السجل يبقى في هذا المتصفح.')}</p>
     </div>
   );
 }
@@ -112,7 +116,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  if (!session && isAr()) return <ParentWelcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} needCode={needCode} code={code} setCode={setCode} />;
+  if (!session) return <ParentWelcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} needCode={needCode} code={code} setCode={setCode} />;
   if (!session) return <Welcome onStart={start} busy={busy} error={error} hasSession={Boolean(saved)} onContinue={() => setSession(saved)} needCode={needCode} code={code} setCode={setCode} />;
   return <Workspace session={session} onChange={(s) => { saveSession(s); setSession(s); }} onReset={() => { clearSession(); setSession(null); }} />;
 }

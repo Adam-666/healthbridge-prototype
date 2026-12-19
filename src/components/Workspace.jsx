@@ -10,6 +10,7 @@ import FindingDrawer from './FindingDrawer.jsx';
 import { ReviewDialog, ParentAnswerDialog, ParentHelpDialog, AddEventDialog, Recap } from './Dialogs.jsx';
 import UploadDialog from './UploadDialog.jsx';
 import ParentHome from './ParentHome.jsx';
+import DoctorAlerts from './DoctorAlerts.jsx';
 import { L, isAr, setLang } from '../i18n.js';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
 import { FhirDialog, ExecutionLog } from './Extras.jsx';
@@ -139,7 +140,7 @@ export default function Workspace({ session, onChange, onReset }) {
       onChange(next);
       setLive(null); setRetryInput(null);
       const re = created.find((e) => e.kind === 'finding_version' && e.data.version > 1);
-      if (re) setChanged(re.id);
+      if (re && cur.view === 'agent') setChanged(re.id); // the doctor screen opens What changed; the parent screen explains in plain steps
     } catch (e) {
       setLive({ ...state, running: false });
       setError(e.name === 'AccessError' || /access code/i.test(e.message || '') ? `${e.message} Reload the page, enter the judge access code, then choose “continue where you left off”.` : `${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
@@ -222,15 +223,18 @@ export default function Workspace({ session, onChange, onReset }) {
           <div className="mission">{L('Medical information is scattered across reports, prescriptions, visits and what parents notice at home. HealthBridge unifies it into one continuously updated picture of the child — and prepares the family and the doctor for every visit.', 'المعلومات الطبية متفرقة بين التقارير والوصفات والزيارات وما يلاحظه الأهل في البيت. يجمعها HealthBridge في صورة واحدة محدّثة للطفل، ويجهّز الأسرة والطبيب لكل زيارة.')}</div>
           <div className="disclaimer">⚠ {L(<><b>AI medical assistant</b> — for clinical decision support only. Not a substitute for professional medical advice. Synthetic patient.</>, <><b>مساعد طبي بالذكاء الاصطناعي</b> · لدعم قرار الطبيب فقط، ولا يغني عن استشارة الطبيب. المريض وهمي.</>)}</div>
           <div className="topbar">
-            <div className="seg viewsw"><button className={view === 'home' ? 'on' : ''} onClick={() => setView('home')}>{L('Family view', 'صفحة العائلة')}</button><button className={view === 'agent' ? 'on' : ''} onClick={() => setView('agent')}>{L('How the agent thinks', 'كيف يفكّر المساعد')}</button></div>
-            <div className="seg"><button className={role === 'parent' ? 'on' : ''} onClick={() => set({ role: 'parent' })}>{L('Parent', 'الأهل')}</button><button className={role === 'clinician' ? 'on' : ''} onClick={() => set({ role: 'clinician' })}>{L('Clinician', 'الطبيب')}</button></div>
+            <div className="seg screensw" role="tablist">
+              <button role="tab" aria-selected={view === 'home'} className={view === 'home' ? 'on' : ''} onClick={() => set({ view: 'home', role: 'parent' })}>👪 {L('Parent screen', 'شاشة الأهل')}</button>
+              <button role="tab" aria-selected={view === 'agent'} className={view === 'agent' ? 'on' : ''} onClick={() => set({ view: 'agent', role: 'clinician' })}>🩺 {L('Doctor screen', 'شاشة الطبيب')}</button>
+            </div>
+
             <span className="mono xs muted">{L('Demo date', 'تاريخ التجربة')} · {now.slice(0, 10) === DEMO_TODAY ? L('Wed 9 Dec 2026', 'الأربعاء 9 ديسمبر 2026') : now.slice(0, 10)} · {now.slice(11, 16)}</span>
             <div style={{ flex: 1 }} />
           </div>
         </header>
         )}
 
-        {step && (
+        {false && step && ( /* the guided tour is retired: judges try the three sample buttons themselves */
           <div className="guide">
             <span className="step">{isAr() ? `الخطوة ${guide.step + 1} من ${GUIDED.length} · ${GUIDED_AR[step.id]?.[0] || ''}` : `STEP ${guide.step + 1} OF ${GUIDED.length} · ${step.title.toUpperCase()}`}</span>
             <span className="txt">{isAr() ? GUIDED_AR[step.id]?.[1] || step.text : step.text}</span>
@@ -241,13 +245,16 @@ export default function Workspace({ session, onChange, onReset }) {
         )}
 
         {view === 'home' ? (
-          <ParentHome s={s} m={m} now={now} role={role} lastRun={lastRun} live={live} error={error} busy={busy} guided={guided} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
-            onUpload={() => (guide.on && step?.id === 'rx' ? guideAction() : setUpload({}))}
-            onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onTodayRx={() => setUpload({ preset: 'rx-youssef-handwritten.jpg' })} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
-            onAgent={() => setView('agent')} onOpenFinding={setDrawer} onReview={(fid) => openReview(fid)}
+          <ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
+            onUpload={() => setUpload({})}
+            onTryRx={() => setUpload({ preset: 'rx-youssef-handwritten.jpg', guided: 'rx' })}
+            onTryLab={() => setUpload({ preset: 'lab-liver-youssef.pdf', guided: 'lab' })}
+            onTryNote={() => addEvent('observation', { text: L('He has been very sleepy this week and is eating much less than usual.', 'نعسان جداً هذا الأسبوع ويأكل أقل بكثير من المعتاد.') })}
+            onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
         ) : (<>
-        <div className="backhome"><button className="btn sm" onClick={() => setView('home')}>{L('← Family view', '→ صفحة العائلة')}</button><span>{L('Same memory, shown the way the agent works: timeline, plan before acting, real execution events, evidence and what changed.', 'الذاكرة نفسها، كما يعمل بها المساعد: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
+        <DoctorAlerts m={m} busy={busy} onReview={(fid) => openReview(fid)} onWhy={setDrawer} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }} />
+        <div className="backhome"><span>{L('How the agent works on the same memory: timeline, plan before acting, real execution events, evidence and what changed.', 'كيف يعمل المساعد على الذاكرة نفسها: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body" dir="ltr">
           <div className="main">
             <Timeline m={m} now={now} zoom={zoom} setZoom={setZoom} highlight={highlight} fresh={fresh} links={links} connection={connection} onPick={(e) => (e.kind === 'finding_version' ? setDrawer(e.data.finding) : null)} />
