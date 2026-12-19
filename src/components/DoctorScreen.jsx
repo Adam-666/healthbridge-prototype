@@ -109,7 +109,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           {s.labs.map((l) => (
             <div key={l.test}><b dir="ltr">{l.test}</b> {l.history.map((x) => `${x.data.value_text ?? x.data.value}`).join(' → ')} {l.last.data.unit} · {dateL(l.last.t)} <span className={l.state.startsWith('within') ? 'okc' : 'bad'}>{l.state.startsWith('within') ? L('within range', 'ضمن المدى') : L('outside range', 'خارج المدى')}</span></div>
           ))}
-          {m.records.filter((e) => e.kind === 'imaging' || e.data?.document?.imaging).map((e) => <div key={e.id}>{titleOf(e)} · {dateL(e.t)}</div>)}
+          {m.records.filter((e) => e.kind === 'imaging').map((e) => <div key={e.id}><b>{titleOf(e)}</b> · {dateL(e.t)}<div className="evq" dir="auto">{L('Impression:', 'الخلاصة:')} “{e.data.impression || e.data.findings}”</div></div>)}
         </section>
         <section className="dcard wide"><div className="dbox">{L('Parent notes', 'ملاحظات الأهل')}</div>
           {[...m.observations].reverse().slice(0, 6).map((o) => <div key={o.id} className="dnote"><span className="muted">{dateL(o.t)}</span> <span dir="auto">“{o.data.text}”</span></div>)}

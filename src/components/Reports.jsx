@@ -58,7 +58,7 @@ export function DoctorReport({ s, onClose }) {
 
         <h4>6 · What the parents noticed (last 30 days)</h4>
         {!s.notes30.length && <div className="small muted">No notes.</div>}
-        {s.notes30.map((o) => <div key={o.id} className="rrow">{fmtDate(o.t)} · “{o.data.text}”</div>)}
+        {s.notes30.map((o) => { const sy = [...(o.data.extracted?.symptoms || []).filter((x) => x !== 'other'), ...(o.data.extracted?.other_symptoms || [])].map((x) => x.replace(/_/g, ' ')); return <div key={o.id} className="rrow">{fmtDate(o.t)} · <span dir="auto">“{o.data.text}”</span>{o.data.checkin ? ' · daily check-in' : ''}{o.data.answers_request ? ' · answer to the agent’s question about an earlier note' : ''}{sy.length ? <span className="muted"> · read as: {sy.join(', ')}</span> : ''}</div>; })}
 
         <h4>7 · Questions to settle at this visit</h4>
         {!s.questions.length && <div className="small muted">None open.</div>}

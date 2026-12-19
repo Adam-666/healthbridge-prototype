@@ -55,7 +55,8 @@ export function summary(m, now) {
   const watch = openWatch(m);
   const notes30 = m.observations.filter((o) => !o.data.answers && ms(now) - ms(o.t) <= 30 * MS_DAY);
   const questions = [];
-  for (const r of Object.values(m.infoRequests)) if (!r.answered) questions.push({ q: r.question, why: `asked by the clinician about ${r.finding}` });
+  // questions the agent asks the family to understand a note (which medicine, what happened) are not questions for the visit
+  for (const r of Object.values(m.infoRequests)) if (!r.answered && !['identify', 'unclear'].includes(r.kind)) questions.push({ q: r.question, why: r.by ? 'asked by the agent' : r.finding ? `asked by the clinician about ${r.finding}` : 'asked by the clinician' });
   for (const f of findings) if (!['Accepted', 'Dismissed'].includes(f.status)) for (const q of f.missing) questions.push({ q, why: `missing for ${f.id}` });
   for (const w of watch) {
     if (w.id === 'weight') questions.push({ q: 'What is his current weight? Doses for children depend on it.', why: 'dose check could not run' });

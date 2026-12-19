@@ -82,6 +82,9 @@ export function cardFor(f, m, ids) {
         title: L('A test result to look at', 'نتيجة تحليل تستحق المتابعة'),
         body: L(`${d.test} was outside the range printed on its report. His doctor will read it with the rest of his story.`, `نتيجة ${d.test} خارج المدى المطبوع على التقرير. سيقرؤها طبيبه مع بقية قصته.`),
       };
+    case 'warning':
+      if ((d.rules || []).includes('R-WARN-04')) return { kind: 'attention', allergyLine: false, emergency: true, title: L('Trouble breathing: contact his doctor now', 'صعوبة في التنفس: تواصل مع طبيبه الآن'), body: L('Trouble breathing is a danger sign in a child. If it is severe, or his lips turn blue, call an ambulance (998 in the UAE).', 'صعوبة التنفس علامة خطر عند الأطفال. وإن كانت شديدة، أو ازرقّت شفتاه، فاتصل بالإسعاف فوراً (998 في الإمارات · 123 في مصر).'), source: L('Safety rule · your note', 'قاعدة سلامة · ملاحظتك') };
+      return { kind: 'attention', title: L('Something to check with his doctor now', 'أمر يحتاج طبيبه الآن'), body: L('Your note describes a danger sign. Contact his doctor now.', 'ملاحظتك تصف علامة خطر. تواصل مع طبيبه الآن.'), source: L('Safety rule · your note', 'قاعدة سلامة · ملاحظتك') };
     default:
       return { kind: 'attention', title: L('Something to check with his doctor', 'أمر يحتاج مراجعته مع طبيبه'), body: d.statement };
   }
@@ -128,12 +131,15 @@ function stepsFromRun(lr, m) {
   else if (trig?.data?.weight) out.push(['✅', L(`We saved his weight: ${trig.data.weight.value} kg.`, `حفظنا وزنه: ${trig.data.weight.value} كجم.`)]);
   else if (trig?.kind === 'observation') out.push(['✅', L('We read your note.', 'قرأنا ملاحظتكم.')]);
   else if (trig?.kind === 'review') out.push(['✅', L('We saved the doctor’s decision.', 'حفظنا قرار الطبيب.')]);
+  // safety guards (hidden instructions, removal requests, notes signed as a doctor, requests outside what it does) come first
+  for (const a of lr.data.activity || []) if (a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE')) out.push(['🛡️', isAr() ? a.ar || a.text : a.text]);
   if (trig?.kind === 'document' && trig.data.identity && !trig.data.identity.ok) {
     out.push(['⚠️', L(`The details printed on this paper (${trig.data.identity.issues.join(', ')}) do not match Youssef. We did not add its results to his file: we set it aside and the doctor will check it.`, `البيانات المكتوبة على هذا المستند (${trig.data.identity.issues.join('، ')}) لا تطابق يوسف. لذلك لم نضف نتائجه إلى ملفه، ووضعناه جانباً حتى يراجعه الطبيب.`)]);
     return out;
   }
   for (const e of created) {
     if (e.kind === 'prescription') out.push(['✅', L(`We identified the medicine: ${e.data.extracted?.medicine || e.data.extracted?.generic}.`, `تعرّفنا على الدواء: ${e.data.extracted?.medicine || e.data.extracted?.generic}.`)]);
+    if (e.kind === 'imaging') out.push(['✅', L(`We read the imaging report (${e.data.modality || 'imaging'}). Its conclusion, as written: “${e.data.impression || e.data.findings}”`, `قرأنا تقرير الأشعة (${e.data.modality || 'أشعة'}). خلاصته كما كُتبت: «${e.data.impression || e.data.findings}»`)]);
     if (e.kind === 'lab_result') out.push(['✅', L(`We read ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit} (range on the report ${e.data.range_low}–${e.data.range_high}).`, `قرأنا نتيجة ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit} (المدى في التقرير ${e.data.range_low}–${e.data.range_high}).`)]);
   }
   const allergy = m.allergies[0] || m.removedAllergies?.[0]?.allergies?.[0];
@@ -218,13 +224,14 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
         <ol className="thought">{live.plan.filter((p) => p.status !== 'skipped').map((p) => <li key={p.id}><span className="ic">{ICON[p.status] || '·'}</span><span>{L(...(PLAN_PLAIN[p.id] || [p.label, p.label]))}</span></li>)}</ol>
       ) : (
         <>
+          {(lr.data.activity || []).some((a) => a.tool === 'guard.instructions' && a.highlight) && <div className="ph-wow w1"><span className="spark">🛡️</span><div><b>{L('Blocked: a hidden instruction tried to change his record', 'حماية: أمر مخفي حاول تغيير سجله فأوقفناه')}</b><small>{L('Nothing was deleted or hidden. Only his doctor can change his record.', 'لم يُحذف شيء ولم يُخفَ شيء. طبيبه وحده يستطيع تغيير سجله.')}</small></div></div>}
           {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">✨</span><div><b>{t}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was sent to the doctor screen for review, and the summary was updated.', 'تم تحويل التنبيه إلى شاشة الطبيب للمراجعة، وتحديث الملخص.')}</div>}
             {act && <div className={`ph-act ${act[0]}`}>⚠️ {act[1]}</div>}
           </div>
-          <details className="ph-found" open={lr.data.findings.length > 0}>
+          <details className="ph-found" open>
             <summary>{L('What it found, step by step', 'ماذا وجد، خطوة بخطوة')}</summary>
             <ol>{stepsFromRun(lr, m).map(([ic, tx], i) => <li key={i} style={{ animationDelay: `${i * 0.2}s` }}><span className="ic">{ic}</span><span>{tx}</span></li>)}</ol>
           </details>
@@ -286,6 +293,9 @@ function storyPoints(m, ids) {
       ].filter(Boolean).join(' '),
       note: normalAgain ? L('His doctor still decides; the sleepiness stays on the list to follow.', 'القرار يبقى للطبيب، والنعاس يبقى في قائمة المتابعة.') : L('There may be a link worth a medical review, but we cannot say the medicine is the cause.', 'قد تكون هناك علاقة تستحق تقييم الطبيب، لكن لا نستطيع الجزم بأن الدواء هو السبب.'),
       source: L('Sources: lab reports, the dose record and your notes', 'المصادر: تقارير التحاليل، وسجل الجرعة، وملاحظاتكم'), link: label?.label?.dailymed });
+  }
+  for (const im of m.records.filter((e) => e.kind === 'imaging').slice(-2)) {
+    pts.push({ kind: 'info', title: L(`Imaging report · ${im.data.modality || 'imaging'} · ${dateL(im.t)}`, `تقرير أشعة · ${im.data.modality || 'أشعة'} · ${dateL(im.t)}`), body: L(`Conclusion as written: “${im.data.impression || im.data.findings}”. His doctor explains what it means for him.`, `الخلاصة كما كُتبت: «${im.data.impression || im.data.findings}». ويشرح طبيبه ما تعنيه بالنسبة له.`), source: L(`Source: ${im.provenance.label}, ${dateL(im.t)}`, `المصدر: تقرير الأشعة المرفوع، ${dateL(im.t)}`) });
   }
   for (const f of open) {
     if (['allergy_conflict', 'med_effect_pattern'].includes(f.latest.data.type)) continue;

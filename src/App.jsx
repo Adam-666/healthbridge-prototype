@@ -33,7 +33,7 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} aria-label={L('Access code', 'رمز الدخول')} style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
           </label>
         )}
-        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : L('Let’s start', 'لنبدأ')}</button>
+        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Load the demo patient: Youssef', 'حمّل ملف المريض التجريبي: يوسف')}<small>{L('One click: a complete sample scenario, then you add papers and notes yourself', 'بضغطة واحدة: حالة تجريبية كاملة، ثم تضيف أنت الأوراق والملاحظات')}</small></>}</button>
         {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={busy}>{L('Continue where you left off', 'أكمل من حيث توقفت')}</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
