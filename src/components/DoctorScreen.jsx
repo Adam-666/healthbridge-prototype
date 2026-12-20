@@ -26,7 +26,7 @@ function briefOf(f, m, ids) {
         L(`${q.label} label (FDA), ${q.section}: “${q.text}”`, `نشرة ${q.label} (FDA)، قسم ${q.section}: «${q.text}»`),
         q.dailymed && L('Full label on DailyMed (link in the evidence).', 'النشرة كاملة على DailyMed (الرابط في الأدلة).'),
       ].filter(Boolean),
-      review: L('Whether the combination is intended and whether levels or doses need review.', 'هل الجمع بينهما مقصود، وهل تحتاج المستويات أو الجرعات إلى مراجعة.'),
+      review: L('Whether the combination is intended. Severity: not stated by the source. Verification: label text found verbatim by code · pharmacist review pending.', 'هل الجمع بينهما مقصود. درجة الخطورة: لا يحددها المصدر. التحقق: النص موجود حرفياً في النشرة · بانتظار مراجعة الصيدلي.'),
     };
   }
   if (d.type === 'allergy_conflict') {
@@ -95,6 +95,13 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           </div>
         ); })}
         {evidenceTypes.length > 0 && <div className="xs muted">{L('Evidence: ', 'الأدلة: ')}{evidenceTypes.join(' + ')}</div>}
+        {(() => { const sc = [...m.runs].reverse().find((r) => r.data.ddi_screening)?.data.ddi_screening; if (!sc) return null;
+          const ST = { mention_found: ['⚠️', L('label text mentions both', 'النشرة تذكرهما معاً')], no_mention_found: ['○', L('no mention found · not proof of safety', 'لم نجد ذكراً · وهذا ليس دليل أمان')], incomplete: ['…', L('incomplete', 'غير مكتمل')] };
+          return (
+          <div className="agnotes ddi"><div className="b">💊 {L('Medicine interaction screening', 'فحص التداخلات الدوائية')} · {sc.status === 'incomplete' ? L('incomplete', 'غير مكتمل') : sc.status === 'completed' ? L('label mentions found', 'وُجدت نصوص في النشرات') : L('no mention found', 'لم نجد ذكراً')} · {dateL(sc.t)}</div>
+            <div className="xs muted">{L('Run by code on the official FDA labels (both directions). Severity is not stated by this source. Pharmacist review pending.', 'نفّذه الكود على نشرات FDA الرسمية في الاتجاهين. هذا المصدر لا يحدد درجة الخطورة. بانتظار مراجعة الصيدلي.')}</div>
+            <ul className="xs">{sc.pairs.map((p) => <li key={p.key}>{ST[p.status][0]} {p.drug_b ? `${p.drug_a} + ${p.drug_b}` : p.drug_a}: {ST[p.status][1]}{p.quotes?.[0] && <> · <span dir="ltr">“{p.quotes[0].text.slice(0, 220)}”</span> ({p.quotes[0].label}, {p.quotes[0].section}{p.from_snapshot ? `, ${L('saved copy', 'نسخة محفوظة')} ${p.from_snapshot}` : ''}){p.quotes[0].dailymed && <> · <a href={p.quotes[0].dailymed} target="_blank" rel="noreferrer">DailyMed</a></>}</>}{p.reason && ` · ${p.reason}`}</li>)}</ul>
+          </div>); })()}
         {(() => { const notes = m.runs.filter((r) => r.data.agent?.ok && r.data.agent.compose?.doctor_note).slice(-3).reverse(); return notes.length > 0 && (
           <div className="agnotes"><div className="b">{L('Agent notes from the family’s messages', 'ملاحظات المساعد من رسائل الأهل')}</div>
             {notes.map((r) => { const trig = m.events.find((e) => e.id === r.data.trigger); return (

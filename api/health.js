@@ -1,10 +1,11 @@
 // Setup check: confirms the server function runs and whether GROQ_API_KEY works.
 // It never returns the key itself.
 import { accessRequired, checkAccess } from '../lib/access.js';
+import { snapshotInfo } from '../lib/agent/labels.js';
 
 export default async function handler(req, res) {
   const key = process.env.GROQ_API_KEY;
-  const out = { server: 'ok', accessRequired: accessRequired(), groqKeyConfigured: Boolean(key), fallbacks: { sambanova: Boolean(process.env.SAMBANOVA_API_KEY), openrouter: Boolean(process.env.OPENROUTER_API_KEY) } };
+  const out = { server: 'ok', accessRequired: accessRequired(), groqKeyConfigured: Boolean(key), fallbacks: { sambanova: Boolean(process.env.SAMBANOVA_API_KEY), openrouter: Boolean(process.env.OPENROUTER_API_KEY) }, labelSnapshot: snapshotInfo() };
   // Diagnostics below spend AI quota or list provider details: they need the access code too.
   if (req.query && (req.query.probe || req.query.ping || req.query.models) && !checkAccess(req, res, 'health-diagnostics')) return;
   // ?probe=sambanova|openrouter|groq runs one tiny text request through that provider only (no patient data).
