@@ -9,7 +9,7 @@ export default function WhyModal({ m, s, fid, onClose, onEvidence }) {
   const v = f.latest.data;
   const ids = Object.fromEntries(m.events.map((e) => [e.id, e]));
   const ev = (v.evidence || []).map((id) => ids[id]).filter(Boolean);
-  const label = m.runs.flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && (v.drug ? r.drug === v.drug : true));
+  const label = m.runs.flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && Array.isArray(r.matches) && (v.drug ? r.drug === v.drug : true));
   const alt = [...m.labs].filter((l) => l.data.test === 'ALT').sort((a, b) => (a.t < b.t ? 1 : -1))[0];
   const rows = [
     [L('Age', 'العمر'), `${s.age} ${L('years', 'سنوات')}`],

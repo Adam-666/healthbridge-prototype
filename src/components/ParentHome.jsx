@@ -21,7 +21,7 @@ export function Mascot({ size = 60 }) {
 }
 
 // How worried to be, from the finding's status (set by the code rules).
-const DRUG_AR = { valproate: 'الفالبروات (ديباكين)', levetiracetam: 'الليفيتيراسيتام (كيبرا)', 'amoxicillin-clavulanate': 'أوجمنتين', paracetamol: 'الباراسيتامول (بنادول)' };
+const DRUG_AR = { valproate: 'الفالبروات (ديباكين)', levetiracetam: 'الليفيتيراسيتام (كيبرا)', carbamazepine: 'الكاربامازيبين (تيجريتول)', lamotrigine: 'اللاموتريجين (لاميكتال)', topiramate: 'التوبيرامات (توباماكس)', phenytoin: 'الفينيتوين (إبانوتين)', 'amoxicillin-clavulanate': 'أوجمنتين', paracetamol: 'الباراسيتامول (بنادول)' };
 const SIGN = { drowsiness: ['More sleepiness', 'زيادة النعاس'], reduced_appetite: ['Eating less', 'قلة الأكل'], lethargy: ['Less energy, more tired', 'خمول وتعب'], breathing_difficulty: ['Shortness of breath', 'ضيق في التنفس (نهجان)'],
   mental_status_change: ['A change in alertness or focus', 'تغيّر في انتباهه أو تركيزه'], seizure_like: ['Seizures', 'نوبات'], vomiting: ['Vomiting', 'ترجيع'], rash: ['Rash', 'طفح جلدي'], fever: ['Fever', 'حرارة'], cough: ['Cough', 'كحة'],
   dizziness: ['Dizziness', 'دوخة'], 'weight gain': ['Weight gain', 'زيادة الوزن'], 'nasal congestion': ['Blocked nose', 'انسداد الأنف'] };
@@ -147,6 +147,7 @@ function stepsFromRun(lr, m) {
   else if (trig?.kind === 'review') out.push(['✅', L('We saved the doctor’s decision.', 'حفظنا قرار الطبيب.')]);
   // what the agent actually did (its action log), then the safety guards
   for (const a of (lr.data.agent?.actions || []).filter((x) => x.who !== 'doctor')) out.push(['🔎', L(a.en, a.ar)]);
+  for (const a of (lr.data.activity || []).filter((x) => x.tool === 'label.interactions')) out.push(['💊', L(a.text, a.ar || a.text)]);
   // safety guards (hidden instructions, removal requests, notes signed as a doctor, requests outside what it does) come first
   for (const a of lr.data.activity || []) if (a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE')) out.push(['🛡️', isAr() ? a.ar || a.text : a.text]);
   if (trig?.kind === 'document' && trig.data.identity && !trig.data.identity.ok) {
@@ -174,7 +175,7 @@ function stepsFromRun(lr, m) {
     } else if (isNew) out.push(['⚠️', cardFor(f, m, byId(m)).title]);
     else out.push(['🔍', L('We re-checked an earlier alert with this new information.', 'أعدنا فحص تنبيه سابق بهذه المعلومة الجديدة.')]);
   }
-  const lab = (d.external || []).find((r) => r.ok && r.found);
+  const lab = (d.external || []).find((r) => r.ok && r.found && Array.isArray(r.matches));
   if (lab) out.push(['🔍', L(`The official label of ${lab.drug} (FDA) lists ${[...new Set(lab.matches.map((q) => q.term))].slice(0, 3).join(', ')} among possible effects. This does not prove the cause.`, `النشرة الرسمية لدواء ${lab.drug} (FDA) تذكر ${[...new Set(lab.matches.map((q) => q.term))].slice(0, 3).join('، ')} ضمن الآثار المحتملة. وهذا لا يثبت السبب.`)]);
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
   else if (!d.stats?.degraded) out.push(['✅', L('Nothing worrying. It is saved in his file.', 'لا شيء مقلق. حُفظ في ملفه.')]);
@@ -312,7 +313,7 @@ function storyPoints(m, ids) {
     const before = [...alts].reverse().find((e) => e.t < since); const high = alts.find((e) => e.t >= since && e.data.value > e.data.range_high);
     const last = alts[alts.length - 1];
     const normalAgain = high && last && last.t > high.t && last.data.value <= last.data.range_high;
-    const label = (m.runs || []).flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && r.drug === 'valproate');
+    const label = (m.runs || []).flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && Array.isArray(r.matches) && r.drug === 'valproate');
     const drowsy = notes.some((o) => o.data.extracted.symptoms.includes('drowsiness'));
     const eats = notes.some((o) => o.data.extracted.symptoms.includes('reduced_appetite'));
     pts.push({ kind: normalAgain ? 'calm' : 'watch', wow: true,
