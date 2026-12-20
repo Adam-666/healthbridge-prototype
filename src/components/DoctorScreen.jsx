@@ -20,13 +20,12 @@ function briefOf(f, m, ids) {
   if (d.type === 'drug_interaction') {
     const q = d.label_quote || {};
     return {
-      title: L('Possible drug interaction (official label)', 'تداخل دوائي محتمل (النشرة الرسمية)'),
+      title: L(`⚠️ Possible drug interaction: ${d.drug} + ${d.other}`, `⚠️ تداخل دوائي محتمل: ${d.drug} + ${d.other}`),
       bullets: [
-        L(`New medicine: ${d.drug}. Current: ${d.other}.`, `الدواء الجديد: ${d.drug}. الحالي: ${d.other}.`),
-        L(`${q.label} label (FDA), ${q.section}: “${q.text}”`, `نشرة ${q.label} (FDA)، قسم ${q.section}: «${q.text}»`),
-        q.dailymed && L('Full label on DailyMed (link in the evidence).', 'النشرة كاملة على DailyMed (الرابط في الأدلة).'),
-      ].filter(Boolean),
-      review: L('Whether the combination is intended. Severity: not stated by the source. Verification: label text found verbatim by code · pharmacist review pending.', 'هل الجمع بينهما مقصود. درجة الخطورة: لا يحددها المصدر. التحقق: النص موجود حرفياً في النشرة · بانتظار مراجعة الصيدلي.'),
+        L(`New medicine: ${d.drug} (named by the family on ${dateL(f.latest.t)}). He currently takes ${d.other}.`, `الدواء الجديد: ${d.drug} (ذكره الأهل في ${dateL(f.latest.t)}). ويأخذ حالياً ${d.other}.`),
+        <IxEvidence key="ix" m={m} d={d} />,
+      ],
+      review: L('Whether the combination is intended, and whether the prescriber of each medicine knows about the other.', 'هل الجمع بينهما مقصود، وهل يعرف من وصف كل دواء بالدواء الآخر.'),
     };
   }
   if (d.type === 'allergy_conflict') {
@@ -63,7 +62,30 @@ function briefOf(f, m, ids) {
 }
 
 // An alert that joins records from different years or from both the record and the family's notes
+// every label text found for an interaction alert (both directions), from the latest screening, with its link
+export function ixQuotes(m, d) {
+  const key = String(d.key || '').replace(/^interaction:/, '');
+  const pair = [...m.runs].reverse().map((r) => r.data.ddi_screening?.pairs?.find((p) => p.key === key)).find(Boolean);
+  const qs = pair?.quotes?.length ? pair.quotes : d.label_quote ? [d.label_quote] : [];
+  return { quotes: qs, pair };
+}
+export function IxEvidence({ m, d }) {
+  const { quotes, pair } = ixQuotes(m, d);
+  return (
+    <div className="ixev">
+      {quotes.map((q, i) => (
+        <div key={i} className="ixq">
+          <div className="xs"><b>{L(`What the official ${q.label} label says`, `ماذا تقول النشرة الرسمية لدواء ${q.label}`)}</b> · {q.section}{pair?.from_snapshot ? ` · ${L('saved copy', 'نسخة محفوظة')} ${pair.from_snapshot}` : ''}</div>
+          <blockquote dir="ltr">“{q.text}”</blockquote>
+          {q.dailymed && <a className="ixlink" href={q.dailymed} target="_blank" rel="noreferrer">📘 {L(`Open the full ${q.label} label on DailyMed (US National Library of Medicine)`, `افتح نشرة ${q.label} كاملة على DailyMed (المكتبة الوطنية الأمريكية للطب)`)} ↗</a>}
+        </div>
+      ))}
+      <div className="xs muted">{L('Searched by code in both labels: Drug interactions, Boxed warning, Warnings and precautions, Warnings, Precautions, Contraindications. Severity: not stated by this source. Verified: text found verbatim. Pharmacist review: pending.', 'بحث الكود في النشرتين: التداخلات الدوائية، والتحذير المؤطّر، والتحذيرات والاحتياطات، وموانع الاستعمال. درجة الخطورة: لا يحددها هذا المصدر. التحقق: النص موجود حرفياً. مراجعة الصيدلي: بانتظارها.')}</div>
+    </div>
+  );
+}
 function connectedAcrossTime(f, ids) {
+  if (f.latest.data.type === 'drug_interaction') return false;
   const ev = (f.latest.data.evidence || []).map((id) => ids[id]).filter(Boolean);
   const years = new Set(ev.map((e) => e.t.slice(0, 4)));
   return years.size > 1 || (ev.some((e) => e.kind === 'observation') && ev.some((e) => e.kind !== 'observation'));
@@ -153,6 +175,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
               <li key={e.id}><span className="evk">{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span>
                 {e.kind === 'observation' && <div className="evq" dir="auto">“{e.data.text}”</div>}</li>
             ))}</ul>
+            {f.latest.data.type === 'drug_interaction' && <IxEvidence m={m} d={f.latest.data} />}
             <div className="dbtns">
               <button className="btn sm why" onClick={() => onExplain(f.id)}>ⓘ {L('Why was this flagged?', 'لماذا ظهر هذا التنبيه؟')}</button>
               <button className="btn sm" onClick={() => onWhy(f.id)}>{L('Open original evidence', 'افتح الأدلة الأصلية')}</button>

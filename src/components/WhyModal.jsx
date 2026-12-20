@@ -3,6 +3,7 @@
 import { RULES, RULE_STATUS } from '../../lib/agent/knowledge.js';
 import { titleOf } from '../client.js';
 import { L, dateL, term, doseL } from '../i18n.js';
+import { IxEvidence } from './DoctorScreen.jsx';
 
 export default function WhyModal({ m, s, fid, onClose, onEvidence }) {
   const f = m.findings[fid]; if (!f) return null;
@@ -28,6 +29,7 @@ export default function WhyModal({ m, s, fid, onClose, onEvidence }) {
             {v.rules.map((r) => <div key={r} className="small"><span className="mono xs pill">{r}</span> {RULES[r]?.title}{RULES[r]?.reference && <div className="xs muted">{RULES[r].reference}</div>}</div>)}
             <div className="small" dir="auto" style={{ marginTop: 6 }}>{v.reason}</div>
             {label && <div className="xs" style={{ marginTop: 6 }}>{L('Official label (FDA): ', 'النشرة الرسمية (FDA): ')}{[...new Set(label.matches.map((q) => q.term))].join(', ')} · <a href={label.label?.dailymed} target="_blank" rel="noreferrer">DailyMed</a></div>}
+            {v.type === 'drug_interaction' && <IxEvidence m={m} d={v} />}
             <div className="xs muted" style={{ marginTop: 4 }}>{RULE_STATUS}</div>
           </section>
           <section className="kn"><h4>✓ {L('What the agent knows', 'ما يعرفه المساعد')}</h4>
