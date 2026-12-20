@@ -48,6 +48,16 @@ export function cardFor(f, m, ids) {
   const fromHospital = /hospital/i.test(allergy?.provenance?.label || '');
   const where = allergy ? (fromHospital ? L(`his ${year} hospital report`, `تقرير المستشفى لعام ${year}`) : L('his record', 'سجلّه')) : L('his record', 'سجلّه');
   switch (d.type) {
+    case 'duplicate_medicine': {
+      const g = DRUG_AR[d.drug] || d.drug;
+      return {
+        kind: 'attention', ix: true,
+        title: L(`⚠️ Warning: “${d.as_written}” is the same medicine he already takes (${d.drug})`, `⚠️ تحذير: «${d.as_written}» هو نفس دواء ${g} الذي يأخذه`),
+        body: L(`Same active ingredient${String(d.as_written).toLowerCase() === d.drug ? '' : ' under another brand name'}. Giving both means more than the intended dose. Do not give the new one before asking his doctor or pharmacist: does it replace the current one, or is it in addition?`,
+          `نفس المادة الفعالة${String(d.as_written).toLowerCase() === d.drug ? '' : ' باسم تجاري مختلف'}. إعطاء الاثنين معاً يعني جرعة أكبر من المقصودة. لا تعطوه الدواء الجديد قبل أن تسألوا الطبيب أو الصيدلي: هل هو بدل الدواء الحالي أم إضافة إليه؟`),
+        source: L('Duplicate check · his medicine list', 'فحص التكرار · قائمة أدويته'),
+      };
+    }
     case 'drug_interaction': {
       const nw = DRUG_AR[d.drug] || d.drug, cur = DRUG_AR[d.other] || d.other;
       const key = [d.drug, d.other].sort().join('+');
@@ -184,7 +194,8 @@ function stepsFromRun(lr, m) {
       out.push(['🔍', /Resolved|Weakened/.test(v.data.status) || v.data.balance?.against > (f.versions[f.versions.indexOf(v) - 1]?.data.balance?.against || 0)
         ? L('The new information points the other way: we lowered the concern on the medicine-change alert.', 'المعلومة الجديدة تشير للاتجاه المعاكس: خفّضنا درجة القلق في تنبيه تغيير الجرعة.')
         : L('We linked this to the earlier valproate dose change, your notes and the liver test.', 'ربطنا هذا بتغيير جرعة الفالبروات السابق، وبملاحظاتكم، وبتحليل الكبد.')]);
-    } else if (isNew) out.push(['⚠️', cardFor(f, m, byId(m)).title]);
+    } else if (isNew && ['drug_interaction', 'duplicate_medicine'].includes(v.data.type)) continue;
+    else if (isNew) out.push(['⚠️', cardFor(f, m, byId(m)).title]);
     else out.push(['🔍', L('We re-checked an earlier alert with this new information.', 'أعدنا فحص تنبيه سابق بهذه المعلومة الجديدة.')]);
   }
   const lab = (d.external || []).find((r) => r.ok && r.found && Array.isArray(r.matches));
@@ -213,7 +224,10 @@ function actionLine(m, lr) {
   if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call an ambulance (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
   if (touched.some((f) => /Improving per parent/.test(f.latest.data.status))) return ['today', L('Contact his doctor today. If breathing gets hard again, or his lips or face swell, call an ambulance (998 in the UAE · 123 in Egypt).', 'تواصلوا مع طبيبه اليوم. وإن عادت صعوبة التنفس أو تورّمت شفتاه أو وجهه فاتصلوا بالإسعاف (998 في الإمارات · 123 في مصر).')];
   const ixRun = lr?.data.ddi_screening?.pairs?.some((p) => p.status === 'mention_found');
+  const dupF = touched.find((f) => f.latest.data.type === 'duplicate_medicine' && !/^(Dismissed|Closed|Accepted)/.test(f.latest.data.status));
+  if (dupF) return null; // the red banner already gives the instruction
   const ixF = touched.find((f) => f.latest.data.type === 'drug_interaction' && !/^(Dismissed|Closed|Accepted)/.test(f.latest.data.status));
+  if ((ixRun || ixF) && wowOf(lr, m).some(([k, t]) => k === 'w1' && /interaction|تداخل/.test(t))) return null; // the red banner already says it, once
   if (ixRun || ixF) { const d = ixF?.latest.data || {}; const nw = DRUG_AR[d.drug] || d.drug || L('the new medicine', 'الدواء الجديد');
     return ['now', d.given === 'yes' ? L(`Drug interaction warning: contact his doctor today and tell them he took ${d.drug}. Do not stop any medicine on your own.`, `تحذير تداخل دوائي: تواصلوا مع طبيبه اليوم وأخبروه أنه أخذ ${nw}. ولا توقفوا أي دواء من تلقاء أنفسكم.`)
       : L(`Drug interaction warning: do not give him ${d.drug || 'the new medicine'} before telling his doctor, or asking the pharmacist. Do not stop any medicine on your own.`, `تحذير تداخل دوائي: لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. ولا توقفوا أي دواء من تلقاء أنفسكم.`)]; }
@@ -228,7 +242,8 @@ function wowOf(lr, m) {
     const f = m.findings[fid]; if (!f) continue;
     const i = f.versions.findIndex((x) => x.data.trigger === lr.data.trigger); if (i < 0) continue;
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
-    if (v.type === 'drug_interaction' && !prev) { const nw = DRUG_AR[v.drug] || v.drug, cur = DRUG_AR[v.other] || v.other;
+    if (v.type === 'duplicate_medicine' && !prev) out.push(['w1', L(`⚠️ Warning: “${v.as_written}” is the same medicine he already takes`, `⚠️ تحذير: «${v.as_written}» هو نفس دواء ${DRUG_AR[v.drug] || v.drug} الذي يأخذه`), L('Giving both means more than the intended dose. Do not give the new one before asking his doctor or pharmacist.', 'إعطاء الاثنين معاً يعني جرعة أكبر من المقصودة. لا تعطوه الجديد قبل سؤال الطبيب أو الصيدلي.')]);
+    else if (v.type === 'drug_interaction' && !prev) { const nw = DRUG_AR[v.drug] || v.drug, cur = DRUG_AR[v.other] || v.other;
       out.push(['w1', L(`⚠️ Warning: documented drug interaction between ${v.drug} and ${v.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
         v.given === 'yes' ? L(`He has taken ${v.drug}: tell his doctor today. What the official label says is in “What we understood” below.`, `أخذ ${nw}: أخبروا طبيبه اليوم. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)
           : L(`Do not give him ${v.drug} before telling his doctor or asking the pharmacist. What the official label says is in “What we understood” below.`, `لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)]); }
@@ -237,6 +252,9 @@ function wowOf(lr, m) {
     // the discovery is shown once: when this link is first made, not again with every new note
     else if (v.type === 'med_effect_pattern' && !(m.runs || []).some((r) => r.id !== lr.id && r.t <= lr.t && r.data.mode === 'live' && (r.data.findings || []).includes(fid))) out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);
   }
+  // several safety warnings in one run: one banner that names them all (not one per alert)
+  const w1 = out.filter((x) => x[0] === 'w1');
+  if (w1.length > 1) return [['w1', w1.map((x) => String(x[1]).replace(/^⚠️ /, '')).join(' · '), w1[0][2]], ...out.filter((x) => x[0] !== 'w1').filter((x, k, a) => a.findIndex((y) => y[0] === x[0]) === k)];
   return out.filter((x, k) => out.findIndex((y) => y[0] === x[0]) === k);
 }
 

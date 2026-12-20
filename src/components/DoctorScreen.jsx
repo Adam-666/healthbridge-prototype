@@ -17,6 +17,13 @@ const KIND_LABEL = () => ({
 function briefOf(f, m, ids) {
   const d = f.latest.data;
   const ev = (d.evidence || []).map((id) => ids[id]).filter(Boolean);
+  if (d.type === 'duplicate_medicine') {
+    return {
+      title: L(`⚠️ Possible duplicate: “${d.as_written}” = ${d.drug} (already taken)`, `⚠️ تكرار محتمل: «${d.as_written}» = ${d.drug} (يأخذه بالفعل)`),
+      bullets: [L(d.statement, d.statement), L(d.reason, d.reason)],
+      review: L('Whether the new supply replaces the current one or is in addition, and the intended total dose.', 'هل الجديد بدل الحالي أم إضافة، وما الجرعة الكلية المقصودة.'),
+    };
+  }
   if (d.type === 'drug_interaction') {
     const q = d.label_quote || {};
     return {
