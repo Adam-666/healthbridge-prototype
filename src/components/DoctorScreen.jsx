@@ -94,6 +94,19 @@ export function ixQuotes(m, d) {
   const qs = pair?.quotes?.length ? pair.quotes : d.label_quote ? [d.label_quote] : [];
   return { quotes: qs, pair };
 }
+// the official label of every medicine an alert is about, so the doctor can check the source himself
+const TYPE_DRUGS = { allergy_conflict: ['amoxicillin'], med_effect_pattern: ['valproate'] };
+const FDA_NAME = { valproate: 'valproic acid', salbutamol: 'albuterol' };
+function SourceLinks({ d }) {
+  const drugs = [...new Set([d.drug, d.other, ...(TYPE_DRUGS[d.type] || [])].filter((x) => x && /^[a-z][a-z -]+$/.test(x)))];
+  if (!drugs.length || d.type === 'drug_interaction') return null;
+  return (
+    <div className="srcl">
+      {drugs.map((g) => <a key={g} className="ixlink" href={`https://dailymed.nlm.nih.gov/dailymed/search.cfm?labeltype=all&query=${encodeURIComponent(FDA_NAME[g] || g)}`} target="_blank" rel="noreferrer">✔ {L(`Verify the source: official ${g} label on DailyMed (US National Library of Medicine)`, `تحقّق من المصدر: النشرة الرسمية لدواء ${g} على DailyMed (المكتبة الوطنية الأمريكية للطب)`)}</a>)}
+    </div>
+  );
+}
+
 export function IxEvidence({ m, d }) {
   const { quotes, pair } = ixQuotes(m, d);
   return (
@@ -208,9 +221,10 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
                 {e.kind === 'observation' && <div className="evq" dir="auto">“{e.data.text}”</div>}</li>
             ))}</ul>
             {f.latest.data.type === 'drug_interaction' && <IxEvidence m={m} d={f.latest.data} />}
+            <SourceLinks d={f.latest.data} />
             <div className="dbtns">
               <button className="btn sm why" onClick={() => onExplain(f.id)}>ⓘ {L('Why was this flagged?', 'لماذا ظهر هذا التنبيه؟')}</button>
-              <button className="btn sm" onClick={() => onWhy(f.id)}>{L('Open original evidence', 'افتح الأدلة الأصلية')}</button>
+              <button className="btn sm" onClick={() => onWhy(f.id)}>📄 {L('Open the original documents and notes', 'افتح المستندات والملاحظات الأصلية')}</button>
               {f.versions.length > 1 && <button className="btn sm" onClick={() => onChanged(f.id)}>{L('What changed', 'ما الذي تغيّر')}</button>}
             </div>
             {!closed && <div className="ddec"><span className="xs b">{L('Doctor’s decision:', 'قرار الطبيب:')}</span>

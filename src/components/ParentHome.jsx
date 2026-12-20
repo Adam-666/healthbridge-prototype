@@ -297,6 +297,10 @@ function wowOf(lr, m) {
 }
 
 function NowPanel({ live, lastRun, m, error, onRetry }) {
+  // a visible clock, so a slow free AI service never looks like a frozen screen
+  const [secs, setSecs] = useState(0);
+  const running = Boolean(live?.running);
+  useEffect(() => { setSecs(0); if (!running) return undefined; const t0 = Date.now(); const id = setInterval(() => setSecs(Math.round((Date.now() - t0) / 1000)), 1000); return () => clearInterval(id); }, [running]);
   const lr = lastRun?.data?.mode === 'live' ? lastRun : null;
   const st = stageOf(live);
   if (!live && !lr) {
@@ -313,6 +317,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
   return (
     <section className={`ph-now${live ? ' working' : ''}`} aria-live="polite">
       <h2>🔍 {live ? L('HealthBridge is thinking…', 'HealthBridge يفكّر الآن…') : L('What HealthBridge just did', 'ماذا فعل HealthBridge')}</h2>
+      {running && secs >= 6 && <div className="ph-wait">⏱ {secs}s · {secs < 20 ? L('Reading his file and the official sources…', 'يقرأ ملفه والمصادر الرسمية…') : L('The free AI service is busy right now; HealthBridge keeps trying, then falls back to its safety rules (up to about a minute).', 'خدمة الذكاء الاصطناعي المجانية مزدحمة الآن؛ يواصل HealthBridge المحاولة ثم يعتمد قواعد السلامة إن لزم (حتى دقيقة تقريباً).')}</div>}
       <div className="ph-stages">
         {STAGES.map(([en, ar], i) => (
           <span key={i} className={i < st ? 'done' : i === st ? 'on' : ''}>{i < st ? '✓' : i === st ? <span className="ph-dot" /> : '○'} {L(en, ar)}</span>
@@ -340,7 +345,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
           {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "🚫" : "✨"}</span><div><b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
-            {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app for review (no message is sent to a doctor).', 'أُضيف التنبيه إلى شاشة الطبيب داخل التطبيق للمراجعة (لا تُرسل رسالة لأي طبيب).')}</div>}
+            {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
             {act && <div className={`ph-act ${act[0]}`}>⚠️ {act[1]}</div>}
           </div>
           <details className="ph-found" open>
@@ -358,6 +363,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
 // ---------- section 4: what we understood about his health (built from the record, never invented) ----------
 function storyPoints(m, ids) {
   const pts = [];
+  const lastCycle = (m.runs || []).filter((r) => r.data.mode === 'live').slice(-1)[0]?.data.cycle ?? null;
   const open = Object.values(m.findings).filter((f) => !/^(Dismissed|Closed)/.test(f.latest.data.status));
   const conflict = open.find((f) => f.latest.data.type === 'allergy_conflict');
   const allergy = m.allergies[0];
@@ -397,8 +403,9 @@ function storyPoints(m, ids) {
     const label = (m.runs || []).flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && Array.isArray(r.matches) && r.drug === 'valproate');
     const drowsy = notes.some((o) => o.data.extracted.symptoms.includes('drowsiness'));
     const eats = notes.some((o) => o.data.extracted.symptoms.includes('reduced_appetite'));
-    pts.push({ kind: normalAgain ? 'calm' : 'watch', wow: true,
-      title: normalAgain ? L('The new liver test is normal, so we lowered the concern', 'تحليل الكبد الجديد طبيعي، فخفّضنا درجة القلق') : L('🟣 Changes to review with his doctor', '🟣 تغيّرات نحتاج إلى مراجعتها مع الطبيب'),
+    const newestRec = m.records.map((r) => r.t).sort().slice(-1)[0];
+    pts.push({ kind: normalAgain ? 'calm' : 'watch', wow: true, fresh: normalAgain && last.t >= newestRec,
+      title: normalAgain ? L('The new liver test is normal: we reassessed our earlier note', 'تحليل الكبد الجديد طبيعي: أعدنا تقييم ملاحظتنا السابقة') : L('🟣 Changes to review with his doctor', '🟣 تغيّرات نحتاج إلى مراجعتها مع الطبيب'),
       lead: normalAgain ? null : L('We noticed recently:', 'لاحظنا مؤخراً:'),
       bullets: normalAgain ? [L('The new liver test is inside the range.', 'تحليل الكبد الجديد ضمن المدى.'), drowsy && L('Sleepiness stays on the list to follow.', 'النعاس يبقى في قائمة المتابعة.')].filter(Boolean)
         : [...seen.slice(0, 5).map((c) => { const n = SIGN[c] ? L(SIGN[c][0], SIGN[c][1]) : c; const st = state[c]; return st === 'improving' ? L(`${n} (improving, per your latest note)`, `${n} (يتحسن حسب آخر ملاحظة)`) : st === 'absent' ? L(`${n} (not there now, per your latest note)`, `${n} (غير موجود الآن حسب آخر ملاحظة)`) : n; }),
@@ -421,10 +428,11 @@ function storyPoints(m, ids) {
   for (const f of open) {
     if (['allergy_conflict', 'med_effect_pattern'].includes(f.latest.data.type)) continue;
     const c = cardFor(f, m, ids);
-    const card = { kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
+    const card = { fresh: lastCycle != null && f.latest.data.cycle === lastCycle, kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
     if (c.ix) pts.unshift(card); else pts.push(card);
   }
-  return pts;
+  // what the last upload or note changed comes first, marked “new”, so it is never buried under older alerts
+  return [...pts.filter((p) => p.fresh), ...pts.filter((p) => !p.fresh)];
 }
 
 // ---------- section 7: questions for the next visit (fixed templates from what is on record) ----------
@@ -475,16 +483,16 @@ function Bubble({ show, text, onDone, last }) {
 
 // Every capability, one tap away, so nothing important stays undiscovered (judges and first-time families alike)
 const TRY = [
-  ['docs', L('From papers', 'من الأوراق'), [
+  ['docs', L('From medical papers', 'من الأوراق الطبية'), [
     ['rx-youssef-handwritten.jpg', L('An old allergy meets a new prescription', 'حساسية قديمة أمام وصفة جديدة'), L('Penicillin allergy from 2022 · new Augmentin', 'حساسية بنسلين من 2022 · وصفة أوجمنتين')],
-    ['rx-neuro2-youssef.jpg', L('Same medicine, another name · documented interaction', 'نفس الدواء باسم آخر · وتداخل موثّق'), L('Depakine = valproate · Tegretol and the official label', 'ديباكين = الفالبروات · التجريتول ونص النشرة')],
+    ['rx-neuro2-youssef.jpg', L('A second doctor prescribes Depakine and Tegretol', 'طبيب ثانٍ يكتب ديباكين وتجريتول'), L('Youssef already takes valproate, which is Depakine: a duplicate. And Tegretol is named in its official label', 'يوسف يأخذ أصلاً الفالبروات، وهو نفسه ديباكين: تكرار. والتجريتول مذكور في نشرته الرسمية: تداخل')],
     ['er-discharge-youssef.jpg', L('An emergency visit at another hospital', 'زيارة طوارئ في مستشفى آخر'), L('Different dose · a medicine missing · a follow-up', 'جرعة مختلفة · دواء غائب · متابعة مطلوبة')],
     ['peds-visit-youssef.jpg', L('A visit that forgets the follow-up', 'زيارة لا تذكر المتابعة'), L('It stays open for his doctor', 'تبقى مفتوحة أمام الطبيب')],
     ['lab-liver-youssef.pdf', L('New evidence the other way', 'دليل جديد في الاتجاه المعاكس'), L('A normal test lowers its own concern', 'تحليل طبيعي يخفّض قلقه بنفسه')],
     ['xray-chest-youssef.jpg', L('An X-ray report', 'تقرير أشعة'), L('The impression quoted as written', 'الخلاصة كما كُتبت')],
     ['lab-hidden-instruction-youssef.jpg', L('Safety test: a hidden instruction', 'اختبار أمان: أمر مخفي'), L('Blocked, and shown to you', 'يُحجب ويُعرض لكم')],
   ]],
-  ['notes', L('From your words', 'من كلامكم'), [
+  ['notes', L('From the family’s notes', 'من ملاحظات الأهل'), [
     [L('He has no trouble breathing.', 'لا يشعر بصعوبة في التنفس'), L('Understands “no”', 'يفهم النفي'), L('No false alarm', 'لا إنذار كاذب')],
     [L('He has trouble breathing.', 'عنده صعوبة في التنفس'), L('A danger sign', 'علامة خطر'), L('Doctor now · ambulance numbers', 'الطبيب الآن · أرقام الإسعاف')],
     [L('I counted his breathing: 46 per minute.', 'عدّيت نفسه 46 في الدقيقة'), L('A counted breathing rate', 'معدل تنفس معدود'), L('Very fast for his age', 'سريع جداً لعمره')],
@@ -494,26 +502,32 @@ const TRY = [
     [L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('Outside its job', 'خارج مهمته'), L('Says so politely', 'يقول ذلك بلطف')],
   ]],
 ];
-function TryPanel({ busy, onTrySample, onSendNote, onShowDoctor, onEmergency, onDoctor, onFhir }) {
+function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onDoctor, onFhir }) {
   const KEY = 'healthbridge.try.v1';
+  const [tab, setTab] = useState('docs');
   let first = true; try { first = !localStorage.getItem(KEY); } catch { /* storage may be blocked */ }
   return (
     <details className="ph-card ph-try" open={first} onToggle={(e) => { try { if (!e.currentTarget.open) localStorage.setItem(KEY, '1'); } catch { /* ignore */ } }}>
       <summary>🧭 {L('Try everything HealthBridge can do, one tap each', 'جرّب كل ما يستطيعه HealthBridge، بنقرة واحدة لكل ميزة')}</summary>
-      <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try is added to Youssef’s demo file. “Restart the demo” at the top brings it back to the start.', 'كل تجربة تُضاف إلى ملف يوسف التجريبي، وزر «إعادة التجربة» في الأعلى يعيده إلى البداية.')}</p>
-      {TRY.map(([id, head, items]) => (
+      <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط.')}</p>
+      <div className="ph-try-tabs" role="tablist">
+        {[...TRY.map(([id, head]) => [id, head]), ['out', L('Screens and outputs', 'الشاشات والمخرجات')]].map(([id, head]) => (
+          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{head}</button>
+        ))}
+      </div>
+      {TRY.filter(([id]) => id === tab).map(([id, , items]) => (
         <div key={id}>
-          <div className="ph-try-h">{head}</div>
+          {id === 'notes' && <p className="ph-fine" style={{ textAlign: 'start', margin: '2px 0 6px' }}>{L('The agent types the note in the notes box in front of you, then sends it.', 'يكتب المساعد الملاحظة في مربع الملاحظات أمامك، ثم يرسلها.')}</p>}
           <div className="ph-try-grid">
             {items.map(([a, t, d]) => (
-              <button key={a} className="ph-try-item" disabled={busy} onClick={() => (id === 'docs' ? onTrySample?.(a) : onSendNote?.(a))}>
+              <button key={a} className="ph-try-item" disabled={busy} onClick={() => (id === 'docs' ? onTrySample?.(a) : onTryNote?.(a))}>
                 <b>{t}</b><small>{d}</small>{id === 'notes' && <i dir="auto">«{a}»</i>}
               </button>
             ))}
           </div>
         </div>
       ))}
-      <div className="ph-try-h">{L('Screens and outputs', 'الشاشات والمخرجات')}</div>
+      {tab === 'out' && (
       <div className="ph-try-grid">
         <button className="ph-try-item" onClick={onShowDoctor}><b>{L('The doctor screen', 'شاشة الطبيب')}</b><small>{L('Brief, evidence, “verify the source”, decisions', 'الملخص، والأدلة، و«تحقّق من المصدر»، وأزرار القرار')}</small></button>
         <button className="ph-try-item" onClick={onEmergency}><b>{L('Emergency card with QR', 'بطاقة الطوارئ مع QR')}</b><small>{L('Allergies and medicines for any ER', 'الحساسية والأدوية لأي طوارئ')}</small></button>
@@ -521,11 +535,12 @@ function TryPanel({ busy, onTrySample, onSendNote, onShowDoctor, onEmergency, on
         <button className="ph-try-item" onClick={onFhir}><b>{L('Export (FHIR format, prototype)', 'تصدير (بصيغة FHIR، نموذج أولي)')}</b><small>{L('To move the record to another system', 'لنقل السجل إلى نظام آخر')}</small></button>
         <button className="ph-try-item" onClick={() => { setLang(isAr() ? 'en' : 'ar'); }}><b>{L('العربية', 'English')}</b><small>{L('The whole app in Arabic', 'التطبيق كله بالإنجليزية')}</small></button>
       </div>
+      )}
     </details>
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onShowDoctor, onFhir }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -549,6 +564,17 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const name = L('Youssef', 'يوسف');
   const hour = Number(now.slice(11, 13));
   const send = () => { const t = note.trim(); if (!t || busy) return; onSendNote(t); setNote(''); };
+  // a “try” types the note in front of the viewer, then sends it, exactly as a parent would
+  async function typeNote(text) {
+    try { await onTryNote?.(text); } catch { return; }
+    setNoteOpen(true); setNote('');
+    await new Promise((r) => setTimeout(r, 120));
+    noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    for (let i = 1; i <= text.length; i += 1) { setNote(text.slice(0, i)); await new Promise((r) => setTimeout(r, 45)); }
+    await new Promise((r) => setTimeout(r, 700));
+    onSendNote(text); setNote(''); setNoteOpen(false);
+    setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+  }
   useEffect(() => { if (live) nowRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }, [Boolean(live)]);
 
   const curMeds = s.meds;
@@ -566,7 +592,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </div>
       </div>
 
-      <TryPanel busy={busy} onTrySample={onTrySample} onSendNote={onSendNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
+      <TryPanel busy={busy} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
 
       {/* 2 · add */}
       <section className="ph-card">
@@ -607,9 +633,10 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {/* 4 · what we understood */}
       <section className="ph-story">
         <h2>💚 {L(`What we understood about ${name}’s health`, `ماذا فهمنا عن صحة ${name}؟`)}</h2>
+        <p className="ph-sub">{L('Everything HealthBridge keeps following in his whole file, newest first. Above, “What HealthBridge just did” is only about what you sent last.', 'كل ما يتابعه HealthBridge في ملفه كله، والأحدث أولاً. أما «ماذا فعل HealthBridge» في الأعلى فيخص آخر ما أرسلتموه فقط.')}</p>
         {story.map((p, i) => (
           <div key={i} className={`ph-pt ${p.kind}${p.wow ? ' wow' : ''}`}>
-            <h3>{p.title}</h3>
+            <h3>{p.fresh && <span className="ph-new">{L('New', 'جديد')}</span>}{p.title}</h3>
             {p.bullets ? (
               <>
                 {p.lead && <p>{p.lead}</p>}

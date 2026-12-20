@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
-import { project, openWatch, runCycle, storyNow, addMinutes } from '../client.js';
+import { project, openWatch, runCycle, storyNow, addMinutes, fetchCase } from '../client.js';
 import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
 import { fmtMonth, gapText } from '../../lib/agent/memory.js';
 import Timeline from './Timeline.jsx';
@@ -216,9 +216,26 @@ export default function Workspace({ session, onChange, onReset }) {
   }
   function typedFallback(guidedId) { setUpload(null); submit(G[guidedId].input, advanceIn(guidedId)); }
 
+  // each “try” starts from Youssef's original file, so earlier tries never change what the next one shows
+  async function startFresh() {
+    const log = await fetchCase();
+    const s = { ...ref.current, log, view: 'home', role: 'parent' };
+    ref.current = s; onChange(s);
+  }
+  async function trySample(file) {
+    if (busy) return;
+    try {
+      await startFresh();
+      // the paediatric visit only shows its point after the emergency visit asked for a neurology follow-up
+      if (file === 'peds-visit-youssef.jpg') await submit({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS['er-discharge-youssef.jpg'], file_name: 'er-discharge-youssef.jpg', edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
+      setUpload({ preset: file });
+    } catch (e) { setError(e.message); }
+  }
+  async function tryNote(text) { if (busy) return; try { await startFresh(); } catch (e) { setError(e.message); throw e; } }
+
   function addEvent(kind, data) {
     setAdding(null);
-    const t = addMinutes(now, 10);
+    const t = addMinutes(storyNow(ref.current.log), 10); // the current log, even when called right after a fresh start
     const prov = { prescription: { source: 'document', label: 'Photo of prescription', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, lab_result: { source: 'document', label: 'Lab report', chain: ['Document'] }, observation: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, diagnosis: { source: 'clinician', label: 'Clinic visit', chain: ['Clinician'] } }[kind];
     submit({ kind, layer: kind === 'observation' ? 'observation' : 'record', t, provenance: prov, data });
   }
@@ -267,9 +284,10 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onTrySample={(file) => setUpload({ preset: file })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onTrySample={trySample} onTryNote={tryNote} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
+        <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>
         <Safe><DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid, preset) => openReview(fid, preset)} onWhy={setDrawer} onExplain={setWhy} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
         <div className="backhome"><span>{L('How the agent works on the same memory: timeline, plan before acting, real execution events, evidence and what changed.', 'كيف يعمل المساعد على الذاكرة نفسها: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body" dir="ltr">
