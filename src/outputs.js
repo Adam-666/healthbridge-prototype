@@ -68,7 +68,7 @@ export function summary(m, now) {
     if (w.id.startsWith('identity:')) questions.push({ q: 'Does the uploaded document belong to Youssef?', why: 'identity check failed' });
   }
   const needs = [
-    ...findings.filter((f) => !['Accepted', 'Dismissed'].includes(f.status)).map((f) => ({ kind: 'finding', id: f.id, text: f.statement, status: f.status, cls: f.cls, urgent: /Strengthened|Needs clinician/.test(f.status) })),
+    ...findings.filter((f) => !['Accepted', 'Dismissed'].includes(f.status) && !/^Closed/.test(f.status)).map((f) => ({ kind: 'finding', id: f.id, text: f.statement, status: f.status, cls: f.cls, urgent: /Strengthened|Needs clinician/.test(f.status) })),
     ...watch.filter((w) => w.id.startsWith('info:') || w.id.startsWith('identity:') || w.id === 'weight' || w.id.startsWith('identify:')).map((w) => ({ kind: 'task', id: w.id, text: w.text, urgent: w.priority === 'urgent' })),
   ].sort((a, b) => Number(b.urgent) - Number(a.urgent));
   return { patient: PATIENT, age: ageAt(now), now, conditions, acute, allergies, removedAllergies, meds, labs, findings, watch, notes30, questions, needs, imaging: m.imaging, documents: m.documents, weight: m.weight };

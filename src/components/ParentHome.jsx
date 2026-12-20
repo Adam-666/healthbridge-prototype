@@ -199,6 +199,7 @@ function stepsFromRun(lr, m) {
   // what the agent actually did (its action log), then the safety guards
   for (const a of (lr.data.agent?.actions || []).filter((x) => x.who !== 'doctor')) out.push(['🔎', L(a.en, a.ar)]);
   for (const a of (lr.data.activity || []).filter((x) => x.tool === 'label.interactions')) out.push(['💊', L(a.text, a.ar || a.text)]);
+  for (const a of (lr.data.activity || []).filter((x) => x.tool === 'continuity.still_open')) out.push(['📋', L(a.text, a.ar || a.text)]);
   if (lr.data.continuity) out.push(['🛡️', L(`We reviewed continuity of care: ${lr.data.continuity.checks.map((c) => `${c.status === 'alert' ? '⚠️' : c.status === 'incomplete' ? '…' : c.status === 'info' ? 'ℹ️' : '✓'} ${c.en.split(':')[0]}`).join(' · ')}`, `راجعنا استمرارية الرعاية: ${lr.data.continuity.checks.map((c) => `${c.status === 'alert' ? '⚠️' : c.status === 'incomplete' ? '…' : c.status === 'info' ? 'ℹ️' : '✓'} ${c.ar.split(':')[0]}`).join(' · ')}`)]);
   // safety guards (hidden instructions, removal requests, notes signed as a doctor, requests outside what it does) come first
   for (const a of lr.data.activity || []) if (a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE')) out.push(['🛡️', isAr() ? a.ar || a.text : a.text]);
@@ -235,6 +236,7 @@ function stepsFromRun(lr, m) {
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
   else if (d.ddi_screening?.pairs?.some((p) => p.status === 'mention_found')) out.push(['⚠️', L('The medicine alert stays on his doctor’s list: check with his doctor or pharmacist before he starts it.', 'تنبيه الدواء باقٍ في قائمة الطبيب: تأكدوا من طبيبه أو الصيدلي قبل أن يبدأه.')]);
   else if (d.ddi_screening?.status === 'incomplete') out.push(['ℹ️', L('Saved in his file. The medicine check is not complete, so tell his doctor or pharmacist about it.', 'حُفظ في ملفه. فحص الدواء غير مكتمل، فأخبروا طبيبه أو الصيدلي به.')]);
+  else if ((d.activity || []).some((x) => x.tool === 'continuity.still_open')) out.push(['ℹ️', L('Saved in his file. Some earlier follow-ups are still open for his doctor (see below).', 'حُفظ في ملفه. وما زالت هناك متابعات سابقة مفتوحة أمام طبيبه (انظر بالأسفل).')]);
   else if (!d.stats?.degraded) out.push(['✅', L('Nothing worrying. It is saved in his file.', 'لا شيء مقلق. حُفظ في ملفه.')]);
   if (d.findings.length) out.push(['💚', L('See “What we understood” below, and talk it over with his doctor.', 'التفاصيل في «ماذا فهمنا» بالأسفل، ويمكنك مناقشتها مع الطبيب.')]);
   return out;
