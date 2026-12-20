@@ -51,7 +51,7 @@ export function cardFor(f, m, ids) {
     case 'drug_interaction': {
       const nw = DRUG_AR[d.drug] || d.drug, cur = DRUG_AR[d.other] || d.other;
       const key = [d.drug, d.other].sort().join('+');
-      const plain = [...(m.runs || [])].reverse().map((r) => r.data.agent?.compose).find((c) => c?.ix_plain && c.ix_key === key)?.ix_plain;
+      const plain = (d.label_plain && (isAr() ? d.label_plain.ar : d.label_plain.en)) || [...(m.runs || [])].reverse().map((r) => r.data.agent?.compose).find((c) => c?.ix_plain && c.ix_key === key)?.ix_plain;
       const q = d.label_quote || {};
       return {
         kind: 'attention', ix: true,
