@@ -53,7 +53,9 @@ export function summary(m, now) {
     return { id, statement: f.latest.data.statement, status: st, cls: statusClass(st), type: f.latest.data.type, version: f.latest.data.version, review: r && r.t >= f.latest.t ? r : null, brief: m.brief[id] || null, missing: f.latest.data.missing || [] };
   });
   const watch = openWatch(m);
-  const notes30 = m.observations.filter((o) => !o.data.answers && ms(now) - ms(o.t) <= 30 * MS_DAY);
+  // a question the family asked the app (“which school is best?”) is not something they noticed on the child
+  const isQuestionOnly = (o) => /[?؟]\s*$/.test(String(o.data.text || '').trim()) && !(o.data.extracted?.symptoms || []).filter((x) => x !== 'other').length && !(o.data.extracted?.other_symptoms || []).length;
+  const notes30 = m.observations.filter((o) => !o.data.answers && !isQuestionOnly(o) && ms(now) - ms(o.t) <= 30 * MS_DAY);
   const questions = [];
   // questions the agent asks the family to understand a note (which medicine, what happened) are not questions for the visit
   for (const r of Object.values(m.infoRequests)) if (!r.answered && !['identify', 'unclear'].includes(r.kind)) questions.push({ q: r.question, why: r.by ? 'asked by the agent' : r.finding ? `asked by the clinician about ${r.finding}` : 'asked by the clinician' });

@@ -626,3 +626,12 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .fam .ph-try-tabs button { font: inherit; font-size: 13.5px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1.5px solid #D7E6E2; background: #fff; color: #1F4A43; cursor: pointer; }
 .fam .ph-try-tabs button.on { background: #2F6F63; border-color: #2F6F63; color: #fff; }
 .fam .ph-try-tabs button { min-height: 0; height: auto; width: auto; flex: 0 0 auto; line-height: 1.4; aspect-ratio: auto; }
+.ph-wow .ph-wtag { display: inline-block; background: rgba(255,255,255,.22); border: 1px solid rgba(255,255,255,.5); border-radius: 999px; padding: 1px 10px; font-size: 12.5px; font-weight: 800; margin-bottom: 4px; }
+.ph-wow.w4 { background-image: linear-gradient(110deg, #B7791F 0%, #8A5A12 50%, #B7791F 100%); box-shadow: 0 6px 22px rgba(183,121,31,.35); }
+/* wide screens: “What we understood” stays beside the page, so it is always in view */
+@media (min-width: 1180px) {
+  .fam { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); column-gap: 20px; row-gap: 0; align-items: start; }
+  .fam > * { grid-column: 1; margin-bottom: 12px; }
+  .fam > .ph-story { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; align-self: start; }
+}
+.shell { overflow: clip; } /* clips like hidden, but lets the side panel stay in view (sticky) */

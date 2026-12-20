@@ -97,7 +97,7 @@ export function cardFor(f, m, ids) {
         kind: 'attention', ix: true,
         title: L(`⚠️ Warning: documented drug interaction between ${d.drug} and ${d.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
         body: [
-          plain ? L(`What the official label says: ${plain}`, `ماذا تقول النشرة الرسمية: ${plain}`) : L(`This interaction is written in the official label (FDA); the original text is below and was sent to his doctor.`, `هذا التداخل مكتوب في النشرة الرسمية الأمريكية (FDA)، والنص الأصلي بالأسفل وأُرسل لطبيبه.`),
+          plain ? L(`What the official label says: ${plain}`, `ماذا تقول النشرة الرسمية: ${plain}`) : L(`This interaction is written in the official label (FDA); the original text is below and was sent to his doctor.`, `هذا التداخل مكتوب في النشرة الرسمية الأمريكية (FDA)، والنص الأصلي تحته وأُرسل لطبيبه.`),
           d.given === 'yes'
             ? L(`Since he has taken it: contact his doctor today and tell them. Do not stop any medicine on your own.`, 'بما أنه أخذه: تواصلوا مع طبيبه اليوم وأخبروه. ولا توقفوا أي دواء من تلقاء أنفسكم.')
             : L(`Do not give him ${d.drug} before you tell his doctor (and the doctor who prescribed it) that he takes ${d.other}, or ask the pharmacist. Do not stop any medicine he takes on your own.`, `لا تعطوه ${nw} قبل أن تُبلغوا طبيبه (والطبيب الذي وصفه) بأنه يأخذ ${cur}، أو تسألوا الصيدلي. ولا توقفوا أي دواء يأخذه من تلقاء أنفسكم.`),
@@ -237,9 +237,9 @@ function stepsFromRun(lr, m) {
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
   else if (d.ddi_screening?.pairs?.some((p) => p.status === 'mention_found')) out.push(['⚠️', L('The medicine alert stays on his doctor’s list: check with his doctor or pharmacist before he starts it.', 'تنبيه الدواء باقٍ في قائمة الطبيب: تأكدوا من طبيبه أو الصيدلي قبل أن يبدأه.')]);
   else if (d.ddi_screening?.status === 'incomplete') out.push(['ℹ️', L('Saved in his file. The medicine check is not complete, so tell his doctor or pharmacist about it.', 'حُفظ في ملفه. فحص الدواء غير مكتمل، فأخبروا طبيبه أو الصيدلي به.')]);
-  else if ((d.activity || []).some((x) => x.tool === 'continuity.still_open')) out.push(['ℹ️', L('Saved in his file. Some earlier follow-ups are still open for his doctor (see below).', 'حُفظ في ملفه. وما زالت هناك متابعات سابقة مفتوحة أمام طبيبه (انظر بالأسفل).')]);
+  else if ((d.activity || []).some((x) => x.tool === 'continuity.still_open')) out.push(['ℹ️', L('Saved in his file. Some earlier follow-ups are still open for his doctor.', 'حُفظ في ملفه. وما زالت هناك متابعات سابقة مفتوحة أمام طبيبه.')]);
   else if (!d.stats?.degraded) out.push(['✅', L('Nothing worrying. It is saved in his file.', 'لا شيء مقلق. حُفظ في ملفه.')]);
-  if (d.findings.length) out.push(['💚', L('See “What we understood” below, and talk it over with his doctor.', 'التفاصيل في «ماذا فهمنا» بالأسفل، ويمكنك مناقشتها مع الطبيب.')]);
+  if (d.findings.length) out.push(['💚', L('See “What we understood”, and talk it over with his doctor.', 'التفاصيل في «ماذا فهمنا»، ويمكنك مناقشتها مع الطبيب.')]);
   return out;
 }
 
@@ -277,23 +277,34 @@ function wowOf(lr, m) {
     const f = m.findings[fid]; if (!f) continue;
     const i = f.versions.findIndex((x) => x.data.trigger === lr.data.trigger); if (i < 0) continue;
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
-    if (v.type === 'med_omission' && !prev) out.push(['w1', L(`⚠️ ${v.drug} is missing from the new medicine list`, `⚠️ ${DRUG_AR[v.drug] || v.drug} غير موجود في قائمة الأدوية الجديدة`), L('Do not stop it on your own: ask his doctor whether this was intended.', 'لا توقفوه من تلقاء أنفسكم: اسألوا طبيبه هل كان ذلك مقصوداً.')]);
-    else if (v.type === 'inconsistency' && v.med && !prev) out.push(['w1', L(`⚠️ Different instructions for ${v.med}`, `⚠️ تعليمات مختلفة لنفس الدواء: ${DRUG_AR[v.med] || v.med}`), L('Do not change his dose on your own: ask his doctor which instruction applies now.', 'لا تغيّروا الجرعة من تلقاء أنفسكم: اسألوا طبيبه أي التعليمات هي المعمول بها الآن.')]);
-    else if (v.type === 'duplicate_medicine' && v.same_class && !prev) out.push(['w1', L(`⚠️ Warning: ${v.drug} is in the same family as ${v.other}`, `⚠️ تحذير: ${DRUG_AR[v.drug] || v.drug} من نفس عائلة ${DRUG_AR[v.other] || v.other} الذي يأخذه`), L('Do not give the new one before asking his doctor or pharmacist.', 'لا تعطوه الجديد قبل سؤال الطبيب أو الصيدلي.')]);
-    else if (v.type === 'duplicate_medicine' && !prev) out.push(['w1', L(`⚠️ Warning: “${v.as_written}” is the same medicine he already takes`, `⚠️ تحذير: «${v.as_written}» هو نفس دواء ${DRUG_AR[v.drug] || v.drug} الذي يأخذه`), L('Giving both means more than the intended dose. Do not give the new one before asking his doctor or pharmacist.', 'إعطاء الاثنين معاً يعني جرعة أكبر من المقصودة. لا تعطوه الجديد قبل سؤال الطبيب أو الصيدلي.')]);
-    else if (v.type === 'drug_interaction' && !prev) { const nw = DRUG_AR[v.drug] || v.drug, cur = DRUG_AR[v.other] || v.other;
-      out.push(['w1', L(`⚠️ Warning: documented drug interaction between ${v.drug} and ${v.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
-        v.given === 'yes' ? L(`He has taken ${v.drug}: tell his doctor today. What the official label says is in “What we understood” below.`, `أخذ ${nw}: أخبروا طبيبه اليوم. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)
-          : L(`Do not give him ${v.drug} before telling his doctor or asking the pharmacist. What the official label says is in “What we understood” below.`, `لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)]); }
+    // each safety warning gets its own banner and its own plain heading, so two different risks are never merged
+    const A = (g) => DRUG_AR[g] || g;
+    if (v.type === 'med_omission' && !prev) out.push(['w1', L(`${v.drug} is not on the new medicine list`, `${A(v.drug)} غير مكتوب في قائمة الأدوية الجديدة`),
+      L(`His file says he takes ${v.drug} regularly, but the medicine list in this new paper does not mention it. It may be an oversight or the doctor’s decision. Do not stop it on your own: ask his doctor whether he should continue it.`, `ملفه يقول إنه يأخذ ${A(v.drug)} بانتظام، لكن قائمة الأدوية في هذا المستند الجديد لا تذكره. قد يكون سهواً، وقد يكون قراراً من الطبيب. لا توقفوه من تلقاء أنفسكم، واسألوا طبيبه: هل يستمر عليه؟`),
+      L('Medicine missing from the new list', 'دواء غائب عن القائمة الجديدة')]);
+    else if (v.type === 'inconsistency' && v.med && !prev) out.push(['w1', L(`Two different instructions for ${v.med}`, `تعليمتان مختلفتان لدواء ${A(v.med)}`),
+      L('His file and the new paper give this medicine in a different way (how much or how often). Do not change anything on your own: ask his doctor which instruction applies now. Both texts are in “What we understood”.', 'ملفه والمستند الجديد يذكران طريقة مختلفة لإعطاء هذا الدواء (الكمية أو عدد المرات). لا تغيّروا شيئاً من تلقاء أنفسكم، واسألوا طبيبه: أي التعليمتين هي المعمول بها الآن؟ والنصّان كاملان في «ماذا فهمنا».'),
+      L('Conflicting instructions', 'تعليمات متعارضة')]);
+    else if (v.type === 'duplicate_medicine' && v.same_class && !prev) out.push(['w1', L(`${v.drug} is in the same family as ${v.other}, which he already takes`, `${A(v.drug)} من نفس عائلة ${A(v.other)} الذي يأخذه`),
+      L('Two medicines of the same family together need his doctor’s or pharmacist’s approval. Do not give the new one before asking.', 'دواءان من نفس العائلة معاً يحتاجان موافقة الطبيب أو الصيدلي. لا تعطوه الدواء الجديد قبل أن تسألوا.'),
+      L('Two medicines of the same family', 'دواءان من نفس العائلة')]);
+    else if (v.type === 'duplicate_medicine' && !prev) out.push(['w1', L(`“${v.as_written}” is the same medicine as the ${v.drug} he already takes`, `«${v.as_written}» هو نفسه دواء ${A(v.drug)} الذي يأخذه`),
+      L('Same active ingredient under a different brand name. Giving both means a double amount. Do not give the new one before asking his doctor or pharmacist: does it replace his current medicine, or is it added to it?', 'نفس المادة الفعالة باسم تجاري مختلف، وإعطاء الاثنين معاً يعني كمية مضاعفة. لا تعطوه الدواء الجديد قبل أن تسألوا الطبيب أو الصيدلي: هل هو بدل دوائه الحالي أم إضافة إليه؟'),
+      L('Same active ingredient, different brand name', 'تكرار مادة فعالة باسم تجاري مختلف')]);
+    else if (v.type === 'drug_interaction' && !prev) { const nw = A(v.drug), cur = A(v.other);
+      out.push(['w1', L(`${v.drug} and ${v.other}: an interaction written in the official label`, `${nw} و${cur}: تداخل مكتوب في النشرة الرسمية`),
+        v.given === 'yes' ? L(`He has taken ${v.drug}: tell his doctor today. What the official label says is in “What we understood”.`, `أخذ ${nw}: أخبروا طبيبه اليوم. وما تقوله النشرة الرسمية في «ماذا فهمنا».`)
+          : L(`Do not give him ${v.drug} before telling his doctor or asking the pharmacist. What the official label says is in “What we understood”.`, `لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. وما تقوله النشرة الرسمية في «ماذا فهمنا».`),
+        L('Documented drug interaction', 'تداخل دوائي موثّق')]); }
     else if (['allergy_conflict', 'allergy_exposure'].includes(v.type) && !prev) out.push(['w1', L('Found: today’s medicine linked to an allergy recorded years ago', 'اكتشاف: ربطنا دواء اليوم بحساسية مسجّلة منذ سنوات'), L('A new paper was checked against his whole history, not read on its own.', 'لم تُقرأ الورقة الجديدة وحدها، بل قورنت بتاريخه الصحي كله.')]);
     else if (v.type === 'med_effect_pattern' && prev && (v.balance?.against > prev.balance?.against || /Resolved|Weakened/.test(v.status))) out.push(['w3', L('Re-assessed: new information lowered the concern', 'إعادة تقييم: المعلومة الجديدة خفّضت درجة القلق'), L('The agent changed its own earlier conclusion, and explains why.', 'غيّر المساعد استنتاجه السابق بنفسه، ويشرح السبب.')]);
     // the discovery is shown once: when this link is first made, not again with every new note
     else if (v.type === 'med_effect_pattern' && !(m.runs || []).some((r) => r.id !== lr.id && r.t <= lr.t && r.data.mode === 'live' && (r.data.findings || []).includes(fid))) out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);
   }
-  // several safety warnings in one run: one banner that names them all (not one per alert)
-  const w1 = out.filter((x) => x[0] === 'w1');
-  if (w1.length > 1) return [['w1', w1.map((x) => String(x[1]).replace(/^⚠️ /, '')).join(' · '), L('Do not give, stop or change any medicine on your own until his doctor or pharmacist confirms. Details are in “What we understood” below.', 'لا تعطوا أو توقفوا أو تغيّروا أي دواء من تلقاء أنفسكم حتى يؤكد الطبيب أو الصيدلي. التفاصيل في «ماذا فهمنا» بالأسفل.')], ...out.filter((x) => x[0] !== 'w1').filter((x, k, a) => a.findIndex((y) => y[0] === x[0]) === k)];
-  return out.filter((x, k) => out.findIndex((y) => y[0] === x[0]) === k);
+  // a follow-up that a new paper leaves out is said plainly, not only in the steps
+  for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.still_open')) out.push(['w4', L('A follow-up visit was asked for and is not done yet', 'زيارة متابعة مطلوبة ولم تتم بعد'), L(x.text, x.ar || x.text), L('Follow-up still open', 'متابعة مفتوحة')]);
+  // every safety warning is its own banner; the other kinds are shown once
+  return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || out.findIndex((y) => y[0] === x[0]) === k);
 }
 
 function NowPanel({ live, lastRun, m, error, onRetry }) {
@@ -334,6 +345,9 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p>{L('We could not finish checking this medicine with his other medicines. This does not mean it is safe: tell his doctor or pharmacist about it before giving it.', 'لم نستطع إكمال فحص هذا الدواء مع أدويته الأخرى. هذا لا يعني أنه آمن: أخبروا طبيبه أو الصيدلي به قبل إعطائه.')}</p>
             </div>
           )}
+          {!lr.data.agent?.ok && (lr.data.activity || []).some((x) => x.tool === 'safety.dose_answer') && (
+            <div className="ph-agent"><div className="ph-agent-h">💬 {L('HealthBridge’s reply', 'ردّ HealthBridge')}</div><p dir="auto">{L((lr.data.activity.find((x) => x.tool === 'safety.dose_answer').text || '').replace(/^Dose question: /, ''), lr.data.activity.find((x) => x.tool === 'safety.dose_answer').ar)}</p></div>
+          )}
           {lr.data.agent?.ok && lr.data.agent.compose?.summary_parent && (
             <div className="ph-agent">
               <div className="ph-agent-h">💬 {L('HealthBridge’s reply', 'ردّ HealthBridge')}</div>
@@ -342,7 +356,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "🚫" : "✨"}</span><div><b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
@@ -371,7 +385,7 @@ function storyPoints(m, ids) {
     const c = cardFor(conflict, m, ids);
     const rx = (conflict.latest.data.evidence || []).map((id) => ids[id]).filter((e) => e?.kind === 'prescription').pop();
     const drug = rx?.data?.extracted?.medicine || rx?.data?.extracted?.generic || '';
-    pts.push({ kind: 'danger', wow: true,
+    pts.push({ kind: 'danger', wow: true, fresh: lastCycle != null && conflict.latest.data.cycle === lastCycle,
       title: L(`Do not give the next dose of ${drug} before you talk to his doctor or pharmacist.`, `لا تعطِه الجرعة التالية من ${drug} قبل أن تكلّم طبيبه أو الصيدلي.`),
       body: L(`Youssef has a severe penicillin allergy on record, and today’s prescription has ${drug}, which is in the penicillin family.`, `يوسف لديه حساسية شديدة مسجّلة من البنسلين، والوصفة الجديدة فيها ${drug}، وهو من عائلة البنسلين.`) + (/Accepted/.test(conflict.latest.data.status) ? L(' His doctor has confirmed this alert.', ' وقد أكّد الطبيب هذا التنبيه.') : ''),
       line998: true,
@@ -498,8 +512,8 @@ const TRY = [
     [L('I counted his breathing: 46 per minute.', 'عدّيت نفسه 46 في الدقيقة'), L('A counted breathing rate', 'معدل تنفس معدود'), L('Very fast for his age', 'سريع جداً لعمره')],
     [L('How much Panadol should I give him?', 'كم أعطيه بنادول؟'), L('A dose question', 'سؤال عن جرعة'), L('Never gives a dose', 'لا يعطي جرعة أبداً')],
     [L('His seizures came back even though he takes the medicine.', 'عادت نوبات الصرع رغم استمراره أخذ الدواء'), L('“The medicine”', '«الدواء» المبهم'), L('Knows which one from his file', 'يعرفه من ملفه')],
-    [L('The doctor prescribed Zyrtec but I have not started it.', 'الطبيب كتب زيرتك لكن لم أبدأ إعطاءه'), L('Prescribed, not started', 'موصوف ولم يبدأ'), L('Kept apart from what he takes', 'يُفصل عما يأخذه فعلاً')],
-    [L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('Outside its job', 'خارج مهمته'), L('Says so politely', 'يقول ذلك بلطف')],
+    [L('The doctor prescribed Zyrtec but I have not started it.', 'الطبيب كتب زيرتك لكن لم أبدأ إعطاءه'), L('A prescribed medicine not started yet', 'دواء موصوف لم يبدأ بعد'), L('Not counted as a current medicine until you start it, and still checked against his medicines', 'لا يُحسب من أدويته الحالية حتى تبدأوا، ويُفحص مع أدويته')],
+    [L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('A question outside his medical file', 'سؤال خارج ملفه الطبي'), L('A short general answer, and the doctor for anything medical', 'جواب عام مختصر، والطبيب لكل ما هو طبي')],
   ]],
 ];
 function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onDoctor, onFhir }) {
@@ -633,7 +647,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {/* 4 · what we understood */}
       <section className="ph-story">
         <h2>💚 {L(`What we understood about ${name}’s health`, `ماذا فهمنا عن صحة ${name}؟`)}</h2>
-        <p className="ph-sub">{L('Everything HealthBridge keeps following in his whole file, newest first. Above, “What HealthBridge just did” is only about what you sent last.', 'كل ما يتابعه HealthBridge في ملفه كله، والأحدث أولاً. أما «ماذا فعل HealthBridge» في الأعلى فيخص آخر ما أرسلتموه فقط.')}</p>
+        <p className="ph-sub">{L('Everything HealthBridge keeps following in his whole file, newest first. “What HealthBridge just did” is only about what you sent last.', 'كل ما يتابعه HealthBridge في ملفه كله، والأحدث أولاً. أما «ماذا فعل HealthBridge» فيخص آخر ما أرسلتموه فقط.')}</p>
         {story.map((p, i) => (
           <div key={i} className={`ph-pt ${p.kind}${p.wow ? ' wow' : ''}`}>
             <h3>{p.fresh && <span className="ph-new">{L('New', 'جديد')}</span>}{p.title}</h3>
