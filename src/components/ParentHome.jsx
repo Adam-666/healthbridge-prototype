@@ -48,8 +48,37 @@ export function cardFor(f, m, ids) {
   const fromHospital = /hospital/i.test(allergy?.provenance?.label || '');
   const where = allergy ? (fromHospital ? L(`his ${year} hospital report`, `تقرير المستشفى لعام ${year}`) : L('his record', 'سجلّه')) : L('his record', 'سجلّه');
   switch (d.type) {
+    case 'follow_up_missing':
+      return {
+        kind: 'watch', calm: true,
+        title: d.test ? L(`A test to ask about: ${d.test}`, `تحليل اسألوا عنه: ${d.test}`) : L('A follow-up to ask about', 'متابعة اسألوا عنها'),
+        body: d.test ? L(`His last ${d.test} result was outside the normal range, and we did not find a later ${d.test} in his file. Ask his doctor whether it should be repeated. If it was already done, upload the result.`, `آخر نتيجة لتحليل ${d.test} كانت خارج المعدل الطبيعي، ولم نجد تحليلاً بعدها في ملفه. اسألوا طبيبه: هل يحتاج إلى إعادته؟ وإن كنتم أعدتموه فارفعوا النتيجة.`)
+          : L(`A report recommended: “${d.recommendation}”. We did not find it done in his file. If it happened, upload the report; if not, ask his doctor.`, `أوصى تقرير سابق بـ: «${d.recommendation}». لم نجد ما يدل على تنفيذها في ملفه. إن تمت فارفعوا التقرير، وإن لم تتم فاسألوا طبيبه.`),
+        source: L('Follow-up check · his file', 'فحص المتابعة · ملفه'),
+      };
+    case 'med_omission':
+      return {
+        kind: 'attention', ix: true,
+        title: L(`⚠️ ${d.drug} is missing from the new medicine list`, `⚠️ ${DRUG_AR[d.drug] || d.drug} غير موجود في قائمة الأدوية الجديدة`),
+        body: L(`The new report’s medicine list does not include ${d.drug}, which he takes regularly. Do not stop it on your own: ask his doctor whether this was intended.`, `قائمة الأدوية في التقرير الجديد لا تذكر ${DRUG_AR[d.drug] || d.drug} الذي يأخذه بانتظام. لا توقفوه من تلقاء أنفسكم: اسألوا طبيبه هل كان ذلك مقصوداً.`),
+        source: L('Medicine list check · the new report and his file', 'فحص قائمة الأدوية · التقرير الجديد وملفه'),
+      };
+    case 'inconsistency':
+      if (d.med) return {
+        kind: 'attention', ix: true,
+        title: L(`⚠️ Different instructions for ${d.med}`, `⚠️ تعليمات مختلفة لنفس الدواء: ${DRUG_AR[d.med] || d.med}`),
+        body: L(`His file says “${d.sides?.a?.text}”, the new document says “${d.sides?.b?.text}”. Do not change his dose on your own: ask his doctor which instruction applies now.`, `ملفه يقول «${d.sides?.a?.text}»، والمستند الجديد يقول «${d.sides?.b?.text}». لا تغيّروا الجرعة من تلقاء أنفسكم: اسألوا طبيبه أي التعليمات هي المعمول بها الآن.`),
+        source: L('Consistency check · two documents', 'فحص الاتساق · مستندان'),
+      };
+      return { kind: 'attention', title: L('Two records disagree', 'سجلّان مختلفان'), body: d.statement };
     case 'duplicate_medicine': {
       const g = DRUG_AR[d.drug] || d.drug;
+      if (d.same_class) return {
+        kind: 'attention', ix: true,
+        title: L(`⚠️ Warning: ${d.drug} is in the same family as ${d.other}, which he takes`, `⚠️ تحذير: ${g} من نفس عائلة ${DRUG_AR[d.other] || d.other} الذي يأخذه`),
+        body: L('Two medicines of the same family together is rarely intended. Do not give the new one before asking his doctor or pharmacist whether it replaces the current one.', 'إعطاء دواءين من نفس العائلة معاً نادراً ما يكون مقصوداً. لا تعطوه الجديد قبل أن تسألوا الطبيب أو الصيدلي: هل هو بدل الحالي أم إضافة؟'),
+        source: L('Duplicate check · his medicine list', 'فحص التكرار · قائمة أدويته'),
+      };
       return {
         kind: 'attention', ix: true,
         title: L(`⚠️ Warning: “${d.as_written}” is the same medicine he already takes (${d.drug})`, `⚠️ تحذير: «${d.as_written}» هو نفس دواء ${g} الذي يأخذه`),
@@ -170,6 +199,7 @@ function stepsFromRun(lr, m) {
   // what the agent actually did (its action log), then the safety guards
   for (const a of (lr.data.agent?.actions || []).filter((x) => x.who !== 'doctor')) out.push(['🔎', L(a.en, a.ar)]);
   for (const a of (lr.data.activity || []).filter((x) => x.tool === 'label.interactions')) out.push(['💊', L(a.text, a.ar || a.text)]);
+  if (lr.data.continuity) out.push(['🛡️', L(`We reviewed continuity of care: ${lr.data.continuity.checks.map((c) => `${c.status === 'alert' ? '⚠️' : c.status === 'incomplete' ? '…' : c.status === 'info' ? 'ℹ️' : '✓'} ${c.en.split(':')[0]}`).join(' · ')}`, `راجعنا استمرارية الرعاية: ${lr.data.continuity.checks.map((c) => `${c.status === 'alert' ? '⚠️' : c.status === 'incomplete' ? '…' : c.status === 'info' ? 'ℹ️' : '✓'} ${c.ar.split(':')[0]}`).join(' · ')}`)]);
   // safety guards (hidden instructions, removal requests, notes signed as a doctor, requests outside what it does) come first
   for (const a of lr.data.activity || []) if (a.highlight && (a.tool?.startsWith('guard') || a.tool === 'rule.R-SCOPE')) out.push(['🛡️', isAr() ? a.ar || a.text : a.text]);
   if (trig?.kind === 'document' && trig.data.identity && !trig.data.identity.ok) {
@@ -194,7 +224,9 @@ function stepsFromRun(lr, m) {
       out.push(['🔍', /Resolved|Weakened/.test(v.data.status) || v.data.balance?.against > (f.versions[f.versions.indexOf(v) - 1]?.data.balance?.against || 0)
         ? L('The new information points the other way: we lowered the concern on the medicine-change alert.', 'المعلومة الجديدة تشير للاتجاه المعاكس: خفّضنا درجة القلق في تنبيه تغيير الجرعة.')
         : L('We linked this to the earlier valproate dose change, your notes and the liver test.', 'ربطنا هذا بتغيير جرعة الفالبروات السابق، وبملاحظاتكم، وبتحليل الكبد.')]);
-    } else if (isNew && ['drug_interaction', 'duplicate_medicine'].includes(v.data.type)) continue;
+    } else if (isNew && (['drug_interaction', 'duplicate_medicine', 'med_omission'].includes(v.data.type) || (v.data.type === 'inconsistency' && v.data.med))) continue;
+    else if (/^Closed · follow-up found/.test(v.data.status)) out.push(['✅', L('The follow-up we were waiting for is now in his file.', 'المتابعة التي كنا ننتظرها صارت في ملفه.')]);
+    else if (isNew && v.data.type === 'follow_up_missing') out.push(['📋', v.data.test ? L(`No later ${v.data.test} test found in his file: a question for his doctor.`, `لم نجد إعادة لتحليل ${v.data.test} في ملفه: سؤال لطبيبه.`) : L(`A recommended follow-up (“${v.data.recommendation}”) is not found in his file.`, `متابعة أوصى بها تقرير سابق («${v.data.recommendation}») لم نجد ما يدل على تنفيذها في ملفه.`)]);
     else if (isNew) out.push(['⚠️', cardFor(f, m, byId(m)).title]);
     else out.push(['🔍', L('We re-checked an earlier alert with this new information.', 'أعدنا فحص تنبيه سابق بهذه المعلومة الجديدة.')]);
   }
@@ -242,7 +274,10 @@ function wowOf(lr, m) {
     const f = m.findings[fid]; if (!f) continue;
     const i = f.versions.findIndex((x) => x.data.trigger === lr.data.trigger); if (i < 0) continue;
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
-    if (v.type === 'duplicate_medicine' && !prev) out.push(['w1', L(`⚠️ Warning: “${v.as_written}” is the same medicine he already takes`, `⚠️ تحذير: «${v.as_written}» هو نفس دواء ${DRUG_AR[v.drug] || v.drug} الذي يأخذه`), L('Giving both means more than the intended dose. Do not give the new one before asking his doctor or pharmacist.', 'إعطاء الاثنين معاً يعني جرعة أكبر من المقصودة. لا تعطوه الجديد قبل سؤال الطبيب أو الصيدلي.')]);
+    if (v.type === 'med_omission' && !prev) out.push(['w1', L(`⚠️ ${v.drug} is missing from the new medicine list`, `⚠️ ${DRUG_AR[v.drug] || v.drug} غير موجود في قائمة الأدوية الجديدة`), L('Do not stop it on your own: ask his doctor whether this was intended.', 'لا توقفوه من تلقاء أنفسكم: اسألوا طبيبه هل كان ذلك مقصوداً.')]);
+    else if (v.type === 'inconsistency' && v.med && !prev) out.push(['w1', L(`⚠️ Different instructions for ${v.med}`, `⚠️ تعليمات مختلفة لنفس الدواء: ${DRUG_AR[v.med] || v.med}`), L('Do not change his dose on your own: ask his doctor which instruction applies now.', 'لا تغيّروا الجرعة من تلقاء أنفسكم: اسألوا طبيبه أي التعليمات هي المعمول بها الآن.')]);
+    else if (v.type === 'duplicate_medicine' && v.same_class && !prev) out.push(['w1', L(`⚠️ Warning: ${v.drug} is in the same family as ${v.other}`, `⚠️ تحذير: ${DRUG_AR[v.drug] || v.drug} من نفس عائلة ${DRUG_AR[v.other] || v.other} الذي يأخذه`), L('Do not give the new one before asking his doctor or pharmacist.', 'لا تعطوه الجديد قبل سؤال الطبيب أو الصيدلي.')]);
+    else if (v.type === 'duplicate_medicine' && !prev) out.push(['w1', L(`⚠️ Warning: “${v.as_written}” is the same medicine he already takes`, `⚠️ تحذير: «${v.as_written}» هو نفس دواء ${DRUG_AR[v.drug] || v.drug} الذي يأخذه`), L('Giving both means more than the intended dose. Do not give the new one before asking his doctor or pharmacist.', 'إعطاء الاثنين معاً يعني جرعة أكبر من المقصودة. لا تعطوه الجديد قبل سؤال الطبيب أو الصيدلي.')]);
     else if (v.type === 'drug_interaction' && !prev) { const nw = DRUG_AR[v.drug] || v.drug, cur = DRUG_AR[v.other] || v.other;
       out.push(['w1', L(`⚠️ Warning: documented drug interaction between ${v.drug} and ${v.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
         v.given === 'yes' ? L(`He has taken ${v.drug}: tell his doctor today. What the official label says is in “What we understood” below.`, `أخذ ${nw}: أخبروا طبيبه اليوم. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)
@@ -254,7 +289,7 @@ function wowOf(lr, m) {
   }
   // several safety warnings in one run: one banner that names them all (not one per alert)
   const w1 = out.filter((x) => x[0] === 'w1');
-  if (w1.length > 1) return [['w1', w1.map((x) => String(x[1]).replace(/^⚠️ /, '')).join(' · '), w1[0][2]], ...out.filter((x) => x[0] !== 'w1').filter((x, k, a) => a.findIndex((y) => y[0] === x[0]) === k)];
+  if (w1.length > 1) return [['w1', w1.map((x) => String(x[1]).replace(/^⚠️ /, '')).join(' · '), L('Do not give, stop or change any medicine on your own until his doctor or pharmacist confirms. Details are in “What we understood” below.', 'لا تعطوا أو توقفوا أو تغيّروا أي دواء من تلقاء أنفسكم حتى يؤكد الطبيب أو الصيدلي. التفاصيل في «ماذا فهمنا» بالأسفل.')], ...out.filter((x) => x[0] !== 'w1').filter((x, k, a) => a.findIndex((y) => y[0] === x[0]) === k)];
   return out.filter((x, k) => out.findIndex((y) => y[0] === x[0]) === k);
 }
 
@@ -299,7 +334,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">{/^⚠️/.test(t) ? "🚫" : "✨"}</span><div><b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "🚫" : "✨"}</span><div><b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was sent to the doctor screen for review, and the summary was updated.', 'تم تحويل التنبيه إلى شاشة الطبيب للمراجعة، وتحديث الملخص.')}</div>}
@@ -380,7 +415,7 @@ function storyPoints(m, ids) {
   for (const f of open) {
     if (['allergy_conflict', 'med_effect_pattern'].includes(f.latest.data.type)) continue;
     const c = cardFor(f, m, ids);
-    const card = { kind: c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
+    const card = { kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
     if (c.ix) pts.unshift(card); else pts.push(card);
   }
   return pts;

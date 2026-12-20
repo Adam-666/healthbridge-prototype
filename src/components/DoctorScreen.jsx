@@ -17,6 +17,24 @@ const KIND_LABEL = () => ({
 function briefOf(f, m, ids) {
   const d = f.latest.data;
   const ev = (d.evidence || []).map((id) => ids[id]).filter(Boolean);
+  if (d.type === 'follow_up_missing') {
+    return {
+      title: d.test ? L(`Follow-up not found: ${d.test}`, `لم نجد متابعة: ${d.test}`) : L('Follow-up documentation not found', 'لم نجد توثيقاً للمتابعة'),
+      bullets: d.lab ? [L(d.statement, `${d.test} = ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''})، ولم نجد نتيجة ${d.test} بعدها في السجلات المتاحة.`), L(d.reason, 'وُثّقت نتيجة غير طبيعية، ولم نجد توثيقاً لتحليل متابعة في السجلات المتاحة لنا؛ وهذا لا يعني أن المتابعة لم تحدث.')]
+        : [L(d.statement, `أوصى ${d.where || 'مستند'} في ${dateL(d.rec_from)}: «${d.recommendation}»، ولم نجد ما يطابقها في السجلات المتاحة بعد ذلك (الموعد المتوقع نحو ${dateL(d.rec_due)}).`), L(d.reason, 'لم نجد توثيقاً للمتابعة. هذا لا يعني أنها لم تحدث؛ ربما لم يُرفع تقريرها.')],
+      review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
+    };
+  }
+  if (d.type === 'med_omission') {
+    return { title: L(`Medication discrepancy: ${d.drug} absent from the new list`, `اختلاف في قائمة الأدوية: ${d.drug} غائب عن القائمة الجديدة`), bullets: [L(d.statement, `${d.drug} (في سجله منذ ${dateL(d.since)}، ${d.dose}) غير موجود في قائمة «${d.section}» في مستند ${d.dept || 'مرفوع'}.`), L(d.reason, 'دواء موثّق سابقاً غائب عن أحدث قائمة أدوية. يُرجى التأكد هل كان الإيقاف مقصوداً. المساعد لا يغيّر قائمة أدويته.')], review: L('Whether discontinuation was intended.', 'هل كان الإيقاف مقصوداً.') };
+  }
+  if (d.type === 'inconsistency' && d.sides) {
+    return {
+      title: L(`Conflicting instructions${d.med ? `: ${d.med}` : ''}`, `تعليمات متعارضة${d.med ? `: ${d.med}` : ''}`),
+      bullets: [L(`A · ${d.sides.a.text} — ${d.sides.a.source}${d.sides.a.date ? `, ${d.sides.a.date}` : ''}`, `أ · ${d.sides.a.text} — ${d.sides.a.source}${d.sides.a.date ? `، ${d.sides.a.date}` : ''}`), L(`B · ${d.sides.b.text} — ${d.sides.b.source}${d.sides.b.date ? `, ${d.sides.b.date}` : ''}`, `ب · ${d.sides.b.text} — ${d.sides.b.source}${d.sides.b.date ? `، ${d.sides.b.date}` : ''}`), d.reason],
+      review: L('Which instruction applies now. The newer document does not state that the change was intended.', 'أي التعليمات هي المعمول بها الآن؛ المستند الأحدث لا يذكر أن التغيير مقصود.'),
+    };
+  }
   if (d.type === 'duplicate_medicine') {
     return {
       title: L(`⚠️ Possible duplicate: “${d.as_written}” = ${d.drug} (already taken)`, `⚠️ تكرار محتمل: «${d.as_written}» = ${d.drug} (يأخذه بالفعل)`),
@@ -124,6 +142,13 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           </div>
         ); })}
         {evidenceTypes.length > 0 && <div className="xs muted">{L('Evidence: ', 'الأدلة: ')}{evidenceTypes.join(' + ')}</div>}
+        {(() => { const cc = [...m.runs].reverse().find((r) => r.data.continuity)?.data.continuity; if (!cc) return null;
+          const IC = { ok: '✓', alert: '⚠️', incomplete: '…', info: 'ℹ️' };
+          return (
+          <div className="agnotes cont"><div className="b">🛡️ {L('Continuity of care review', 'مراجعة استمرارية الرعاية')} · {dateL(cc.t)}</div>
+            <div className="xs muted">{L('Run by code on his whole file each time something new arrives: what can get lost between visits, doctors and hospitals.', 'ينفّذه الكود على ملفه كاملاً عند كل معلومة جديدة: ما قد يضيع بين الزيارات والأطباء والمستشفيات.')}</div>
+            <ul className="ccl">{cc.checks.map((c) => <li key={c.id} className={c.status}><span>{IC[c.status]}</span> {L(c.en, c.ar)}</li>)}</ul>
+          </div>); })()}
         {(() => { const sc = [...m.runs].reverse().find((r) => r.data.ddi_screening)?.data.ddi_screening; if (!sc) return null;
           const ST = { mention_found: ['⚠️', L('label text mentions both', 'النشرة تذكرهما معاً')], no_mention_found: ['○', L('no mention found · not proof of safety', 'لم نجد ذكراً · وهذا ليس دليل أمان')], incomplete: ['…', L('incomplete', 'غير مكتمل')] };
           return (

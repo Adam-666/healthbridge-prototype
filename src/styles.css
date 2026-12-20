@@ -596,3 +596,7 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .ixev { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 .ixq blockquote { margin: 4px 0; padding: 8px 10px; background: #FFF6E5; border-inline-start: 4px solid #D9822B; border-radius: 6px; font-size: 14px; line-height: 1.5; color: #3A2A10; }
 .ixlink { font-size: 13px; font-weight: 700; color: #1F5FA8; }
+.agnotes.cont .ccl { list-style: none; padding: 0; margin: 6px 0 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.agnotes.cont .ccl li.alert { color: #8A2A0C; font-weight: 700; }
+.agnotes.cont .ccl li.ok { color: #1F6B52; }
+.agnotes.cont .ccl li.incomplete { color: #8A6A0C; }
