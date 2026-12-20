@@ -31,7 +31,7 @@ function briefOf(f, m, ids) {
   if (d.type === 'inconsistency' && d.sides) {
     return {
       title: L(`Conflicting instructions${d.med ? `: ${d.med}` : ''}`, `تعليمات متعارضة${d.med ? `: ${d.med}` : ''}`),
-      bullets: [L(`A · ${d.sides.a.text} — ${d.sides.a.source}${d.sides.a.date ? `, ${d.sides.a.date}` : ''}`, `أ · ${d.sides.a.text} — ${d.sides.a.source}${d.sides.a.date ? `، ${d.sides.a.date}` : ''}`), L(`B · ${d.sides.b.text} — ${d.sides.b.source}${d.sides.b.date ? `, ${d.sides.b.date}` : ''}`, `ب · ${d.sides.b.text} — ${d.sides.b.source}${d.sides.b.date ? `، ${d.sides.b.date}` : ''}`), d.reason],
+      bullets: [L(`A · ${d.sides.a.text} — ${d.sides.a.source}${d.sides.a.date ? `, ${d.sides.a.date}` : ''}`, `أ · ${d.sides.a.text} — ${d.sides.a.source}${d.sides.a.date ? `، ${d.sides.a.date}` : ''}`), L(`B · ${d.sides.b.text} — ${d.sides.b.source}${d.sides.b.date ? `, ${d.sides.b.date}` : ''}`, `ب · ${d.sides.b.text} — ${d.sides.b.source}${d.sides.b.date ? `، ${d.sides.b.date}` : ''}`), L(d.reason, 'مصدران مختلفان. المساعد يعرضهما ولا يقرر أيهما الصحيح. المستند الأحدث لا يذكر أن التغيير مقصود: إما أن الجرعة عُدّلت والسجل متأخر، أو أن أحدهما خطأ.')],
       review: L('Which instruction applies now. The newer document does not state that the change was intended.', 'أي التعليمات هي المعمول بها الآن؛ المستند الأحدث لا يذكر أن التغيير مقصود.'),
     };
   }

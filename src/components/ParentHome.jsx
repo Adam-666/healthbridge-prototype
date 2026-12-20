@@ -437,6 +437,14 @@ function visitQuestions(m) {
     q.push(L('Could the sleepiness and eating less be related to the valproate dose change?', 'هل يمكن أن يرتبط النعاس وقلة الأكل بتغيير جرعة الفالبروات؟'));
     q.push(L('Are there instructions for following his sleep and appetite at home?', 'هل توجد تعليمات لمتابعة نومه وشهيته في البيت؟'));
   }
+  for (const f of open) {
+    const d = f.latest.data;
+    if (d.type === 'follow_up_missing' && d.recommendation) q.push(L(`The earlier report recommended “${d.recommendation}”. Is it still needed, and when?`, `أوصى تقرير سابق بـ«${d.recommendation}». هل ما زالت مطلوبة؟ ومتى؟`));
+    if (d.type === 'med_omission') q.push(L(`${d.drug} is not on the new medicine list: was it stopped on purpose?`, `${DRUG_AR[d.drug] || d.drug} غير موجود في قائمة الأدوية الجديدة: هل أُوقف عمداً؟`));
+    if (d.type === 'inconsistency' && d.med) q.push(L(`Which instruction for ${d.med} applies now: “${d.sides?.a?.text}” or “${d.sides?.b?.text}”?`, `أي تعليمات ${DRUG_AR[d.med] || d.med} هي المعمول بها الآن: «${d.sides?.a?.text}» أم «${d.sides?.b?.text}»؟`));
+    if (d.type === 'drug_interaction') q.push(L(`Can ${d.drug} be given together with ${d.other}? The official label mentions them together.`, `هل يمكن إعطاء ${DRUG_AR[d.drug] || d.drug} مع ${DRUG_AR[d.other] || d.other}؟ النشرة الرسمية تذكرهما معاً.`));
+    if (d.type === 'duplicate_medicine') q.push(L(`Is the new ${d.as_written} instead of his current ${d.other || d.drug}, or in addition?`, `هل «${d.as_written}» الجديد بدل ${DRUG_AR[d.other || d.drug] || d.other || d.drug} الحالي أم إضافة إليه؟`));
+  }
   if (!m.weight && Object.values(m.meds).some((x) => x.prescribed)) q.push(L('Which weight are his doses based on?', 'على أي وزن تُحسب جرعاته؟'));
   for (const f of open) if (f.latest.data.type === 'possible_reaction') q.push(L(`Do the new symptoms after ${f.latest.data.drug} mean the medicine should change?`, `هل الأعراض الجديدة بعد ${f.latest.data.drug} تعني أن الدواء يجب أن يتغيّر؟`));
   return q;
