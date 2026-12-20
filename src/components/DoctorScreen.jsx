@@ -77,7 +77,7 @@ export function IxEvidence({ m, d }) {
         <div key={i} className="ixq">
           <div className="xs"><b>{L(`What the official ${q.label} label says`, `ماذا تقول النشرة الرسمية لدواء ${q.label}`)}</b> · {q.section}{pair?.from_snapshot ? ` · ${L('saved copy', 'نسخة محفوظة')} ${pair.from_snapshot}` : ''}</div>
           <blockquote dir="ltr">“{q.text}”</blockquote>
-          {q.dailymed && <a className="ixlink" href={q.dailymed} target="_blank" rel="noreferrer">📘 {L(`Open the full ${q.label} label on DailyMed (US National Library of Medicine)`, `افتح نشرة ${q.label} كاملة على DailyMed (المكتبة الوطنية الأمريكية للطب)`)} ↗</a>}
+          {q.dailymed && <a className="ixlink" href={q.dailymed} target="_blank" rel="noreferrer">✔ {L(`Verify the source: full ${q.label} label on DailyMed (US National Library of Medicine)`, `تحقّق من المصدر: نشرة ${q.label} كاملة على DailyMed (المكتبة الوطنية الأمريكية للطب)`)} ↗</a>}
         </div>
       ))}
       <div className="xs muted">{L('Searched by code in both labels: Drug interactions, Boxed warning, Warnings and precautions, Warnings, Precautions, Contraindications. Severity: not stated by this source. Verified: text found verbatim. Pharmacist review: pending.', 'بحث الكود في النشرتين: التداخلات الدوائية، والتحذير المؤطّر، والتحذيرات والاحتياطات، وموانع الاستعمال. درجة الخطورة: لا يحددها هذا المصدر. التحقق: النص موجود حرفياً. مراجعة الصيدلي: بانتظارها.')}</div>
