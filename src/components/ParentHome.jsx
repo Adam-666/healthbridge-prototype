@@ -48,14 +48,25 @@ export function cardFor(f, m, ids) {
   const fromHospital = /hospital/i.test(allergy?.provenance?.label || '');
   const where = allergy ? (fromHospital ? L(`his ${year} hospital report`, `تقرير المستشفى لعام ${year}`) : L('his record', 'سجلّه')) : L('his record', 'سجلّه');
   switch (d.type) {
-    case 'drug_interaction':
+    case 'drug_interaction': {
+      const nw = DRUG_AR[d.drug] || d.drug, cur = DRUG_AR[d.other] || d.other;
+      const key = [d.drug, d.other].sort().join('+');
+      const plain = [...(m.runs || [])].reverse().map((r) => r.data.agent?.compose).find((c) => c?.ix_plain && c.ix_key === key)?.ix_plain;
+      const q = d.label_quote || {};
       return {
-        kind: 'attention',
-        title: L(`Check with his doctor before giving ${d.drug} with his current medicines`, `تأكدوا مع طبيبه قبل إعطائه ${DRUG_AR[d.drug] || d.drug} مع أدويته الحالية`),
-        body: L(`The official label mentions ${d.drug} together with ${d.other}, which he takes now. We sent the exact text to his doctor. Do not stop or change any medicine on your own.`,
-          `النشرة الرسمية تذكر ${DRUG_AR[d.drug] || d.drug} مع ${DRUG_AR[d.other] || d.other} الذي يأخذه الآن. أرسلنا النص كما هو إلى طبيبه. لا توقفوا أي دواء ولا تغيّروه من تلقاء أنفسكم.`),
-        source: L(`Official FDA label · ${d.label_quote?.label || ''}`, `النشرة الرسمية (FDA) · ${DRUG_AR[d.label_quote?.label] || d.label_quote?.label || ''}`),
+        kind: 'attention', ix: true,
+        title: L(`⚠️ Warning: documented drug interaction between ${d.drug} and ${d.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
+        body: [
+          plain ? L(`What the official label says: ${plain}`, `ماذا تقول النشرة الرسمية: ${plain}`) : L(`This interaction is written in the official label (FDA); the original text is below and was sent to his doctor.`, `هذا التداخل مكتوب في النشرة الرسمية الأمريكية (FDA)، والنص الأصلي بالأسفل وأُرسل لطبيبه.`),
+          d.given === 'yes'
+            ? L(`Since he has taken it: contact his doctor today and tell them. Do not stop any medicine on your own.`, 'بما أنه أخذه: تواصلوا مع طبيبه اليوم وأخبروه. ولا توقفوا أي دواء من تلقاء أنفسكم.')
+            : L(`Do not give him ${d.drug} before you tell his doctor (and the doctor who prescribed it) that he takes ${d.other}, or ask the pharmacist. Do not stop any medicine he takes on your own.`, `لا تعطوه ${nw} قبل أن تُبلغوا طبيبه (والطبيب الذي وصفه) بأنه يأخذ ${cur}، أو تسألوا الصيدلي. ولا توقفوا أي دواء يأخذه من تلقاء أنفسكم.`),
+        ].join(' '),
+        note: q.text ? L(`Original text (${q.label} label, ${q.section}): “${q.text}”`, `النص الأصلي (نشرة ${q.label}، ${q.section}): “${q.text}”`) : null,
+        source: L(`Official FDA label · ${q.label || ''}${plain ? ' · plain wording by AI from the official text' : ''}`, `النشرة الرسمية (FDA) · ${DRUG_AR[q.label] || q.label || ''}${plain ? ' · الصياغة المبسّطة بالذكاء الاصطناعي من النص الرسمي' : ''}`),
+        link: q.dailymed || null,
       };
+    }
     case 'allergy_conflict':
       return {
         kind: 'attention', allergyLine: true,
@@ -202,7 +213,10 @@ function actionLine(m, lr) {
   if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call an ambulance (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
   if (touched.some((f) => /Improving per parent/.test(f.latest.data.status))) return ['today', L('Contact his doctor today. If breathing gets hard again, or his lips or face swell, call an ambulance (998 in the UAE · 123 in Egypt).', 'تواصلوا مع طبيبه اليوم. وإن عادت صعوبة التنفس أو تورّمت شفتاه أو وجهه فاتصلوا بالإسعاف (998 في الإمارات · 123 في مصر).')];
   const ixRun = lr?.data.ddi_screening?.pairs?.some((p) => p.status === 'mention_found');
-  if (ixRun || touched.some((f) => f.latest.data.type === 'drug_interaction' && !/^(Dismissed|Closed|Accepted)/.test(f.latest.data.status))) return ['today', L('Before he starts the new medicine: make sure the doctor who prescribed it knows his other medicines, or ask the pharmacist. Do not stop any medicine on your own.', 'قبل أن يبدأ الدواء الجديد: تأكدوا أن الطبيب الذي وصفه يعرف أدويته الأخرى، أو اسألوا الصيدلي. ولا توقفوا أي دواء من تلقاء أنفسكم.')];
+  const ixF = touched.find((f) => f.latest.data.type === 'drug_interaction' && !/^(Dismissed|Closed|Accepted)/.test(f.latest.data.status));
+  if (ixRun || ixF) { const d = ixF?.latest.data || {}; const nw = DRUG_AR[d.drug] || d.drug || L('the new medicine', 'الدواء الجديد');
+    return ['now', d.given === 'yes' ? L(`Drug interaction warning: contact his doctor today and tell them he took ${d.drug}. Do not stop any medicine on your own.`, `تحذير تداخل دوائي: تواصلوا مع طبيبه اليوم وأخبروه أنه أخذ ${nw}. ولا توقفوا أي دواء من تلقاء أنفسكم.`)
+      : L(`Drug interaction warning: do not give him ${d.drug || 'the new medicine'} before telling his doctor, or asking the pharmacist. Do not stop any medicine on your own.`, `تحذير تداخل دوائي: لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. ولا توقفوا أي دواء من تلقاء أنفسكم.`)]; }
   if (touched.some((f) => ['allergy_conflict', 'allergy_exposure'].includes(f.latest.data.type) && !/^(Dismissed|Closed)/.test(f.latest.data.status))) return ['today', L('Before the next dose: talk to his doctor or pharmacist now.', 'قبل الجرعة التالية: كلّم طبيبه أو الصيدلي الآن.')];
   return null;
 }
@@ -214,7 +228,10 @@ function wowOf(lr, m) {
     const f = m.findings[fid]; if (!f) continue;
     const i = f.versions.findIndex((x) => x.data.trigger === lr.data.trigger); if (i < 0) continue;
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
-    if (v.type === 'drug_interaction' && !prev) out.push(['w1', L('Found: a new medicine mentioned with his current one in the official label', 'اكتشاف: الدواء الجديد مذكور مع دوائه الحالي في النشرة الرسمية'), L('Checked against every medicine he takes, in both official labels. His doctor decides.', 'فحصناه مع كل دواء يأخذه، في نشرة كل منهما. والقرار لطبيبه.')]);
+    if (v.type === 'drug_interaction' && !prev) { const nw = DRUG_AR[v.drug] || v.drug, cur = DRUG_AR[v.other] || v.other;
+      out.push(['w1', L(`⚠️ Warning: documented drug interaction between ${v.drug} and ${v.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
+        v.given === 'yes' ? L(`He has taken ${v.drug}: tell his doctor today. What the official label says is in “What we understood” below.`, `أخذ ${nw}: أخبروا طبيبه اليوم. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)
+          : L(`Do not give him ${v.drug} before telling his doctor or asking the pharmacist. What the official label says is in “What we understood” below.`, `لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. وما تقوله النشرة الرسمية في «ماذا فهمنا» بالأسفل.`)]); }
     else if (['allergy_conflict', 'allergy_exposure'].includes(v.type) && !prev) out.push(['w1', L('Found: today’s medicine linked to an allergy recorded years ago', 'اكتشاف: ربطنا دواء اليوم بحساسية مسجّلة منذ سنوات'), L('A new paper was checked against his whole history, not read on its own.', 'لم تُقرأ الورقة الجديدة وحدها، بل قورنت بتاريخه الصحي كله.')]);
     else if (v.type === 'med_effect_pattern' && prev && (v.balance?.against > prev.balance?.against || /Resolved|Weakened/.test(v.status))) out.push(['w3', L('Re-assessed: new information lowered the concern', 'إعادة تقييم: المعلومة الجديدة خفّضت درجة القلق'), L('The agent changed its own earlier conclusion, and explains why.', 'غيّر المساعد استنتاجه السابق بنفسه، ويشرح السبب.')]);
     // the discovery is shown once: when this link is first made, not again with every new note
@@ -264,7 +281,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">✨</span><div><b>{t}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">{/^⚠️/.test(t) ? "🚫" : "✨"}</span><div><b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was sent to the doctor screen for review, and the summary was updated.', 'تم تحويل التنبيه إلى شاشة الطبيب للمراجعة، وتحديث الملخص.')}</div>}
@@ -345,7 +362,8 @@ function storyPoints(m, ids) {
   for (const f of open) {
     if (['allergy_conflict', 'med_effect_pattern'].includes(f.latest.data.type)) continue;
     const c = cardFor(f, m, ids);
-    pts.push({ kind: c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine });
+    const card = { kind: c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
+    if (c.ix) pts.unshift(card); else pts.push(card);
   }
   return pts;
 }

@@ -20,12 +20,12 @@ function briefOf(f, m, ids) {
   if (d.type === 'drug_interaction') {
     const q = d.label_quote || {};
     return {
-      title: L(`⚠️ Possible drug interaction: ${d.drug} + ${d.other}`, `⚠️ تداخل دوائي محتمل: ${d.drug} + ${d.other}`),
+      title: L(`⚠️ Drug interaction documented in the official label: ${d.drug} + ${d.other}`, `⚠️ تداخل دوائي موثّق في النشرة الرسمية: ${d.drug} + ${d.other}`),
       bullets: [
         L(`New medicine: ${d.drug} (named by the family on ${dateL(f.latest.t)}). He currently takes ${d.other}.`, `الدواء الجديد: ${d.drug} (ذكره الأهل في ${dateL(f.latest.t)}). ويأخذ حالياً ${d.other}.`),
         <IxEvidence key="ix" m={m} d={d} />,
       ],
-      review: L('Whether the combination is intended, and whether the prescriber of each medicine knows about the other.', 'هل الجمع بينهما مقصود، وهل يعرف من وصف كل دواء بالدواء الآخر.'),
+      review: L('The interaction is documented in the label; what it means for Youssef (whether the combination is intended, and whether each prescriber knows about the other) is the doctor’s decision.', 'التداخل موثّق في النشرة؛ وما يعنيه ليوسف (هل الجمع مقصود، وهل يعرف من وصف كل دواء بالآخر) قرار الطبيب.'),
     };
   }
   if (d.type === 'allergy_conflict') {
