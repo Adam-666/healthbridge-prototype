@@ -2,7 +2,7 @@
 // 1 Clinical brief · 2 Patient summary boxes · 3 Evidence behind the alerts · 4 Agent summary (+ full reasoning and timeline on demand).
 // Every line is built from the record by code; nothing here is written by the AI.
 import { useState } from 'react';
-import { displayStatus, plainStatus, titleOf } from '../client.js';
+import { displayStatus, plainStatus, titleOf, medStatus, MED_STATUS } from '../client.js';
 import { L, dateL, term, doseL } from '../i18n.js';
 
 const OPEN = (st) => !/^(Accepted|Dismissed|Closed)/.test(st);
@@ -183,12 +183,12 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
         </section>
         <section className="dcard"><div className="dbox">{L('Medicines', 'الأدوية')}</div>
           <div className="dsub">{L('Current', 'الحالية')}</div>
-          {s.meds.map((x) => { const c = m.meds[x.name]?.changes?.slice(-1)[0]; return <div key={x.name} className={x.conflict ? 'bad' : ''}><b dir="ltr">{x.name}</b> {doseL(x.dose)}{c ? L(` · changed from ${c.data.from} on ${dateL(c.t)}`, ` · تغيّرت من ${doseL(c.data.from)} في ${dateL(c.t)}`) : ''}</div>; })}
+          {s.meds.map((x) => { const c = m.meds[x.name]?.changes?.slice(-1)[0]; const ms = MED_STATUS[medStatus(m, x.name, s.now || m.events[m.events.length - 1]?.t)]; return <div key={x.name} className={x.conflict ? 'bad' : ''}><b dir="ltr">{x.name}</b> {doseL(x.dose)}{ms && <span className="muted xs"> · {L(...ms)}</span>}{c ? L(` · changed from ${c.data.from} on ${dateL(c.t)}`, ` · تغيّرت من ${doseL(c.data.from)} في ${dateL(c.t)}`) : ''}</div>; })}
           {pastMeds.length > 0 && <><div className="dsub">{L('Previous', 'السابقة')}</div>{pastMeds.map((o) => <div key={o.id} className="muted">{o.data.extracted.medicines.map((x) => x.as_written).join(', ')} · {dateL(o.t)} · {L('stopped after a reaction', 'أُوقف بعد تفاعل')}</div>)}</>}
         </section>
         <section className="dcard"><div className="dbox">{L('Tests and imaging', 'التحاليل والأشعة')}</div>
           {s.labs.map((l) => (
-            <div key={l.test}><b dir="ltr">{l.test}</b> {l.history.map((x) => `${x.data.value_text ?? x.data.value}`).join(' → ')} {l.last.data.unit} · {dateL(l.last.t)} <span className={l.state.startsWith('within') ? 'okc' : 'bad'}>{l.state.startsWith('within') ? L('within range', 'ضمن المدى') : L('outside range', 'خارج المدى')}</span></div>
+            <div key={l.test}><b dir="ltr">{l.test}</b> {l.history.every((x) => String(x.data.unit || '').toLowerCase().replace('iu/', 'u/') === String(l.last.data.unit || '').toLowerCase().replace('iu/', 'u/')) ? <>{l.history.map((x) => `${x.data.value_text ?? x.data.value}`).join(' → ')} {l.last.data.unit}</> : l.history.map((x) => `${x.data.value_text ?? x.data.value} ${x.data.unit}`).join(' · ') + L(' (different units: not compared)', ' (وحدات مختلفة: لا تُقارن)')} · {dateL(l.last.t)} <span className={l.state.startsWith('within') ? 'okc' : 'bad'}>{l.state.startsWith('within') ? L('within range', 'ضمن المدى') : L('outside range', 'خارج المدى')}</span></div>
           ))}
           {m.records.filter((e) => e.kind === 'imaging').map((e) => <div key={e.id}><b>{titleOf(e)}</b> · {dateL(e.t)}<div className="evq" dir="auto">{L('Impression:', 'الخلاصة:')} “{e.data.impression || e.data.findings}”</div></div>)}
         </section>

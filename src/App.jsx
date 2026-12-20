@@ -27,6 +27,7 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
           <li>{L('Get ready for the next doctor visit.', 'الاستعداد لزيارة الطبيب القادمة.')}</li>
         </ul>
         <p className="ph-mute" style={{ fontSize: 13.5 }}>{L('This is a demo with Youssef, a made-up 7-year-old. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you exactly.', 'هذه نسخة تجريبية مع يوسف، طفل افتراضي عمره 7 سنوات. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط.')}</p>
+        <p className="ph-mute" style={{ fontSize: 12.5 }}>{L('Privacy: the record stays in this browser and our server stores nothing. To run the assistant, your message and a summary of the file are sent to external AI services, so please use the demo data only, not a real child’s data.', 'الخصوصية: يبقى السجل في هذا المتصفح، والخادم لا يخزّن شيئاً. لتشغيل المساعد تُرسل رسالتكم وملخص الملف إلى خدمات ذكاء اصطناعي خارجية، لذلك استخدموا بيانات التجربة فقط، لا بيانات طفل حقيقي.')}</p>
         {needCode && (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <b>{L('Access code', 'رمز الدخول')}</b>

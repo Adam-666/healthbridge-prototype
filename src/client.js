@@ -98,7 +98,7 @@ export function factStatus(e) {
 
 export const PLAIN_STATUS_EXTRA = { 'Needs clinician review': 'needs the doctor’s review', 'Corrected by parent': 'corrected by the family · waiting for the doctor', 'Improving per parent': 'improving per the family · contact the doctor today' };
 const PLAIN_STATUS = { Strengthened: 'strong evidence', Potential: 'possible', 'Needs clinician': 'needs a doctor', Accepted: 'accepted', Dismissed: 'rejected', 'Review later': 'for later review', 'Awaiting information': 'waiting for an answer', 'Potential inconsistency': 'possible inconsistency', 'Closed · allergy removed by the doctor': 'closed: allergy removed by the doctor', 'Needs clinician review now': 'needs a doctor now', Weakened: 'weaker evidence' };
-const PLAIN_STATUS_AR = { 'Needs clinician review': 'يحتاج مراجعة الطبيب', 'Corrected by parent': 'صحّحه الأهل · ينتظر الطبيب', 'Improving per parent': 'يتحسن حسب الأهل · تواصلوا مع الطبيب اليوم', Strengthened: 'أدلة قوية', Potential: 'محتمل', 'Needs clinician': 'يحتاج الطبيب', Accepted: 'قبله الطبيب', Dismissed: 'رفضه الطبيب', 'Review later': 'للمراجعة لاحقاً', 'Awaiting information': 'في انتظار إجابة', 'Potential inconsistency': 'تعارض محتمل', 'Closed · allergy removed by the doctor': 'أُغلق: أزال الطبيب الحساسية', 'Needs clinician review now': 'يحتاج الطبيب الآن', Weakened: 'أدلة أضعف', 'Resolved – causality unconfirmed': 'انتهى · السبب غير مؤكد' };
+const PLAIN_STATUS_AR = { 'Updated · newer result found, for the doctor to confirm': 'تحدّث: وصلت نتيجة أحدث · ينتظر تأكيد الطبيب', 'Updated · newer record found, for the doctor to confirm': 'تحدّث: وصل سجل أحدث · ينتظر تأكيد الطبيب', 'Needs clinician review': 'يحتاج مراجعة الطبيب', 'Corrected by parent': 'صحّحه الأهل · ينتظر الطبيب', 'Improving per parent': 'يتحسن حسب الأهل · تواصلوا مع الطبيب اليوم', Strengthened: 'أدلة قوية', Potential: 'محتمل', 'Needs clinician': 'يحتاج الطبيب', Accepted: 'قبله الطبيب', Dismissed: 'رفضه الطبيب', 'Review later': 'للمراجعة لاحقاً', 'Awaiting information': 'في انتظار إجابة', 'Potential inconsistency': 'تعارض محتمل', 'Closed · allergy removed by the doctor': 'أُغلق: أزال الطبيب الحساسية', 'Needs clinician review now': 'يحتاج الطبيب الآن', Weakened: 'أدلة أضعف', 'Resolved – causality unconfirmed': 'انتهى · السبب غير مؤكد' };
 export const plainStatus = (s) => (isAr() ? PLAIN_STATUS_AR[s] : null) || PLAIN_STATUS_EXTRA[s] || PLAIN_STATUS[s] || s;
 export function displayStatus(m, fid) {
   const f = m.findings[fid];
@@ -115,3 +115,19 @@ export function statusClass(s) {
 }
 
 export { project, openWatch, fmtDate, relTime };
+
+// Prescribed vs actually taken: a medicine from a prescription or report counts as "started" only when the family says so.
+// 'given' · 'not_started' (the family said it was not started) · 'unconfirmed' (recent prescription, no word yet) · 'long_term'
+const GAVE = /(أعطي|اعطي|أعطا|اعطا|اديت|ادّيت|اديناه|بدأ|بدا|ياخد|يأخذ|بياخد|أخذ|اخذ|خد|gave|given|giving|started|taking|takes|took)/i;
+const NOT = /(لم|لسه|لسا|ما |مش|مابدأ|ما بدأ|not yet|haven.?t|has not|didn.?t|not started|لم أبدأ|لم نبدأ|لم أعطه)/i;
+export function medStatus(m, g, now) {
+  const med = m.meds[g]; if (!med?.start) return 'long_term';
+  if (med.start.kind !== 'prescription') return 'long_term';
+  const notes = m.observations.filter((o) => o.t >= med.since && (o.data.extracted?.medicines || []).some((x) => x.generic === g));
+  const last = notes[notes.length - 1];
+  if (last && NOT.test(last.data.text || '') && /(بدأ|بدا|أعط|اعط|start|give|given|اد)/i.test(last.data.text || '')) return 'not_started';
+  if (notes.some((o) => GAVE.test(o.data.text || '') && !NOT.test(o.data.text || ''))) return 'given';
+  const days = (new Date(String(now).slice(0, 10)) - new Date(String(med.since).slice(0, 10))) / 86400000;
+  return days <= 30 ? 'unconfirmed' : 'long_term';
+}
+export const MED_STATUS = { given: ['started · confirmed by the family', 'بدأه · أكّده الأهل'], not_started: ['prescribed · not started yet', 'موصوف · لم يبدأ بعد'], unconfirmed: ['prescribed · start not confirmed', 'موصوف · لم يتأكد بدؤه'] };

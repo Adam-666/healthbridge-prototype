@@ -3,7 +3,7 @@
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
 import { useEffect, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
-import { fmtDate } from '../client.js';
+import { fmtDate, medStatus, MED_STATUS } from '../client.js';
 import { L, dateL, isAr, setLang, term, doseL } from '../i18n.js';
 
 const ATTENTION = new Set(['allergy_conflict', 'allergy_exposure', 'warning']);
@@ -49,6 +49,7 @@ export function cardFor(f, m, ids) {
   const where = allergy ? (fromHospital ? L(`his ${year} hospital report`, `تقرير المستشفى لعام ${year}`) : L('his record', 'سجلّه')) : L('his record', 'سجلّه');
   switch (d.type) {
     case 'follow_up_missing':
+      if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: L('The follow-up arrived: waiting for his doctor to confirm', 'وصلت المتابعة: ننتظر تأكيد الطبيب'), body: L('A newer record is now in his file. The alert stays on his doctor’s list until the doctor confirms it.', 'صار في ملفه سجل أحدث. ويبقى التنبيه في قائمة الطبيب حتى يؤكده.'), source: L('Follow-up check · his file', 'فحص المتابعة · ملفه') };
       return {
         kind: 'watch', calm: true,
         title: d.test ? L(`A test to ask about: ${d.test}`, `تحليل اسألوا عنه: ${d.test}`) : L('A follow-up to ask about', 'متابعة اسألوا عنها'),
@@ -226,7 +227,7 @@ function stepsFromRun(lr, m) {
         ? L('The new information points the other way: we lowered the concern on the medicine-change alert.', 'المعلومة الجديدة تشير للاتجاه المعاكس: خفّضنا درجة القلق في تنبيه تغيير الجرعة.')
         : L('We linked this to the earlier valproate dose change, your notes and the liver test.', 'ربطنا هذا بتغيير جرعة الفالبروات السابق، وبملاحظاتكم، وبتحليل الكبد.')]);
     } else if (isNew && (['drug_interaction', 'duplicate_medicine', 'med_omission'].includes(v.data.type) || (v.data.type === 'inconsistency' && v.data.med))) continue;
-    else if (/^Closed · follow-up found/.test(v.data.status)) out.push(['✅', L('The follow-up we were waiting for is now in his file.', 'المتابعة التي كنا ننتظرها صارت في ملفه.')]);
+    else if (/^(Closed · follow-up found|Updated · newer)/.test(v.data.status)) out.push(['✅', L('The follow-up we were waiting for is now in his file; the alert stays for his doctor to confirm.', 'المتابعة التي كنا ننتظرها صارت في ملفه، ويبقى التنبيه حتى يؤكده الطبيب.')]);
     else if (isNew && v.data.type === 'follow_up_missing') out.push(['📋', v.data.test ? L(`No later ${v.data.test} test found in his file: a question for his doctor.`, `لم نجد إعادة لتحليل ${v.data.test} في ملفه: سؤال لطبيبه.`) : L(`A recommended follow-up (“${v.data.recommendation}”) is not found in his file.`, `متابعة أوصى بها تقرير سابق («${v.data.recommendation}») لم نجد ما يدل على تنفيذها في ملفه.`)]);
     else if (isNew) out.push(['⚠️', cardFor(f, m, byId(m)).title]);
     else out.push(['🔍', L('We re-checked an earlier alert with this new information.', 'أعدنا فحص تنبيه سابق بهذه المعلومة الجديدة.')]);
@@ -242,7 +243,7 @@ function stepsFromRun(lr, m) {
   return out;
 }
 
-const STAGES = [['Reading', 'يقرأ'], ['Understanding', 'يفهم'], ['Checking his record and sources', 'يبحث في سجله والمصادر'], ['Deciding on alerts', 'يقرر التنبيه'], ['Sending to the doctor screen', 'يرسله لشاشة الطبيب']];
+const STAGES = [['Reading', 'يقرأ'], ['Understanding', 'يفهم'], ['Checking his record and sources', 'يبحث في سجله والمصادر'], ['Deciding on alerts', 'يقرر التنبيه'], ['Adding to the doctor screen', 'يضيفه لشاشة الطبيب']];
 
 function stageOf(live) {
   if (!live?.running) return 5;
@@ -339,7 +340,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
           {wowOf(lr, m).map(([k, t, d]) => <div key={k} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "🚫" : "✨"}</span><div><b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
-            {lr.data.findings.length > 0 && <div>✅ {L('The alert was sent to the doctor screen for review, and the summary was updated.', 'تم تحويل التنبيه إلى شاشة الطبيب للمراجعة، وتحديث الملخص.')}</div>}
+            {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app for review (no message is sent to a doctor).', 'أُضيف التنبيه إلى شاشة الطبيب داخل التطبيق للمراجعة (لا تُرسل رسالة لأي طبيب).')}</div>}
             {act && <div className={`ph-act ${act[0]}`}>⚠️ {act[1]}</div>}
           </div>
           <details className="ph-found" open>
@@ -387,7 +388,10 @@ function storyPoints(m, ids) {
     const seen = [];
     for (const o of [...notes].reverse()) for (const c of [...(o.data.extracted.symptoms || []).filter((x) => x !== 'other'), ...(o.data.extracted.other_symptoms || [])]) if (!seen.includes(c)) seen.push(c);
     const alts = m.events.filter((e) => e.kind === 'lab_result' && e.data.test === 'ALT').sort((a, b) => (a.t < b.t ? -1 : 1));
-    const before = [...alts].reverse().find((e) => e.t < since); const high = alts.find((e) => e.t >= since && e.data.value > e.data.range_high);
+    const sameU = (a, b) => String(a?.data.unit || '').toLowerCase().replace('iu/', 'u/') === String(b?.data.unit || '').toLowerCase().replace('iu/', 'u/');
+    const before0 = [...alts].reverse().find((e) => e.t < since); const high = alts.find((e) => e.t >= since && e.data.value > e.data.range_high);
+    // an earlier value is compared only if it is in the same unit as the raised one
+    const before = before0 && high && sameU(before0, high) ? before0 : null;
     const last = alts[alts.length - 1];
     const normalAgain = high && last && last.t > high.t && last.data.value <= last.data.range_high;
     const label = (m.runs || []).flatMap((r) => r.data.external || []).reverse().find((r) => r.ok && r.found && Array.isArray(r.matches) && r.drug === 'valproate');
@@ -439,7 +443,7 @@ function visitQuestions(m) {
   }
   for (const f of open) {
     const d = f.latest.data;
-    if (d.type === 'follow_up_missing' && d.recommendation) q.push(L(`The earlier report recommended “${d.recommendation}”. Is it still needed, and when?`, `أوصى تقرير سابق بـ«${d.recommendation}». هل ما زالت مطلوبة؟ ومتى؟`));
+    if (d.type === 'follow_up_missing' && d.recommendation && !/^Updated/.test(d.status)) q.push(L(`The earlier report recommended “${d.recommendation}”. Is it still needed, and when?`, `أوصى تقرير سابق بـ«${d.recommendation}». هل ما زالت مطلوبة؟ ومتى؟`));
     if (d.type === 'med_omission') q.push(L(`${d.drug} is not on the new medicine list: was it stopped on purpose?`, `${DRUG_AR[d.drug] || d.drug} غير موجود في قائمة الأدوية الجديدة: هل أُوقف عمداً؟`));
     if (d.type === 'inconsistency' && d.med) q.push(L(`Which instruction for ${d.med} applies now: “${d.sides?.a?.text}” or “${d.sides?.b?.text}”?`, `أي تعليمات ${DRUG_AR[d.med] || d.med} هي المعمول بها الآن: «${d.sides?.a?.text}» أم «${d.sides?.b?.text}»؟`));
     if (d.type === 'drug_interaction') q.push(L(`Can ${d.drug} be given together with ${d.other}? The official label mentions them together.`, `هل يمكن إعطاء ${DRUG_AR[d.drug] || d.drug} مع ${DRUG_AR[d.other] || d.other}؟ النشرة الرسمية تذكرهما معاً.`));
@@ -580,6 +584,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
               <li key={x.name} className={x.conflict ? 'bad' : ''}>
                 <b dir="ltr">{x.name}</b> <span dir="auto">{doseL(x.dose)}</span>
                 {x.conflict && <span className="ph-warn"> · {L('same family as his allergy', 'من عائلة دواء الحساسية')}</span>}
+                {MED_STATUS[medStatus(m, x.name, now)] && <span className="tag-doc">{L(...MED_STATUS[medStatus(m, x.name, now)])}</span>}
                 {rx?.kind === 'prescription' && <span className={ai ? 'tag-ai' : 'tag-doc'}>{ai ? L('read by AI from the photo · you confirmed it', 'قرأه الذكاء الاصطناعي من الصورة · وأكّدتموه') : L('from the prescription', 'من الوصفة')}</span>}
               </li>
             );
