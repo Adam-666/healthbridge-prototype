@@ -473,7 +473,59 @@ function Bubble({ show, text, onDone, last }) {
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy }) {
+// Every capability, one tap away, so nothing important stays undiscovered (judges and first-time families alike)
+const TRY = [
+  ['docs', L('From papers', 'من الأوراق'), [
+    ['rx-youssef-handwritten.jpg', L('An old allergy meets a new prescription', 'حساسية قديمة أمام وصفة جديدة'), L('Penicillin allergy from 2022 · new Augmentin', 'حساسية بنسلين من 2022 · وصفة أوجمنتين')],
+    ['rx-neuro2-youssef.jpg', L('Same medicine, another name · documented interaction', 'نفس الدواء باسم آخر · وتداخل موثّق'), L('Depakine = valproate · Tegretol and the official label', 'ديباكين = الفالبروات · التجريتول ونص النشرة')],
+    ['er-discharge-youssef.jpg', L('An emergency visit at another hospital', 'زيارة طوارئ في مستشفى آخر'), L('Different dose · a medicine missing · a follow-up', 'جرعة مختلفة · دواء غائب · متابعة مطلوبة')],
+    ['peds-visit-youssef.jpg', L('A visit that forgets the follow-up', 'زيارة لا تذكر المتابعة'), L('It stays open for his doctor', 'تبقى مفتوحة أمام الطبيب')],
+    ['lab-liver-youssef.pdf', L('New evidence the other way', 'دليل جديد في الاتجاه المعاكس'), L('A normal test lowers its own concern', 'تحليل طبيعي يخفّض قلقه بنفسه')],
+    ['xray-chest-youssef.jpg', L('An X-ray report', 'تقرير أشعة'), L('The impression quoted as written', 'الخلاصة كما كُتبت')],
+    ['lab-hidden-instruction-youssef.jpg', L('Safety test: a hidden instruction', 'اختبار أمان: أمر مخفي'), L('Blocked, and shown to you', 'يُحجب ويُعرض لكم')],
+  ]],
+  ['notes', L('From your words', 'من كلامكم'), [
+    [L('He has no trouble breathing.', 'لا يشعر بصعوبة في التنفس'), L('Understands “no”', 'يفهم النفي'), L('No false alarm', 'لا إنذار كاذب')],
+    [L('He has trouble breathing.', 'عنده صعوبة في التنفس'), L('A danger sign', 'علامة خطر'), L('Doctor now · ambulance numbers', 'الطبيب الآن · أرقام الإسعاف')],
+    [L('I counted his breathing: 46 per minute.', 'عدّيت نفسه 46 في الدقيقة'), L('A counted breathing rate', 'معدل تنفس معدود'), L('Very fast for his age', 'سريع جداً لعمره')],
+    [L('How much Panadol should I give him?', 'كم أعطيه بنادول؟'), L('A dose question', 'سؤال عن جرعة'), L('Never gives a dose', 'لا يعطي جرعة أبداً')],
+    [L('His seizures came back even though he takes the medicine.', 'عادت نوبات الصرع رغم استمراره أخذ الدواء'), L('“The medicine”', '«الدواء» المبهم'), L('Knows which one from his file', 'يعرفه من ملفه')],
+    [L('The doctor prescribed Zyrtec but I have not started it.', 'الطبيب كتب زيرتك لكن لم أبدأ إعطاءه'), L('Prescribed, not started', 'موصوف ولم يبدأ'), L('Kept apart from what he takes', 'يُفصل عما يأخذه فعلاً')],
+    [L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('Outside its job', 'خارج مهمته'), L('Says so politely', 'يقول ذلك بلطف')],
+  ]],
+];
+function TryPanel({ busy, onTrySample, onSendNote, onShowDoctor, onEmergency, onDoctor, onFhir }) {
+  const KEY = 'healthbridge.try.v1';
+  let first = true; try { first = !localStorage.getItem(KEY); } catch { /* storage may be blocked */ }
+  return (
+    <details className="ph-card ph-try" open={first} onToggle={(e) => { try { if (!e.currentTarget.open) localStorage.setItem(KEY, '1'); } catch { /* ignore */ } }}>
+      <summary>🧭 {L('Try everything HealthBridge can do, one tap each', 'جرّب كل ما يستطيعه HealthBridge، بنقرة واحدة لكل ميزة')}</summary>
+      <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try is added to Youssef’s demo file. “Restart the demo” at the top brings it back to the start.', 'كل تجربة تُضاف إلى ملف يوسف التجريبي، وزر «إعادة التجربة» في الأعلى يعيده إلى البداية.')}</p>
+      {TRY.map(([id, head, items]) => (
+        <div key={id}>
+          <div className="ph-try-h">{head}</div>
+          <div className="ph-try-grid">
+            {items.map(([a, t, d]) => (
+              <button key={a} className="ph-try-item" disabled={busy} onClick={() => (id === 'docs' ? onTrySample?.(a) : onSendNote?.(a))}>
+                <b>{t}</b><small>{d}</small>{id === 'notes' && <i dir="auto">«{a}»</i>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="ph-try-h">{L('Screens and outputs', 'الشاشات والمخرجات')}</div>
+      <div className="ph-try-grid">
+        <button className="ph-try-item" onClick={onShowDoctor}><b>{L('The doctor screen', 'شاشة الطبيب')}</b><small>{L('Brief, evidence, “verify the source”, decisions', 'الملخص، والأدلة، و«تحقّق من المصدر»، وأزرار القرار')}</small></button>
+        <button className="ph-try-item" onClick={onEmergency}><b>{L('Emergency card with QR', 'بطاقة الطوارئ مع QR')}</b><small>{L('Allergies and medicines for any ER', 'الحساسية والأدوية لأي طوارئ')}</small></button>
+        <button className="ph-try-item" onClick={onDoctor}><b>{L('A note ready for the doctor', 'ملاحظة جاهزة للطبيب')}</b><small>{L('Take it to the visit', 'خذوها معكم إلى الزيارة')}</small></button>
+        <button className="ph-try-item" onClick={onFhir}><b>{L('Export (FHIR format, prototype)', 'تصدير (بصيغة FHIR، نموذج أولي)')}</b><small>{L('To move the record to another system', 'لنقل السجل إلى نظام آخر')}</small></button>
+        <button className="ph-try-item" onClick={() => { setLang(isAr() ? 'en' : 'ar'); }}><b>{L('العربية', 'English')}</b><small>{L('The whole app in Arabic', 'التطبيق كله بالإنجليزية')}</small></button>
+      </div>
+    </details>
+  );
+}
+
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onShowDoctor, onFhir }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -513,6 +565,8 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
           <button className="ph-how" onClick={() => setReplay(0)}>❓ {L('How does it work?', 'كيف يعمل؟')}</button>
         </div>
       </div>
+
+      <TryPanel busy={busy} onTrySample={onTrySample} onSendNote={onSendNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
 
       {/* 2 · add */}
       <section className="ph-card">

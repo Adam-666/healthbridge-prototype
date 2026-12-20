@@ -600,3 +600,9 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .agnotes.cont .ccl li.alert { color: #8A2A0C; font-weight: 700; }
 .agnotes.cont .ccl li.ok { color: #1F6B52; }
 .agnotes.cont .ccl li.incomplete { color: #8A6A0C; }
+.fam .ph-try summary { font-weight: 800; font-size: 16px; cursor: pointer; color: #1F4A43; }
+.fam .ph-try-h { font-weight: 800; margin: 12px 0 6px; color: #3B2E6B; font-size: 14px; }
+.fam .ph-try-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.fam .ph-try-item { text-align: start; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid #D7E6E2; background: #F7FBFA; cursor: pointer; font: inherit; color: #26302F; }
+.fam .ph-try-item:hover:not(:disabled) { border-color: #2F6F63; background: #EEF7F4; }
+.fam .ph-try-item b { font-size: 14px; } .fam .ph-try-item small { font-size: 12.5px; color: #5A6B68; } .fam .ph-try-item i { font-size: 12px; color: #8A6A0C; font-style: normal; }

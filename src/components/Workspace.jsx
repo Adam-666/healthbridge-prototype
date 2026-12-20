@@ -43,7 +43,10 @@ const ER_TYPED = { document_type: 'other', patient: PT, document_date: '26 Nov 2
 const PEDS_TYPED = { document_type: 'other', patient: PT, document_date: '04 Dec 2026', issuer: 'Demo Family Clinic', department: 'Paediatrics', medicines_section: 'Current medications',
   medicines: [M('Levetiracetam', '250 mg', 'twice daily', 'levetiracetam', 'antiseizure'), M('Depakine (valproate)', '250 mg', 'twice daily', 'valproate', 'antiseizure')],
   follow_up: [], lab_tests: [], imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const TYPED_DOCS = { 'er-discharge-youssef.jpg': ER_TYPED, 'peds-visit-youssef.jpg': PEDS_TYPED };
+const NEURO2_TYPED = { document_type: 'prescription', patient: PT, document_date: '07 Dec 2026', issuer: 'Demo Neurology Centre', department: 'Neurology', medicines_section: 'Rx',
+  medicines: [M('Depakine (valproate)', '250 mg', 'twice daily', 'valproate', 'antiseizure'), M('Tegretol (carbamazepine)', '100 mg', 'twice daily', 'carbamazepine', 'antiseizure')],
+  follow_up: [{ as_written: 'Review in 4 weeks', type: 'visit', target: 'neurology', within: '4 weeks', within_days: 28 }], lab_tests: [], imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const TYPED_DOCS = { 'rx-neuro2-youssef.jpg': NEURO2_TYPED, 'er-discharge-youssef.jpg': ER_TYPED, 'peds-visit-youssef.jpg': PEDS_TYPED };
 // The typed version of the synthetic chest X-ray sample, used only when the AI reader is busy
 const XRAY_TYPED = { document_type: 'imaging_report', date: '2026-12-09', patient: { name: 'Youssef Al-Rashid', age: '7 years', sex: 'Male' }, medicines: [], lab_tests: [], no_allergies_stated: false, unreadable_parts: '',
   imaging: { modality: 'Chest X-ray, PA view', body_part: 'Chest', findings: 'Both lungs are clear. No focal consolidation. No pleural effusion. No pneumothorax. Heart size is normal.', impression: 'Normal chest X-ray. No radiological sign of pneumonia.' } };
@@ -264,7 +267,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onTrySample={(file) => setUpload({ preset: file })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
         <Safe><DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid, preset) => openReview(fid, preset)} onWhy={setDrawer} onExplain={setWhy} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
