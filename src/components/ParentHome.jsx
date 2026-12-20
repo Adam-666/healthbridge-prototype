@@ -345,8 +345,8 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p>{L('We could not finish checking this medicine with his other medicines. This does not mean it is safe: tell his doctor or pharmacist about it before giving it.', 'لم نستطع إكمال فحص هذا الدواء مع أدويته الأخرى. هذا لا يعني أنه آمن: أخبروا طبيبه أو الصيدلي به قبل إعطائه.')}</p>
             </div>
           )}
-          {!lr.data.agent?.ok && (lr.data.activity || []).some((x) => x.tool === 'safety.dose_answer') && (
-            <div className="ph-agent"><div className="ph-agent-h">💬 {L('HealthBridge’s reply', 'ردّ HealthBridge')}</div><p dir="auto">{L((lr.data.activity.find((x) => x.tool === 'safety.dose_answer').text || '').replace(/^Dose question: /, ''), lr.data.activity.find((x) => x.tool === 'safety.dose_answer').ar)}</p></div>
+          {!lr.data.agent?.ok && (lr.data.activity || []).some((x) => ['safety.dose_answer', 'safety.code_reply'].includes(x.tool)) && (
+            <div className="ph-agent"><div className="ph-agent-h">💬 {L('HealthBridge’s reply', 'ردّ HealthBridge')}</div>{lr.data.activity.filter((x) => ['safety.dose_answer', 'safety.code_reply'].includes(x.tool)).map((x, i) => <p key={i} dir="auto">{L((x.text || '').replace(/^Dose question: /, ''), x.ar)}</p>)}</div>
           )}
           {lr.data.agent?.ok && lr.data.agent.compose?.summary_parent && (
             <div className="ph-agent">
@@ -516,7 +516,7 @@ const TRY = [
     [L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('A question outside his medical file', 'سؤال خارج ملفه الطبي'), L('A short general answer, and the doctor for anything medical', 'جواب عام مختصر، والطبيب لكل ما هو طبي')],
   ]],
 ];
-function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onDoctor, onFhir }) {
+function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onDoctor, onFhir, onFullStory, storyRun }) {
   const KEY = 'healthbridge.try.v1';
   const [tab, setTab] = useState('docs');
   let first = true; try { first = !localStorage.getItem(KEY); } catch { /* storage may be blocked */ }
@@ -524,6 +524,9 @@ function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onD
     <details className="ph-card ph-try" open={first} onToggle={(e) => { try { if (!e.currentTarget.open) localStorage.setItem(KEY, '1'); } catch { /* ignore */ } }}>
       <summary>🧭 {L('Try everything HealthBridge can do, one tap each', 'جرّب كل ما يستطيعه HealthBridge، بنقرة واحدة لكل ميزة')}</summary>
       <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط.')}</p>
+      <div style={{ display: 'grid', marginBottom: 6 }}>
+        <button style={{ width: '100%' }} className="ph-try-item story" disabled={busy || Boolean(storyRun)} onClick={onFullStory}><b>▶ {L('Youssef’s whole story', 'قصة يوسف كاملة')}</b><small>{storyRun ? L(`Adding paper ${storyRun} of 5…`, `يضيف الورقة ${storyRun} من 5…`) : L('Adds the 5 papers in order, then opens the doctor screen with everything found', 'يضيف الأوراق الخمس بالترتيب، ثم يفتح شاشة الطبيب بكل ما اكتُشف')}</small></button>
+      </div>
       <div className="ph-try-tabs" role="tablist">
         {[...TRY.map(([id, head]) => [id, head]), ['out', L('Screens and outputs', 'الشاشات والمخرجات')]].map(([id, head]) => (
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{head}</button>
@@ -543,7 +546,7 @@ function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onD
       ))}
       {tab === 'out' && (
       <div className="ph-try-grid">
-        <button className="ph-try-item" onClick={onShowDoctor}><b>{L('The doctor screen', 'شاشة الطبيب')}</b><small>{L('Brief, evidence, “verify the source”, decisions', 'الملخص، والأدلة، و«تحقّق من المصدر»، وأزرار القرار')}</small></button>
+        <button className="ph-try-item" onClick={onShowDoctor}><b>{L('The doctor screen', 'شاشة الطبيب')}</b><small>{L('For the file as it is now (after the last try)', 'لملفه كما هو الآن (بعد آخر تجربة)')}</small></button>
         <button className="ph-try-item" onClick={onEmergency}><b>{L('Emergency card with QR', 'بطاقة الطوارئ مع QR')}</b><small>{L('Allergies and medicines for any ER', 'الحساسية والأدوية لأي طوارئ')}</small></button>
         <button className="ph-try-item" onClick={onDoctor}><b>{L('A note ready for the doctor', 'ملاحظة جاهزة للطبيب')}</b><small>{L('Take it to the visit', 'خذوها معكم إلى الزيارة')}</small></button>
         <button className="ph-try-item" onClick={onFhir}><b>{L('Export (FHIR format, prototype)', 'تصدير (بصيغة FHIR، نموذج أولي)')}</b><small>{L('To move the record to another system', 'لنقل السجل إلى نظام آخر')}</small></button>
@@ -554,7 +557,7 @@ function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onD
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -606,7 +609,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </div>
       </div>
 
-      <TryPanel busy={busy} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
+      <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
 
       {/* 2 · add */}
       <section className="ph-card">

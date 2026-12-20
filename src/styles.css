@@ -635,3 +635,4 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
   .fam > .ph-story { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; align-self: start; }
 }
 .shell { overflow: clip; } /* clips like hidden, but lets the side panel stay in view (sticky) */
+.fam .ph-try-item.story { border-color: #2F6F63; background: #EAF6F3; }

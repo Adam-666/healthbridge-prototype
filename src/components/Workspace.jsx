@@ -231,6 +231,19 @@ export default function Workspace({ session, onChange, onReset }) {
       setUpload({ preset: file });
     } catch (e) { setError(e.message); }
   }
+  // the whole story in one go: every paper in order, then the doctor screen shows everything found
+  const [storyRun, setStoryRun] = useState(null);
+  async function fullStory() {
+    if (busy || storyRun) return;
+    const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
+    const steps = [() => typed('er-discharge-youssef.jpg'), () => typed('peds-visit-youssef.jpg'), () => typed('rx-neuro2-youssef.jpg'), () => G.rx.input, () => G.lab.input];
+    try {
+      await startFresh();
+      for (let i = 0; i < steps.length; i += 1) { setStoryRun(i + 1); await submit(steps[i]()); }
+    } catch (e) { setError(e.message); }
+    finally { setStoryRun(null); }
+    onChange({ ...ref.current, view: 'agent', role: 'clinician' }); // the current session, not the one this click started from
+  }
   async function tryNote(text) { if (busy) return; try { await startFresh(); } catch (e) { setError(e.message); throw e; } }
 
   function addEvent(kind, data) {
@@ -284,7 +297,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onTrySample={trySample} onTryNote={tryNote} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onTrySample={trySample} onTryNote={tryNote} onFullStory={fullStory} storyRun={storyRun} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
         <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>
