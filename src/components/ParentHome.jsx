@@ -561,6 +561,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
+  const [weightOk, setWeightOk] = useState(null);
   const [tourOff, setTourOff] = useState(() => { try { return Boolean(localStorage.getItem(TOUR_KEY)); } catch { return true; } });
   const endTour = () => { setTourOff(true); try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* ignore */ } };
   const [noteOpen, setNoteOpen] = useState(false);
@@ -641,8 +642,16 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
             <div className="ph-inline">
               <input type="number" inputMode="decimal" min="3" max="150" step="0.1" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder={L('e.g. 23', 'مثلاً 23')} aria-label={L('Weight in kg', 'الوزن بالكيلوجرام')} disabled={busy} />
               <span>{L('kg', 'كجم')}</span>
-              <button className="ph-btn primary" disabled={busy || !(Number(weight) >= 3 && Number(weight) <= 150)} onClick={() => { const v = Math.round(Number(weight) * 10) / 10; setWeight(''); onSendInput({ text: `Weight: ${v} kg`, weight: { value: v } }); }}>{L('Save weight', 'احفظ الوزن')}</button>
+              <button className="ph-btn primary" disabled={busy || !(Number(weight) >= 3 && Number(weight) <= 150)} onClick={() => {
+                const v = Math.round(Number(weight) * 10) / 10;
+                // a weight far outside the usual range for his age is asked again before it is saved (a typo like 150 for 15)
+                const lo = 10, hi = 60;
+                if ((v < lo || v > hi) && weightOk !== v) { setWeightOk(v); return; }
+                setWeight(''); setWeightOk(null); onSendInput({ text: `Weight: ${v} kg`, weight: { value: v } }); }}>{weightOk === Math.round(Number(weight) * 10) / 10 ? L('Yes, save it', 'نعم، احفظه') : L('Save weight', 'احفظ الوزن')}</button>
             </div>
+          ) : null}
+          {n.id === 'weight' && weightOk != null && weightOk === Math.round(Number(weight) * 10) / 10 ? (
+            <div className="ph-wait">{L(`${weightOk} kg is unusual for a ${s.age}-year-old. Please check the number; if it is right, tap “Yes, save it”.`, `${weightOk} كجم وزن غير معتاد لطفل في ${s.age} سنوات. راجعوا الرقم، وإن كان صحيحاً فاضغطوا «نعم، احفظه».`)}</div>
           ) : (n.id.startsWith('info:') || n.id.startsWith('identify:')) && <button className="ph-btn primary" onClick={() => onAnswer(n.id.startsWith('info:') ? n.id.slice(5) : null)} disabled={busy}>{L('Answer', 'أجِب')}</button>}
         </section>
       ))}

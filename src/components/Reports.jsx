@@ -19,6 +19,32 @@ function Sheet({ title, onClose, children, actions }) {
 
 const PR = { urgent: 'Urgent', high: 'Discuss', normal: 'Note', info: 'Resolved / reviewed' };
 
+// the first thing the doctor reads: what arrived since the last visit and why it matters
+const SYM = (x) => x.replace(/_/g, ' ');
+function WhatsNew({ s }) {
+  const DAY = 864e5, nowMs = new Date(s.now).getTime(), within = (t, d) => nowMs - new Date(t).getTime() <= d * DAY;
+  const rows = [];
+  for (const d of (s.documents || []).filter((x) => within(x.t, 21))) {
+    const doc = d.data.document || {};
+    const kind = { prescription: 'Prescription', lab_report: 'Lab report', imaging_report: 'Imaging report' }[doc.document_type] || 'Visit / discharge note';
+    rows.push([`${kind}${doc.department ? ` · ${doc.department}` : ''} (${doc.document_date || fmtDate(d.t)})`, `Read: ${(doc.medicines || []).length} medicine(s), ${(doc.lab_tests || []).length} result(s), ${(doc.follow_up || []).length} follow-up(s)`, 'Compared with his record; differences are listed under “Needs your review”']);
+  }
+  for (const x of s.meds.filter((y) => within(y.since, 30))) rows.push([`New prescription (${fmtDate(x.since)})`, `${x.name}${x.dose ? ` · ${x.dose}` : ''}`, 'Checked against his allergies, current medicines and official drug labels']);
+  for (const x of s.meds.filter((y) => y.change && !within(y.since, 30))) rows.push(['Medicine change', `${x.name}: ${x.change}`, 'Context for the symptoms below']);
+  const notes = s.notes30.filter((o) => (o.data.extracted?.symptoms || []).some((y) => y !== 'other'));
+  if (notes.length) {
+    const count = {}; notes.forEach((o) => o.data.extracted.symptoms.filter((y) => y !== 'other').forEach((y) => { count[y] = (count[y] || 0) + 1; }));
+    rows.push([`Parent notes (${fmtDate(notes[0].t)} – ${fmtDate(notes[notes.length - 1].t)})`, Object.entries(count).map(([k, v]) => `${SYM(k)} ×${v}`).join(', '), 'Reported by the family, in their words below; not a diagnosis']);
+  }
+  for (const l of s.labs.filter((y) => within(y.last.t, 21))) rows.push([`Lab result (${fmtDate(l.last.t)})`, `${l.last.data.test_as_written || l.test} ${l.last.data.value_text ?? l.last.data.value} ${l.last.data.unit || ''}`, l.last.data.range_high != null && l.last.data.value > l.last.data.range_high ? 'Above the range on its report' : 'Within the range on its report']);
+  if (!rows.length) return null;
+  return (<>
+    <h4>What is new since the last visit</h4>
+    <table className="rtbl"><thead><tr><th>Source</th><th>New information</th><th>Why it matters</th></tr></thead>
+      <tbody>{rows.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td><td>{r[2]}</td></tr>)}</tbody></table>
+  </>);
+}
+
 export function DoctorReport({ s, onClose }) {
   const brief = s.findings.filter((f) => f.brief).map((f) => ({ ...f.brief, f })).sort((a, b) => ['urgent', 'high', 'normal', 'info'].indexOf(a.priority) - ['urgent', 'high', 'normal', 'info'].indexOf(b.priority));
   return (
@@ -29,14 +55,16 @@ export function DoctorReport({ s, onClose }) {
           <div><div className="rtitle">Pre-visit report · {s.patient.name}</div><div className="small muted">{s.age} years · born {fmtDate(s.patient.born)} · {s.patient.sex} · prepared {fmtDate(s.now)} {s.now.slice(11, 16)} by HealthBridge AI</div></div>
           <div className="rlogo"><img src="/favicon-32.png" alt="" /> HealthBridge AI</div>
         </div>
-        <div className="rnote">Synthetic patient · prototype. Items marked <b>AI finding</b> are suggestions for the clinician to review, not diagnoses. Every line shows where it came from.</div>
+        <div className="rnote">Items under <b>Needs your review</b> are suggestions from HealthBridge for you to decide on, not diagnoses. Every line shows where it came from. Synthetic patient · prototype.</div>
 
-        <h4>1 · For discussion today</h4>
+        <WhatsNew s={s} />
+
+        <h4>1 · Needs your review</h4>
         {!brief.length && <div className="small muted">No open findings.</div>}
         {brief.map((b) => (
           <div key={b.f.id} className={`ritem p-${b.priority}`}>
             <span className="rp">{PR[b.priority]}</span>
-            <div><div>{b.text}</div><div className="xs muted">AI finding {b.f.id}, version {b.f.version} · status: {b.f.status}{b.f.review ? ` · clinician: ${b.f.review.data.action.replace('_', ' ')} “${b.f.review.data.reason}” (${b.f.review.data.reviewer}, ${fmtDate(b.f.review.t)})` : ' · not yet reviewed'}</div></div>
+            <div><div>{b.text}</div><div className="xs muted">Suggested by HealthBridge ({b.f.id}) · {b.f.status}{b.f.review ? ` · clinician: ${b.f.review.data.action.replace('_', ' ')} “${b.f.review.data.reason}” (${b.f.review.data.reviewer}, ${fmtDate(b.f.review.t)})` : ' · not yet reviewed'}</div></div>
           </div>
         ))}
 
@@ -90,7 +118,7 @@ export function EmergencyCard({ s, onClose }) {
             <div className="elabel">{B('Conditions', 'الأمراض')}</div>
             <div className="small">{e.conditions.join(' · ')}</div>
             <div className="elabel">{B('Long-term medicines', 'أدوية دائمة')}</div>
-            <div className="small">{e.meds.join(' · ')}</div>
+            <div className="small">{e.meds.length ? e.meds.join(' · ') : 'Current medicine list needs checking with his doctor'}</div>
             <div className="elabel">{B('Emergency contact', 'للتواصل في الطوارئ')}</div>
             <div className="small">{e.contact}</div>
           </div>

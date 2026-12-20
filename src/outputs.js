@@ -78,6 +78,7 @@ export function summary(m, now) {
 
 // What may go on the emergency card: documented or clinician-confirmed facts only.
 // An AI finding never goes on the card by itself; while a finding is open it is shown as "held for review".
+export const weightPlausible = (v, age) => { const a = Number(age) || 7; const lo = Math.max(2, a * 1.2), hi = 12 + a * 7; return Number(v) >= lo && Number(v) <= hi; };
 export function emergencyData(s) {
   const held = s.findings.filter((f) => f.type === 'allergy_conflict' && !['Accepted', 'Dismissed'].includes(f.status) && !/^Closed/.test(f.status));
   return {
@@ -88,7 +89,8 @@ export function emergencyData(s) {
     allergyNote: s.allergies.length ? null : `No active allergy on record${s.removedAllergies?.length ? ` · ${s.removedAllergies.map((r) => `${r.title} removed by the doctor on ${fmtDate(r.t)}`).join('; ')}` : ''}`,
     conditions: s.conditions.map((c) => c.title),
     meds: s.meds.filter((x) => !x.prescribed).map((x) => `${x.name}${x.dose ? ` · ${x.dose}` : ''}`), // long-term medicines; short prescribed courses are in the doctor report
-    weight: s.weight ? `${s.weight.data.value} ${s.weight.data.unit || 'kg'}` : 'not recorded',
+    // a weight far outside the usual range for his age is not printed as a fact on an emergency card
+    weight: !s.weight ? 'not recorded' : weightPlausible(s.weight.data.value, s.age) ? `${s.weight.data.value} ${s.weight.data.unit || 'kg'} (parent-reported, ${fmtDate(s.weight.t)})` : 'not confirmed (needs checking)',
     contact: 'Parent · +971 50 000 0000 (synthetic)',
     updated: s.now.slice(0, 10),
   };

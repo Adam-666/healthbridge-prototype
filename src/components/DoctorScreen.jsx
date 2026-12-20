@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { displayStatus, plainStatus, titleOf, medStatus, MED_STATUS } from '../client.js';
 import { L, dateL, term, doseL } from '../i18n.js';
+import { weightPlausible } from '../outputs.js';
 
 const OPEN = (st) => !/^(Accepted|Dismissed|Closed)/.test(st);
 const KIND_LABEL = () => ({
@@ -23,6 +24,19 @@ function briefOf(f, m, ids) {
       bullets: d.lab ? [L(d.statement, `${d.test} = ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''})، ولم نجد نتيجة ${d.test} بعدها في السجلات المتاحة.`), L(d.reason, 'وُثّقت نتيجة غير طبيعية، ولم نجد توثيقاً لتحليل متابعة في السجلات المتاحة لنا؛ وهذا لا يعني أن المتابعة لم تحدث.')]
         : [L(d.statement, `أوصى ${d.where || 'مستند'} في ${dateL(d.rec_from)}: «${d.recommendation}»، ولم نجد ما يطابقها في السجلات المتاحة بعد ذلك (الموعد المتوقع نحو ${dateL(d.rec_due)}).`), L(d.reason, 'لم نجد توثيقاً للمتابعة. هذا لا يعني أنها لم تحدث؛ ربما لم يُرفع تقريرها.')],
       review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
+    };
+  }
+  if (d.type === 'possible_reaction') {
+    const note = ev.find((e) => e.kind === 'observation');
+    const start = ev.find((e) => e.kind !== 'observation');
+    return {
+      title: L(`New sign after starting ${d.drug}: timing link only`, `عرض جديد بعد بدء ${d.drug}: ارتباط زمني فقط`),
+      bullets: [
+        note && L(`Parent note, ${dateL(note.t)}: “${note.data.text}”.`, `ملاحظة الأهل، ${dateL(note.t)}: «${note.data.text}».`),
+        start && L(`${d.drug} started ${dateL(start.t)}. No allergy to its class is on record.`, `بدأ ${d.drug} في ${dateL(start.t)}، ولا توجد حساسية مسجّلة لفئته.`),
+        L('The timing alone makes a reaction possible; it does not show the medicine caused it.', 'التوقيت وحده يجعل التفاعل ممكناً، ولا يثبت أن الدواء سببه.'),
+      ].filter(Boolean),
+      review: L('Any swelling of the face or lips, or trouble breathing; whether the medicine is related.', 'هل يوجد تورّم في الوجه أو الشفتين أو صعوبة في التنفس، وهل للدواء علاقة.'),
     };
   }
   if (d.type === 'med_omission') {
@@ -129,6 +143,42 @@ function connectedAcrossTime(f, ids) {
   return years.size > 1 || (ev.some((e) => e.kind === 'observation') && ev.some((e) => e.kind !== 'observation'));
 }
 
+// 🧠 What the agent found: what it read from new papers and notes, what it found, and what waits for the doctor
+const SIGN_AR = { drowsiness: 'نعاس', reduced_appetite: 'قلة الأكل', rash: 'طفح جلدي', itching: 'حكة', swelling: 'تورّم', vomiting: 'قيء', diarrhea: 'إسهال', lethargy: 'خمول', fever: 'حرارة', cough: 'كحة', wheeze: 'صفير', breathing_difficulty: 'صعوبة تنفس', seizure_like: 'نوبة', mental_status_change: 'تغيّر في الوعي', head_injury: 'إصابة في الرأس' };
+const DEPT_AR = { paediatrics: 'الأطفال', pediatrics: 'الأطفال', emergency: 'الطوارئ', neurology: 'الأعصاب', dermatology: 'الجلدية' };
+const DOC_KIND = { prescription: ['Prescription', 'روشتة'], lab_report: ['Lab report', 'تحليل'], imaging_report: ['Imaging report', 'تقرير أشعة'], other: ['Visit or discharge note', 'ورقة زيارة أو خروج'] };
+function Discovered({ m, open, ids }) {
+  const now = m.events[m.events.length - 1]?.t;
+  const recent = (t) => now && new Date(now) - new Date(t) <= 21 * 864e5;
+  const fromDocs = m.documents.filter((d) => recent(d.t)).map((d) => { const doc = d.data.document || {}; const k = DOC_KIND[doc.document_type] || DOC_KIND.other;
+    const dd = new Date(doc.document_date || ''); // the date printed on the paper, not the upload time
+    return { id: d.id, t: Number.isNaN(dd.getTime()) ? d.t : new Date(dd.getTime() - dd.getTimezoneOffset() * 60000).toISOString().slice(0, 10), en: `${k[0]}${doc.department ? ` (${doc.department})` : ''}: read ${(doc.medicines || []).length} medicines, ${(doc.lab_tests || []).length} results, ${(doc.follow_up || []).length} follow-ups`, ar: `${k[1]}${doc.department ? ` (${DEPT_AR[String(doc.department).toLowerCase()] || doc.department})` : ''}: قرأ ${(doc.medicines || []).length} أدوية، و${(doc.lab_tests || []).length} نتائج، و${(doc.follow_up || []).length} متابعات` }; });
+  // a prescription photo or a lab report uploaded on its own
+  const single = m.events.filter((e) => ['prescription', 'lab_result'].includes(e.kind) && recent(e.t) && (e.provenance?.chain || []).includes('Document') && !e.data.document)
+    .map((e) => ({ id: e.id, t: e.t, en: e.kind === 'prescription' ? `Prescription photo: ${e.data.extracted?.medicine || e.data.extracted?.generic || ''}` : `Lab report: ${e.data.test} ${e.data.value} ${e.data.unit || ''}`, ar: e.kind === 'prescription' ? `صورة روشتة: ${e.data.extracted?.medicine || e.data.extracted?.generic || ''}` : `تقرير تحليل: ${e.data.test} ${e.data.value} ${e.data.unit || ''}` }));
+  const docs = [...fromDocs, ...single].sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 5);
+  const notes = m.observations.filter((o) => recent(o.t) && !o.data.answers && !(/[?؟]\s*$/.test(String(o.data.text || '').trim()) && !(o.data.extracted?.symptoms || []).length)).slice(-4).reverse();
+  const used = new Set(open.flatMap(({ f }) => f.latest.data.evidence || []));
+  const asks = Object.values(m.infoRequests || {}).filter((r) => !r.answered).length;
+  if (!docs.length && !notes.length && !open.length) return null;
+  return (
+    <section className="dcard discover">
+      <div className="dtitle">🧠 {L('What the agent found', 'ماذا اكتشف المساعد؟')}</div>
+      <div className="xs muted">{L('From what arrived in the last 3 weeks. What the family reported and what the agent concluded are kept apart; every line links to its evidence below.', 'مما وصل خلال آخر 3 أسابيع. ما أبلغ عنه الأهل منفصل عما استنتجه المساعد، وكل سطر مرتبط بدليله في الأسفل.')}</div>
+      <div className="disc">
+        <div><div className="b">📄 {L('New from documents', 'جديد من المستندات')}</div>
+          {docs.length ? <ul>{docs.map((d) => <li key={d.id}>{dateL(d.t)} · {L(d.en, d.ar)}</li>)}</ul> : <div className="xs muted">{L('None recently', 'لا جديد')}</div>}</div>
+        <div><div className="b">👨‍👩‍👧 {L('New from the family', 'جديد من الأهل')}</div>
+          {notes.length ? <ul>{notes.map((o) => { const sy = (o.data.extracted?.symptoms || []).filter((x) => x !== 'other'); return <li key={o.id}>{dateL(o.t)} · <span dir="auto">«{String(o.data.text || '').slice(0, 60)}»</span>{sy.length > 0 && <span className="muted"> · {L('read as', 'فُهمت')}: {sy.map((x) => L(x.replace(/_/g, ' '), SIGN_AR[x] || x)).join('، ')}</span>}{used.has(o.id) && <span className="wowtag">{L('linked to an alert', 'مرتبطة بتنبيه')}</span>}</li>; })}</ul> : <div className="xs muted">{L('None recently', 'لا جديد')}</div>}</div>
+        <div><div className="b">⚠️ {L('What it found (not a diagnosis)', 'ما اكتشفه (ليس تشخيصاً)')}</div>
+          {open.length ? <ul>{open.slice(0, 5).map(({ f, st }) => <li key={f.id}>{briefOf(f, m, ids).title} <span className="dst">{plainStatus(st)}</span></li>)}{open.length > 5 && <li className="muted">{L(`and ${open.length - 5} more`, `و${open.length - 5} أخرى`)}</li>}</ul> : <div className="xs muted">{L('Nothing needs review', 'لا شيء يحتاج مراجعة')}</div>}</div>
+        <div><div className="b">✅ {L('Waiting for your decision', 'ينتظر قرارك')}</div>
+          <ul><li>{L(`${open.length} alert${open.length === 1 ? '' : 's'}: accept, dismiss, later, or ask the parents`, `${open.length} تنبيهات: قبول، أو رفض، أو لاحقاً، أو سؤال الأهل`)}</li>{asks > 0 && <li>{L(`${asks} question${asks > 1 ? 's' : ''} sent to the family, not answered yet`, `${asks} أسئلة للأهل لم يُجَب عنها بعد`)}</li>}<li className="muted">{L('Nothing changes in his record without you.', 'لا يتغيّر شيء في سجله دون قرارك.')}</li></ul></div>
+      </div>
+    </section>
+  );
+}
+
 export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, onExplain, onChanged, children }) {
   const [deep, setDeep] = useState(false);
   const ids = Object.fromEntries(m.events.map((e) => [e.id, e]));
@@ -144,16 +194,18 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
 
   return (
     <div className="docscreen">
+      <Discovered m={m} open={open} ids={ids} />
       {/* 1 · clinical brief */}
       <section className="dcard brief" id="dbrief">
         <div className="dtitle">{L(`Patient summary · Youssef, ${s.age} y`, `ملخص المريض · يوسف، ${s.age} سنوات`)}</div>
         <div className={`dhead ${open.length ? 'red' : 'ok'}`}>{open.length ? `🔴 ${L(`${open.length} finding${open.length > 1 ? 's' : ''} require${open.length > 1 ? '' : 's'} clinical review`, `${open.length} ${open.length > 1 ? 'تنبيهات تحتاج' : 'تنبيه يحتاج'} مراجعة الطبيب`)}` : `✅ ${L('No open findings', 'لا تنبيهات مفتوحة')}`}</div>
-        {open.map(({ f, st }, i) => { const b = briefOf(f, m, ids); return (
+        {(() => { const item = ({ f, st }, i) => { const b = briefOf(f, m, ids); return (
           <div key={f.id} className="bitem">
             <div className="bt">{i + 1}. {b.title} <span className="dst">{plainStatus(st)}</span>{connectedAcrossTime(f, ids) && <span className="wowtag">✨ {L('Connected across time', 'ربط عبر الزمن')}</span>}</div>
             <ul>{b.bullets.map((x, k) => <li key={k}>{x}</li>)}<li><b>{L('Review: ', 'للمراجعة: ')}</b>{b.review}</li></ul>
           </div>
-        ); })}
+        ); };
+        return <>{open.slice(0, 3).map(item)}{open.length > 3 && <details className="bmore"><summary>{L(`Show all ${open.length} findings`, `عرض كل التنبيهات (${open.length})`)}</summary>{open.slice(3).map((x, i) => item(x, i + 3))}</details>}</>; })()}
         {evidenceTypes.length > 0 && <div className="xs muted">{L('Evidence: ', 'الأدلة: ')}{evidenceTypes.join(' + ')}</div>}
         {(() => { const cc = [...m.runs].reverse().find((r) => r.data.continuity)?.data.continuity; if (!cc) return null;
           const IC = { ok: '✓', alert: '⚠️', incomplete: '…', info: 'ℹ️' };
@@ -187,7 +239,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
       <div className="dgrid">
         <section className="dcard"><div className="dbox">{L('Patient', 'المريض')}</div>
           <div>{L(`Youssef · ${s.age} years`, `يوسف · ${s.age} سنوات`)}</div>
-          <div>{L('Weight', 'الوزن')}: {m.weight ? `${m.weight.data.value} kg · ${dateL(m.weight.t)}` : L('not recorded', 'غير مسجّل')}</div>
+          <div>{L('Weight', 'الوزن')}: {m.weight ? <>{`${m.weight.data.value} kg · ${dateL(m.weight.t)} · `}{L('reported by the parent', 'أبلغ عنه الأهل')}{!weightPlausible(m.weight.data.value, s.age) && <b className="bad"> · {L('unusual for his age: please check', 'غير معتاد لعمره: يحتاج تحققاً')}</b>}</> : L('not recorded', 'غير مسجّل')}</div>
           <div className="bad">{L('Allergies', 'الحساسية')}: {s.allergies.length ? s.allergies.map((a) => `${term(a.title)} (${dateL(a.t)})`).join(' · ') : L('none active', 'لا توجد حالياً')}</div>
         </section>
         <section className="dcard"><div className="dbox">{L('Diagnoses', 'التشخيصات')}</div>
@@ -214,8 +266,8 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
       <section className="dcard" id="devidence">
         <div className="dtitle">{L('Evidence behind the alerts', 'الأدلة وراء التنبيهات')}</div>
         {all.map(({ f, st }) => { const b = briefOf(f, m, ids); const closed = !OPEN(st); return (
-          <div key={f.id} className={`evalert${closed ? ' closed' : ''}`}>
-            <div className="bt">{b.title} <span className="dst">{plainStatus(st)}</span></div>
+          <details key={f.id} className={`evalert${closed ? ' closed' : ''}`}>
+            <summary className="bt">{b.title} <span className="dst">{plainStatus(st)}</span></summary>
             <ul>{(f.latest.data.evidence || []).map((id) => ids[id]).filter(Boolean).map((e) => (
               <li key={e.id}><span className="evk">{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span>
                 {e.kind === 'observation' && <div className="evq" dir="auto">“{e.data.text}”</div>}</li>
@@ -233,7 +285,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
               <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'review_later' })}>⏸ {L('Review later', 'لاحقاً')}</button>
               <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'need_info' })}>? {L('Ask the parent', 'اسأل الأهل')}</button>
             </div>}
-          </div>
+          </details>
         ); })}
       </section>
 

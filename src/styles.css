@@ -636,3 +636,19 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 }
 .shell { overflow: clip; } /* clips like hidden, but lets the side panel stay in view (sticky) */
 .fam .ph-try-item.story { border-color: #2F6F63; background: #EAF6F3; }
+.discover .disc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+@media (max-width: 700px) { .discover .disc { grid-template-columns: 1fr; } }
+.discover .disc > div { border: 1px solid var(--line, #E3E8E7); border-radius: 12px; padding: 8px 10px; background: #FBFCFC; }
+.discover .disc ul { margin: 4px 0 0; padding-inline-start: 18px; font-size: 13px; }
+.discover .disc li { margin: 2px 0; }
+details.evalert > summary { cursor: pointer; list-style: revert; }
+details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; color: #1F4A43; }
+.discover .wowtag { margin-inline-start: 6px; }
+/* emergency card: the medical information gets the room, the QR code stays scannable */
+.eqr { width: 180px; } .eqr img, .eqr .ph { width: 170px; }
+.runsum { width: 100%; border-collapse: collapse; margin: 4px 0 8px; font-size: 13.5px; }
+.runsum th { text-align: start; white-space: nowrap; vertical-align: top; padding: 4px 8px; color: #1F4A43; width: 1%; }
+.runsum td { padding: 4px 8px; border-bottom: 1px solid #EEF2F1; }
+.logtech > summary { cursor: pointer; font-weight: 700; font-size: 13px; margin: 4px 0; }
+.fhirok { list-style: none; padding: 0; margin: 6px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; font-size: 13.5px; }
+.fhirjson > summary { cursor: pointer; font-weight: 700; font-size: 13px; margin: 6px 0; }
