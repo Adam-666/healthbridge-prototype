@@ -47,6 +47,14 @@ export function cardFor(f, m, ids) {
   const fromHospital = /hospital/i.test(allergy?.provenance?.label || '');
   const where = allergy ? (fromHospital ? L(`his ${year} hospital report`, `تقرير المستشفى لعام ${year}`) : L('his record', 'سجلّه')) : L('his record', 'سجلّه');
   switch (d.type) {
+    case 'drug_interaction':
+      return {
+        kind: 'attention',
+        title: L(`Check with his doctor before giving ${d.drug} with his current medicines`, `تأكدوا مع طبيبه قبل إعطائه ${DRUG_AR[d.drug] || d.drug} مع أدويته الحالية`),
+        body: L(`The official label mentions ${d.drug} together with ${d.other}, which he takes now. We sent the exact text to his doctor. Do not stop or change any medicine on your own.`,
+          `النشرة الرسمية تذكر ${DRUG_AR[d.drug] || d.drug} مع ${DRUG_AR[d.other] || d.other} الذي يأخذه الآن. أرسلنا النص كما هو إلى طبيبه. لا توقفوا أي دواء ولا تغيّروه من تلقاء أنفسكم.`),
+        source: L(`Official FDA label · ${d.label_quote?.label || ''}`, `النشرة الرسمية (FDA) · ${DRUG_AR[d.label_quote?.label] || d.label_quote?.label || ''}`),
+      };
     case 'allergy_conflict':
       return {
         kind: 'attention', allergyLine: true,
@@ -200,7 +208,8 @@ function wowOf(lr, m) {
     const f = m.findings[fid]; if (!f) continue;
     const i = f.versions.findIndex((x) => x.data.trigger === lr.data.trigger); if (i < 0) continue;
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
-    if (['allergy_conflict', 'allergy_exposure'].includes(v.type) && !prev) out.push(['w1', L('Found: today’s medicine linked to an allergy recorded years ago', 'اكتشاف: ربطنا دواء اليوم بحساسية مسجّلة منذ سنوات'), L('A new paper was checked against his whole history, not read on its own.', 'لم تُقرأ الورقة الجديدة وحدها، بل قورنت بتاريخه الصحي كله.')]);
+    if (v.type === 'drug_interaction' && !prev) out.push(['w1', L('Found: a new medicine mentioned with his current one in the official label', 'اكتشاف: الدواء الجديد مذكور مع دوائه الحالي في النشرة الرسمية'), L('Checked against every medicine he takes, in both official labels. His doctor decides.', 'فحصناه مع كل دواء يأخذه، في نشرة كل منهما. والقرار لطبيبه.')]);
+    else if (['allergy_conflict', 'allergy_exposure'].includes(v.type) && !prev) out.push(['w1', L('Found: today’s medicine linked to an allergy recorded years ago', 'اكتشاف: ربطنا دواء اليوم بحساسية مسجّلة منذ سنوات'), L('A new paper was checked against his whole history, not read on its own.', 'لم تُقرأ الورقة الجديدة وحدها، بل قورنت بتاريخه الصحي كله.')]);
     else if (v.type === 'med_effect_pattern' && prev && (v.balance?.against > prev.balance?.against || /Resolved|Weakened/.test(v.status))) out.push(['w3', L('Re-assessed: new information lowered the concern', 'إعادة تقييم: المعلومة الجديدة خفّضت درجة القلق'), L('The agent changed its own earlier conclusion, and explains why.', 'غيّر المساعد استنتاجه السابق بنفسه، ويشرح السبب.')]);
     // the discovery is shown once: when this link is first made, not again with every new note
     else if (v.type === 'med_effect_pattern' && !(m.runs || []).some((r) => r.id !== lr.id && r.t <= lr.t && r.data.mode === 'live' && (r.data.findings || []).includes(fid))) out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);

@@ -17,6 +17,18 @@ const KIND_LABEL = () => ({
 function briefOf(f, m, ids) {
   const d = f.latest.data;
   const ev = (d.evidence || []).map((id) => ids[id]).filter(Boolean);
+  if (d.type === 'drug_interaction') {
+    const q = d.label_quote || {};
+    return {
+      title: L('Possible drug interaction (official label)', 'تداخل دوائي محتمل (النشرة الرسمية)'),
+      bullets: [
+        L(`New medicine: ${d.drug}. Current: ${d.other}.`, `الدواء الجديد: ${d.drug}. الحالي: ${d.other}.`),
+        L(`${q.label} label (FDA), ${q.section}: “${q.text}”`, `نشرة ${q.label} (FDA)، قسم ${q.section}: «${q.text}»`),
+        q.dailymed && L('Full label on DailyMed (link in the evidence).', 'النشرة كاملة على DailyMed (الرابط في الأدلة).'),
+      ].filter(Boolean),
+      review: L('Whether the combination is intended and whether levels or doses need review.', 'هل الجمع بينهما مقصود، وهل تحتاج المستويات أو الجرعات إلى مراجعة.'),
+    };
+  }
   if (d.type === 'allergy_conflict') {
     const rx = ev.filter((e) => e.kind === 'prescription').pop();
     const al = ev.find((e) => e.kind === 'allergy' || e.kind === 'clinical_fact');
