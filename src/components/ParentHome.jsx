@@ -2,6 +2,7 @@
 // Every card is built from the agent's memory by fixed code (the level of worry comes from the code rules, never
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
 import { useEffect, useRef, useState } from 'react';
+import Safe from './Safe.jsx';
 import { fmtDate } from '../client.js';
 import { L, dateL, isAr, setLang, term, doseL } from '../i18n.js';
 
@@ -178,6 +179,8 @@ function stepsFromRun(lr, m) {
   const lab = (d.external || []).find((r) => r.ok && r.found && Array.isArray(r.matches));
   if (lab) out.push(['🔍', L(`The official label of ${lab.drug} (FDA) lists ${[...new Set(lab.matches.map((q) => q.term))].slice(0, 3).join(', ')} among possible effects. This does not prove the cause.`, `النشرة الرسمية لدواء ${lab.drug} (FDA) تذكر ${[...new Set(lab.matches.map((q) => q.term))].slice(0, 3).join('، ')} ضمن الآثار المحتملة. وهذا لا يثبت السبب.`)]);
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
+  else if (d.ddi_screening?.pairs?.some((p) => p.status === 'mention_found')) out.push(['⚠️', L('The medicine alert stays on his doctor’s list: check with his doctor or pharmacist before he starts it.', 'تنبيه الدواء باقٍ في قائمة الطبيب: تأكدوا من طبيبه أو الصيدلي قبل أن يبدأه.')]);
+  else if (d.ddi_screening?.status === 'incomplete') out.push(['ℹ️', L('Saved in his file. The medicine check is not complete, so tell his doctor or pharmacist about it.', 'حُفظ في ملفه. فحص الدواء غير مكتمل، فأخبروا طبيبه أو الصيدلي به.')]);
   else if (!d.stats?.degraded) out.push(['✅', L('Nothing worrying. It is saved in his file.', 'لا شيء مقلق. حُفظ في ملفه.')]);
   if (d.findings.length) out.push(['💚', L('See “What we understood” below, and talk it over with his doctor.', 'التفاصيل في «ماذا فهمنا» بالأسفل، ويمكنك مناقشتها مع الطبيب.')]);
   return out;
@@ -198,6 +201,8 @@ function actionLine(m, lr) {
   const touched = (lr?.data.findings || []).map((id) => m.findings[id]).filter(Boolean);
   if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call an ambulance (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
   if (touched.some((f) => /Improving per parent/.test(f.latest.data.status))) return ['today', L('Contact his doctor today. If breathing gets hard again, or his lips or face swell, call an ambulance (998 in the UAE · 123 in Egypt).', 'تواصلوا مع طبيبه اليوم. وإن عادت صعوبة التنفس أو تورّمت شفتاه أو وجهه فاتصلوا بالإسعاف (998 في الإمارات · 123 في مصر).')];
+  const ixRun = lr?.data.ddi_screening?.pairs?.some((p) => p.status === 'mention_found');
+  if (ixRun || touched.some((f) => f.latest.data.type === 'drug_interaction' && !/^(Dismissed|Closed|Accepted)/.test(f.latest.data.status))) return ['today', L('Before he starts the new medicine: make sure the doctor who prescribed it knows his other medicines, or ask the pharmacist. Do not stop any medicine on your own.', 'قبل أن يبدأ الدواء الجديد: تأكدوا أن الطبيب الذي وصفه يعرف أدويته الأخرى، أو اسألوا الصيدلي. ولا توقفوا أي دواء من تلقاء أنفسكم.')];
   if (touched.some((f) => ['allergy_conflict', 'allergy_exposure'].includes(f.latest.data.type) && !/^(Dismissed|Closed)/.test(f.latest.data.status))) return ['today', L('Before the next dose: talk to his doctor or pharmacist now.', 'قبل الجرعة التالية: كلّم طبيبه أو الصيدلي الآن.')];
   return null;
 }
@@ -442,7 +447,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       {/* 3 · now */}
-      <div ref={nowRef}><NowPanel live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></div>
+      <div ref={nowRef}><Safe><NowPanel live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></Safe></div>
       <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={nextTour} />
 
       {/* open questions from the agent */}

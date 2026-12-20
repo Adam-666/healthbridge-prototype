@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import Safe from './Safe.jsx';
 import { project, openWatch, runCycle, storyNow, addMinutes } from '../client.js';
 import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
 import { fmtMonth, gapText } from '../../lib/agent/memory.js';
@@ -250,12 +251,12 @@ export default function Workspace({ session, onChange, onReset }) {
         )}
 
         {view === 'home' ? (
-          <ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
+          <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
             onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
-            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} />
+            onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
-        <DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid, preset) => openReview(fid, preset)} onWhy={setDrawer} onExplain={setWhy} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
+        <Safe><DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid, preset) => openReview(fid, preset)} onWhy={setDrawer} onExplain={setWhy} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
         <div className="backhome"><span>{L('How the agent works on the same memory: timeline, plan before acting, real execution events, evidence and what changed.', 'كيف يعمل المساعد على الذاكرة نفسها: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body" dir="ltr">
           <div className="main">
@@ -278,7 +279,7 @@ export default function Workspace({ session, onChange, onReset }) {
           <div style={{ flex: 1 }} />
           {guided ? <span className="xs muted">{L('Guided demo · use the green button above', 'جولة مرشدة · استخدم الزر الأخضر في الأعلى')}</span> : !recoveryDone && m.acute && <button className="btn sm" disabled={busy} onClick={() => submit(OPTIONAL_RECOVERY)}>{L('Optional · 20 Dec: parent reports recovery', 'اختياري · 20 ديسمبر: الأهل يبلغون بتحسّنه')}</button>}
         </div>
-        </DoctorScreen>
+        </DoctorScreen></Safe>
         </>)}
       </div>
       <div className="footer foot2"><span>{L('HealthBridge AI · demo environment · synthetic data · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser', 'HealthBridge AI · نسخة تجريبية · بيانات وهمية · ليست للاستخدام الطبي الحقيقي · القواعد لم تُعتمد طبياً بعد · الذاكرة تبقى في هذا المتصفح')}</span><span>{L('Built with pediatric medication-safety and human-oversight principles', 'مبني على مبادئ سلامة أدوية الأطفال وإشراف الطبيب')}</span></div>

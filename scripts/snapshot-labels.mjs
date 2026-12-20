@@ -1,7 +1,8 @@
 // Build step: saves a dated copy of the official FDA labels for the demo child's medicines and common ones,
 // so interaction screening still works if openFDA is unreachable during judging. Never fails the build.
 import { writeFileSync } from 'node:fs';
-const NAMES = ['valproic acid', 'levetiracetam', 'carbamazepine', 'amoxicillin and clavulanate potassium', 'acetaminophen', 'ibuprofen', 'phenytoin', 'lamotrigine', 'topiramate', 'clarithromycin', 'erythromycin', 'cetirizine', 'albuterol', 'montelukast', 'oxcarbazepine', 'phenobarbital', 'clobazam', 'azithromycin', 'cefuroxime axetil', 'penicillin v potassium', 'aspirin', 'metronidazole', 'cefixime', 'amoxicillin'];
+import { DRUGS } from '../lib/agent/knowledge.js';
+const NAMES = [...new Set([...DRUGS.map((d) => d.fda).filter(Boolean), 'valproic acid', 'levetiracetam', 'carbamazepine', 'amoxicillin and clavulanate potassium', 'acetaminophen', 'ibuprofen', 'phenytoin', 'lamotrigine', 'topiramate', 'clarithromycin', 'erythromycin', 'cetirizine', 'albuterol', 'montelukast', 'oxcarbazepine', 'phenobarbital', 'clobazam', 'azithromycin', 'cefuroxime axetil', 'penicillin v potassium', 'aspirin', 'metronidazole', 'cefixime', 'amoxicillin'])];
 const KEEP = ['set_id', 'effective_time', 'openfda', 'drug_interactions', 'boxed_warning', 'warnings_and_cautions', 'warnings', 'precautions', 'contraindications', 'adverse_reactions'];
 const out = { fetched: new Date().toISOString().slice(0, 10), source: 'openFDA drug label API', labels: {} };
 try {
