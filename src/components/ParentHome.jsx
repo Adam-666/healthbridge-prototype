@@ -1,7 +1,7 @@
 // The family's home screen: warm, simple, and reassuring the way a good doctor is: plain words, never vague.
 // Every card is built from the agent's memory by fixed code (the level of worry comes from the code rules, never
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
 import { fmtDate, medStatus, MED_STATUS } from '../client.js';
 import { L, dateL, isAr, setLang, term, doseL } from '../i18n.js';
@@ -579,6 +579,9 @@ function InstallHint() {
   );
 }
 
+// the result panel re-renders only when its own inputs change, not while a note is being typed
+const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error);
+
 export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
@@ -588,17 +591,19 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const endTour = () => { setTourOff(true); try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* ignore */ } };
   const [noteOpen, setNoteOpen] = useState(false);
   const noteRef = useRef(null);
-  const userRuns = m.runs.filter((r) => r.data.mode === 'live');
-  const trigOf = (r) => m.events.find((e) => e.id === r.data.trigger);
+  // derived once per file change, not on every keystroke or animation frame (keeps taps responsive)
+  const evById = useMemo(() => new Map(m.events.map((e) => [e.id, e])), [m]);
+  const userRuns = useMemo(() => m.runs.filter((r) => r.data.mode === 'live'), [m]);
+  const trigOf = (r) => evById.get(r.data.trigger);
   const uploaded = userRuns.some((r) => ['document', 'prescription', 'lab_result'].includes(trigOf(r)?.kind));
   const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
   const [replay, setReplay] = useState(null);
   const tour = replay != null ? replay : tourOff || live ? -1 : !uploaded ? 0 : !noted ? 1 : 2;
   const nextTour = () => (replay != null ? setReplay(replay >= 2 ? null : replay + 1) : endTour());
   const nowRef = useRef(null);
-  const ids = byId(m);
-  const story = storyPoints(m, ids);
-  const questions = visitQuestions(m);
+  const ids = useMemo(() => byId(m), [m]);
+  const story = useMemo(() => storyPoints(m, ids), [m, ids]);
+  const questions = useMemo(() => visitQuestions(m), [m]);
   // the identity check of an uploaded paper is the doctor's decision: the family sees it explained in the steps instead
   const tasks = s.needs.filter((n) => n.kind === 'task' && !n.id.startsWith('identity:'));
   const name = L('Youssef', 'يوسف');
@@ -658,7 +663,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       {/* 3 · now */}
-      <div ref={nowRef}><Safe><NowPanel live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></Safe></div>
+      <div ref={nowRef}><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></Safe></div>
       <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={nextTour} />
 
       {/* open questions from the agent */}
