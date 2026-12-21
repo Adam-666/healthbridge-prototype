@@ -309,7 +309,7 @@ function wowOf(lr, m) {
   return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || out.findIndex((y) => y[0] === x[0]) === k);
 }
 
-function NowPanel({ live, lastRun, m, error, onRetry }) {
+function NowPanel({ live, lastRun, m, error, onRetry, storyRun }) {
   // a visible clock, so a slow free AI service never looks like a frozen screen
   const [secs, setSecs] = useState(0);
   const running = Boolean(live?.running);
@@ -330,7 +330,8 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
   return (
     <section className={`ph-now${live ? ' working' : ''}`} aria-live="polite">
       <h2>🔍 {live ? L('HealthBridge is thinking…', 'HealthBridge يفكّر الآن…') : L('What HealthBridge just did', 'ماذا فعل HealthBridge')}</h2>
-      {running && secs >= 6 && <div className="ph-wait">⏱ {secs}s · {secs < 20 ? L('Reading his file and the official sources…', 'يقرأ ملفه والمصادر الرسمية…') : L('The free AI service is busy right now; HealthBridge keeps trying, then falls back to its safety rules (up to about a minute).', 'خدمة الذكاء الاصطناعي المجانية مزدحمة الآن؛ يواصل HealthBridge المحاولة ثم يعتمد قواعد السلامة إن لزم (حتى دقيقة تقريباً).')}</div>}
+      {running && storyRun && <div className="ph-wait">📚 {L(`Adding paper ${storyRun} of 5 to Youssef’s file and comparing it with everything before it…`, `يضيف الورقة ${storyRun} من 5 إلى ملف يوسف ويقارنها بكل ما قبلها…`)}</div>}
+      {running && !storyRun && secs >= 6 && <div className="ph-wait">⏱ {secs}s · {secs < 20 ? L('Reading his file and the official sources…', 'يقرأ ملفه والمصادر الرسمية…') : L('The free AI service is busy right now; HealthBridge keeps trying, then falls back to its safety rules (up to about a minute).', 'خدمة الذكاء الاصطناعي المجانية مزدحمة الآن؛ يواصل HealthBridge المحاولة ثم يعتمد قواعد السلامة إن لزم (حتى دقيقة تقريباً).')}</div>}
       <div className="ph-stages">
         {STAGES.map(([en, ar], i) => (
           <span key={i} className={i < st ? 'done' : i === st ? 'on' : ''}>{i < st ? '✓' : i === st ? <span className="ph-dot" /> : '○'} {L(en, ar)}</span>
@@ -580,7 +581,7 @@ function InstallHint() {
 }
 
 // the result panel re-renders only when its own inputs change, not while a note is being typed
-const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error);
+const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error && a.storyRun === b.storyRun);
 
 export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
   const [note, setNote] = useState('');
@@ -663,7 +664,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       {/* 3 · now */}
-      <div ref={nowRef}><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></Safe></div>
+      <div ref={nowRef}><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} storyRun={storyRun} /></Safe></div>
       <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={nextTour} />
 
       {/* open questions from the agent */}
