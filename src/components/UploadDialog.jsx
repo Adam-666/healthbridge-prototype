@@ -29,6 +29,7 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
   const original = useRef(null);
   const timer = useRef(null);
   const inputRef = useRef(null);
+  const camRef = useRef(null);
 
   useEffect(() => () => clearInterval(timer.current), []);
   useEffect(() => { if (preset) pickSample(SAMPLES.find((s) => s.file === preset)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -84,7 +85,12 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
             <div style={{ fontSize: 30 }}>📄</div>
             <b>{L('Upload a photo or PDF', 'ارفع صورة أو ملف PDF')}</b>
             <span className="xs muted">{L('Prescription, lab report or imaging report · handwriting is fine · up to 3 pages', 'وصفة أو تحليل أو أشعة · خط اليد مقبول · حتى 3 صفحات')}</span>
-            <button className="btn primary" type="button">{L('Choose file or take photo', 'اختر ملفاً أو التقط صورة')}</button>
+            <div className="pickrow">
+              {/* on a phone this opens the back camera straight away, to photograph the paper */}
+              <button className="btn primary camonly" type="button" onClick={(e) => { e.stopPropagation(); camRef.current?.click(); }}>📷 {L('Take a photo of the paper', 'صوّري الورقة الآن')}</button>
+              <button className="btn" type="button">{L('Choose a file or saved photo', 'اختاري ملفاً أو صورة محفوظة')}</button>
+            </div>
+            <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onClick={(e) => e.stopPropagation()} onChange={(e) => { const f = e.target.files?.[0]; if (f) handle(f); e.target.value = ''; }} />
             <input ref={inputRef} type="file" accept="image/*,application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) handle(f); e.target.value = ''; }} />
           </div>
           {err && <div className="err">{err}{fallback && <div style={{ marginTop: 6 }}><button className="btn sm" onClick={fallback}>{L('Continue with the typed version instead', 'تابع بالنسخة المكتوبة بدلاً منها')}</button></div>}</div>}

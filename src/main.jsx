@@ -17,3 +17,8 @@ import App from './App.jsx';
 
 applyLang();
 createRoot(document.getElementById('root')).render(<App />);
+
+// installable on a phone's home screen (the worker caches nothing)
+if ('serviceWorker' in navigator && window.isSecureContext) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+// the browser offers “install” only once: keep its prompt for our own button
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__hbInstall = e; window.dispatchEvent(new Event('hb-installable')); });

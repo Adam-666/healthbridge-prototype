@@ -556,6 +556,29 @@ function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onD
   );
 }
 
+// “Add HealthBridge to your home screen”: Android shows the browser's own install, iPhone gets the two taps to do it
+function InstallHint() {
+  const KEY = 'healthbridge.install.v1';
+  const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone);
+  const ios = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const phone = typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+  const [can, setCan] = useState(Boolean(typeof window !== 'undefined' && window.__hbInstall));
+  const [off, setOff] = useState(() => { try { return localStorage.getItem(KEY) === '1'; } catch { return false; } });
+  useEffect(() => { const f = () => setCan(true); window.addEventListener('hb-installable', f); return () => window.removeEventListener('hb-installable', f); }, []);
+  if (standalone || off || !phone || (!can && !ios)) return null;
+  const close = () => { setOff(true); try { localStorage.setItem(KEY, '1'); } catch { /* ignore */ } };
+  return (
+    <section className="ph-card ph-install">
+      <b>📲 {L('Add HealthBridge to your home screen', 'أضيفي HealthBridge إلى شاشتك الرئيسية')}</b>
+      <span>{can ? L('It opens like an app, in one tap.', 'يفتح كتطبيق بنقرة واحدة.') : L('In Safari: tap Share ⬆️, then “Add to Home Screen”.', 'في Safari: اضغطي زر المشاركة ⬆️، ثم «إضافة إلى الشاشة الرئيسية».')}</span>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {can && <button className="ph-btn primary sm" onClick={async () => { const e = window.__hbInstall; if (!e) return; e.prompt(); try { await e.userChoice; } catch { /* ignore */ } window.__hbInstall = null; close(); }}>{L('Add', 'إضافة')}</button>}
+        <button className="ph-btn sm" onClick={close}>{L('Not now', 'ليس الآن')}</button>
+      </div>
+    </section>
+  );
+}
+
 export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
@@ -616,6 +639,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
 
       {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
+      <InstallHint />
       {/* 2 · add */}
       <section className="ph-card" id="ph-add">
         <Bubble show={tour === 0} text={L('Step 1 · Upload any medical paper (prescription, test, X-ray report) by tapping here. You can pick a ready sample for Youssef.', 'الخطوة 1 · ارفع أي مستند طبي (روشتة، تحليل، تقرير أشعة) بالضغط هنا. ويمكنك اختيار عيّنة جاهزة ليوسف.')} onDone={nextTour} />
