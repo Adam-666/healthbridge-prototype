@@ -672,3 +672,25 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
 .fam section.ph-try > h2 { font-size: 17px; margin: 0 0 4px; }
 .fam .ph-try-tabs button { border-radius: 999px; min-width: 0; width: auto; height: auto; padding: 6px 12px; }
 .fam .ph-try-item { min-width: 0; }
+/* ===== phones and small tablets ===== */
+.ph-bottom { display: none; }
+.hbtn.more { display: none; }
+@media (max-width: 820px) {
+  .ph-bottom { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; inset-inline: 0; bottom: 0; z-index: 60; background: #fff; border-top: 1px solid #DCE7E4; box-shadow: 0 -4px 16px rgba(0,0,0,.08); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .ph-bottom button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 700; color: #1F4A43; padding: 4px 0; position: relative; min-height: 0; }
+  .ph-bottom button span { font-size: 20px; line-height: 1; }
+  .ph-bottom .ph-badge { position: absolute; top: 0; inset-inline-end: 22%; background: #C0392B; color: #fff; font-style: normal; font-size: 11px; border-radius: 999px; padding: 0 6px; }
+  .fam { padding-bottom: 84px; }
+  .fam .ph-story { scroll-margin-top: 8px; }
+  .ph-flash { animation: phflash 1.4s ease; }
+  /* header: language, emergency and More; the rest opens under More */
+  .hbtn.more { display: inline-flex; }
+  .hdr1:not(.moreopen) .hbtn.extra { display: none; }
+  .mission { display: none; }
+  /* typing in a field never zooms the page on iPhone */
+  input, textarea, select { font-size: 16px !important; }
+  /* the doctor's four decisions in two rows */
+  .ddec { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .ddec > .xs { grid-column: 1 / -1; }
+}
+@keyframes phflash { 0% { box-shadow: 0 0 0 0 rgba(47,111,99,.0); } 30% { box-shadow: 0 0 0 6px rgba(47,111,99,.35); } 100% { box-shadow: 0 0 0 0 rgba(47,111,99,0); } }

@@ -237,6 +237,7 @@ export default function Workspace({ session, onChange, onReset }) {
   }
   // the whole story in one go: every paper in order, then the doctor screen shows everything found
   const [storyRun, setStoryRun] = useState(null);
+  const [more, setMore] = useState(false); // phones: secondary header buttons live under “More”
   async function fullStory() {
     if (busy || storyRun) return;
     const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
@@ -263,17 +264,18 @@ export default function Workspace({ session, onChange, onReset }) {
       <div className="shell">
         {(
         <header className="hdr">
-          <div className="hdr1">
+          <div className={`hdr1${more ? ' moreopen' : ''}`}>
             <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">{L('Beyond records — an agent that understands, connects & reassesses', 'أكثر من سجل: مساعد يفهم ويربط ويعيد التقييم')}</div></div></div>
             <span className="pchip">{L(<><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></>, <><b>يوسف، {s.age} سنوات</b> · صرع وحساسية من دواء<span className="xs muted"> · طفل وهمي للتجربة</span></>)}</span>
             <div style={{ flex: 1 }} />
             <button className="hbtn" onClick={() => setLang(isAr() ? 'en' : 'ar')} title={L('Switch to Arabic', 'التبديل إلى الإنجليزية')}><b>{isAr() ? 'English' : 'العربية'}</b><span className="xs">{isAr() ? 'الإنجليزية' : 'Arabic'}</span></button>
-            <button className="hbtn fhir" onClick={() => setFhir(true)} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>{L('Health-record export', 'تصدير السجل')}</b><span className="xs">{L('for another system', 'لنظام آخر')}</span></button>
-            <button className="hbtn" onClick={() => setLogOpen(true)}><b>{L('What the agent did', 'ماذا فعل المساعد')}</b><span className="xs">{L('full record', 'السجل الكامل')}</span></button>
+            <button className="hbtn more" onClick={() => setMore((v) => !v)} aria-expanded={more}><b>⋯ {L('More', 'المزيد')}</b></button>
+            <button className="hbtn fhir extra" onClick={() => { setMore(false); setFhir(true); }} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>{L('Health-record export', 'تصدير السجل')}</b><span className="xs">{L('for another system', 'لنظام آخر')}</span></button>
+            <button className="hbtn extra" onClick={() => { setMore(false); setLogOpen(true); }}><b>{L('What the agent did', 'ماذا فعل المساعد')}</b><span className="xs">{L('full record', 'السجل الكامل')}</span></button>
             <button className="hbtn sos" onClick={() => setEmergency(true)}><b>{L('Emergency card', 'بطاقة الطوارئ')}</b><span className="xs">{L('& QR', 'مع رمز QR')}</span></button>
             {confirmReset
               ? <span className="resetq"><span className="xs">{L('Clear the memory in this browser?', 'مسح الذاكرة من هذا المتصفح؟')}</span><button className="btn sm primary" onClick={onReset}>{L('Yes, reset', 'نعم، ابدأ من جديد')}</button><button className="btn sm" onClick={() => setConfirmReset(false)}>{L('Cancel', 'إلغاء')}</button></span>
-              : <button className="hbtn" onClick={() => setConfirmReset(true)}><b>{L('Reset demo', 'إعادة التجربة')}</b><span className="xs">{L('start again', 'من البداية')}</span></button>}
+              : <button className="hbtn extra" onClick={() => setConfirmReset(true)}><b>{L('Reset demo', 'إعادة التجربة')}</b><span className="xs">{L('start again', 'من البداية')}</span></button>}
           </div>
           <div className="mission">{L('Medical information is scattered across reports, prescriptions, visits and what parents notice at home. HealthBridge unifies it into one continuously updated picture of the child — and prepares the family and the doctor for every visit.', 'المعلومات الطبية متفرقة بين التقارير والوصفات والزيارات وما يلاحظه الأهل في البيت. يجمعها HealthBridge في صورة واحدة محدّثة للطفل، ويجهّز الأسرة والطبيب لكل زيارة.')}</div>
           <div className="disclaimer">⚠ {L(<><b>AI medical assistant</b> — for clinical decision support only. Not a substitute for professional medical advice. Synthetic patient.</>, <><b>مساعد طبي بالذكاء الاصطناعي</b> · لدعم قرار الطبيب فقط، ولا يغني عن استشارة الطبيب. المريض وهمي.</>)}</div>

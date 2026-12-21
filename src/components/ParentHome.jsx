@@ -617,7 +617,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       {/* 2 · add */}
-      <section className="ph-card">
+      <section className="ph-card" id="ph-add">
         <Bubble show={tour === 0} text={L('Step 1 · Upload any medical paper (prescription, test, X-ray report) by tapping here. You can pick a ready sample for Youssef.', 'الخطوة 1 · ارفع أي مستند طبي (روشتة، تحليل، تقرير أشعة) بالضغط هنا. ويمكنك اختيار عيّنة جاهزة ليوسف.')} onDone={nextTour} />
         <button className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
         <Bubble show={tour === 1} text={L('Step 2 · Write anything you noticed on your child: eating, sleep, mood, skin, eyes… by tapping here.', 'الخطوة 2 · اكتب أي ملاحظة ظهرت على طفلك تتعلق بالطعام أو النوم أو المزاج أو الجلد أو العين… بالضغط هنا.')} onDone={nextTour} />
@@ -661,7 +661,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       ))}
 
       {/* 4 · what we understood */}
-      <section className="ph-story">
+      <section className="ph-story" id="ph-story">
         <h2>💚 {L(`What we understood about ${name}’s health`, `ماذا فهمنا عن صحة ${name}؟`)}</h2>
         <p className="ph-sub">{L('Everything HealthBridge keeps following in his whole file, newest first. “What HealthBridge just did” is only about what you sent last.', 'كل ما يتابعه HealthBridge في ملفه كله، والأحدث أولاً. أما «ماذا فعل HealthBridge» فيخص آخر ما أرسلتموه فقط.')}</p>
         {story.map((p, i) => (
@@ -739,6 +739,13 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       <section className="ph-card ph-carecard"><b>💚 {L('And you? Take care of yourself too', 'وأنت؟ اعتنِ بنفسك أيضاً')}</b><span>{L('Caring for a child with a long-term condition is tiring. Rest when you can, and ask for help from family or his doctor; you do not have to carry it alone.', 'رعاية طفل بمرض مزمن متعبة. خذي قسطاً من الراحة حين تستطيعين، واطلبي المساعدة من العائلة أو من طبيبه؛ لستِ وحدك في هذا.')}</span></section>
+      {/* phones: four actions always within reach, so nothing seems to disappear while scrolling */}
+      <nav className="ph-bottom" aria-label={L('Quick actions', 'اختصارات')}>
+        <button onClick={onUpload} disabled={busy}><span>📄</span>{L('Report', 'تقرير')}</button>
+        <button onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }} disabled={busy}><span>✍️</span>{L('Note', 'ملاحظة')}</button>
+        <button onClick={() => { const el = document.getElementById('ph-story'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('ph-flash'); setTimeout(() => el?.classList.remove('ph-flash'), 1400); }}><span>💚</span>{L('Understood', 'ماذا فهمنا')}{story.filter((p) => p.fresh).length > 0 && <i className="ph-badge">{story.filter((p) => p.fresh).length}</i>}</button>
+        <button onClick={onShowDoctor}><span>🩺</span>{L('Doctor', 'الطبيب')}</button>
+      </nav>
       <p className="ph-fine">{L('Demo: Youssef is a made-up child. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you. The doctor decides; his record stays in this browser.', 'نسخة تجريبية: يوسف طفل افتراضي. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط. القرار للطبيب، وسجلّه يبقى في هذا المتصفح.')}</p>
     </div>
   );
