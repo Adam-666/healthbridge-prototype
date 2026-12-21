@@ -54,7 +54,7 @@ function RunSummary({ r, log, trig }) {
   const done = (d.plan || []).filter((p) => p.status === 'done');
   const used = new Set((d.activity || []).flatMap((a) => a.retrieved || []));
   const ch = d.watch_changes || [];
-  const short = (t) => String(t || '').replace(/\s*\(.*$/, '').slice(0, 90);
+  const short = (t) => String(t || '').replace(/\s*\(.*$/, ''); // shown whole: a cut question reads as broken
   return (
     <table className="runsum"><tbody>
       <tr><th>{L('What came in', 'ما الذي وصل')}</th><td>{trig?.provenance?.label || trig?.kind}{trig?.data?.text ? <> · <span dir="auto">“{String(trig.data.text).slice(0, 80)}”</span></> : null}</td></tr>

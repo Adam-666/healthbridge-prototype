@@ -31,7 +31,7 @@ export function setLang(next) {
 // L('English', 'العربية'): the text for the current language. English is used when no Arabic is given.
 // In Arabic text, a run of Latin letters and numbers (a medicine name, “250 mg”, “ALT 48 U/L”) is wrapped in
 // invisible direction marks so it keeps its left-to-right order inside the right-to-left sentence.
-const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9 .,:/%+\-–→×()]*[A-Za-z0-9)%]|[A-Za-z0-9]/g;
+const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9 .,:/%+\-–→×()'’·&_]*[A-Za-z0-9)%]|[A-Za-z0-9]/g;
 export const isolate = (t) => (typeof t === 'string' && /[\u0600-\u06FF]/.test(t) ? t.replace(LATIN_RUN, (x) => `\u2066${x}\u2069`) : t);
 export const stripIsolates = (t) => (typeof t === 'string' ? t.replace(/[\u2066-\u2069]/g, '') : t);
 export const L = (en, ar) => (lang === 'ar' && ar != null ? isolate(ar) : en);

@@ -696,7 +696,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
                 <b dir="ltr">{x.name}</b> <span dir="auto">{doseL(x.dose)}</span>
                 {x.conflict && <span className="ph-warn"> · {L('same family as his allergy', 'من عائلة دواء الحساسية')}</span>}
                 {MED_STATUS[medStatus(m, x.name, now)] && <span className="tag-doc">{L(...MED_STATUS[medStatus(m, x.name, now)])}</span>}
-                {rx?.kind === 'prescription' && <span className={ai ? 'tag-ai' : 'tag-doc'}>{ai ? L('read by AI from the photo · you confirmed it', 'قرأه الذكاء الاصطناعي من الصورة · وأكّدتموه') : L('from the prescription', 'من الوصفة')}</span>}
+                {rx?.kind === 'prescription' && <span className={ai ? 'tag-ai' : 'tag-doc'}>{ai ? L('read by AI from the photo · you checked the reading', 'قرأه الذكاء الاصطناعي من الصورة · وراجعتم القراءة') : L('from the prescription', 'من الوصفة')}</span>}
               </li>
             );
           })}
