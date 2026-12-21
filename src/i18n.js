@@ -29,7 +29,12 @@ export function setLang(next) {
 }
 
 // L('English', 'العربية'): the text for the current language. English is used when no Arabic is given.
-export const L = (en, ar) => (lang === 'ar' && ar != null ? ar : en);
+// In Arabic text, a run of Latin letters and numbers (a medicine name, “250 mg”, “ALT 48 U/L”) is wrapped in
+// invisible direction marks so it keeps its left-to-right order inside the right-to-left sentence.
+const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9 .,:/%+\-–→×()]*[A-Za-z0-9)%]|[A-Za-z0-9]/g;
+export const isolate = (t) => (typeof t === 'string' && /[\u0600-\u06FF]/.test(t) ? t.replace(LATIN_RUN, (x) => `\u2066${x}\u2069`) : t);
+export const stripIsolates = (t) => (typeof t === 'string' ? t.replace(/[\u2066-\u2069]/g, '') : t);
+export const L = (en, ar) => (lang === 'ar' && ar != null ? isolate(ar) : en);
 
 const AR_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -59,3 +64,6 @@ export function doseL(t) {
   if (lang !== 'ar' || !t) return t;
   return DOSE.reduce((s, [re, ar]) => s.replace(re, ar), t);
 }
+
+// a family note in the reader's language when an Arabic version exists (the demo history was written in English)
+export const noteText = (o) => (isAr() && o?.data?.text_ar) || o?.data?.text || '';

@@ -3,7 +3,7 @@
 // Every line is built from the record by code; nothing here is written by the AI.
 import { useState } from 'react';
 import { displayStatus, plainStatus, titleOf, medStatus, MED_STATUS } from '../client.js';
-import { L, dateL, term, doseL } from '../i18n.js';
+import { L, dateL, term, doseL, noteText } from '../i18n.js';
 import { weightPlausible } from '../outputs.js';
 
 const OPEN = (st) => !/^(Accepted|Dismissed|Closed)/.test(st);
@@ -32,7 +32,7 @@ function briefOf(f, m, ids) {
     return {
       title: L(`New sign after starting ${d.drug}: timing link only`, `عرض جديد بعد بدء ${d.drug}: ارتباط زمني فقط`),
       bullets: [
-        note && L(`Parent note, ${dateL(note.t)}: “${note.data.text}”.`, `ملاحظة الأهل، ${dateL(note.t)}: «${note.data.text}».`),
+        note && L(`Parent note, ${dateL(note.t)}: “${note.data.text}”.`, `ملاحظة الأهل، ${dateL(note.t)}: «${noteText(note)}».`),
         start && L(`${d.drug} started ${dateL(start.t)}. No allergy to its class is on record.`, `بدأ ${d.drug} في ${dateL(start.t)}، ولا توجد حساسية مسجّلة لفئته.`),
         L('The timing alone makes a reaction possible; it does not show the medicine caused it.', 'التوقيت وحده يجعل التفاعل ممكناً، ولا يثبت أن الدواء سببه.'),
       ].filter(Boolean),
@@ -169,7 +169,7 @@ function Discovered({ m, open, ids }) {
         <div><div className="b">📄 {L('New from documents', 'جديد من المستندات')}</div>
           {docs.length ? <ul>{docs.map((d) => <li key={d.id}>{dateL(d.t)} · {L(d.en, d.ar)}</li>)}</ul> : <div className="xs muted">{L('None recently', 'لا جديد')}</div>}</div>
         <div><div className="b">👨‍👩‍👧 {L('New from the family', 'جديد من الأهل')}</div>
-          {notes.length ? <ul>{notes.map((o) => { const sy = (o.data.extracted?.symptoms || []).filter((x) => x !== 'other'); return <li key={o.id}>{dateL(o.t)} · <span dir="auto">«{String(o.data.text || '').slice(0, 60)}»</span>{sy.length > 0 && <span className="muted"> · {L('read as', 'فُهمت')}: {sy.map((x) => L(x.replace(/_/g, ' '), SIGN_AR[x] || x)).join('، ')}</span>}{used.has(o.id) && <span className="wowtag">{L('linked to an alert', 'مرتبطة بتنبيه')}</span>}</li>; })}</ul> : <div className="xs muted">{L('None recently', 'لا جديد')}</div>}</div>
+          {notes.length ? <ul>{notes.map((o) => { const sy = (o.data.extracted?.symptoms || []).filter((x) => x !== 'other'); return <li key={o.id}>{dateL(o.t)} · <span dir="auto">«{noteText(o).slice(0, 60)}»</span>{sy.length > 0 && <span className="muted"> · {L('read as', 'فُهمت')}: {sy.map((x) => L(x.replace(/_/g, ' '), SIGN_AR[x] || x)).join('، ')}</span>}{used.has(o.id) && <span className="wowtag">{L('linked to an alert', 'مرتبطة بتنبيه')}</span>}</li>; })}</ul> : <div className="xs muted">{L('None recently', 'لا جديد')}</div>}</div>
         <div><div className="b">⚠️ {L('What it found (not a diagnosis)', 'ما اكتشفه (ليس تشخيصاً)')}</div>
           {open.length ? <ul>{open.slice(0, 5).map(({ f, st }) => <li key={f.id}>{briefOf(f, m, ids).title} <span className="dst">{plainStatus(st)}</span></li>)}{open.length > 5 && <li className="muted">{L(`and ${open.length - 5} more`, `و${open.length - 5} أخرى`)}</li>}</ul> : <div className="xs muted">{L('Nothing needs review', 'لا شيء يحتاج مراجعة')}</div>}</div>
         <div><div className="b">✅ {L('Waiting for your decision', 'ينتظر قرارك')}</div>
@@ -191,6 +191,10 @@ function Decide({ f, busy, onReview }) {
   );
 }
 // what kind of information each line is: a fact from a document, the family's words, or HealthBridge's suggestion
+// being in a document is not the same as being confirmed: each line says how far it is verified
+const VSTAT = (e) => (e.kind === 'observation' ? L('reported by the family · not medically confirmed', 'أبلغ عنه الأهل · غير مؤكد طبياً')
+  : (e.provenance?.chain || []).includes('Document') ? (e.data?.disputed ? L('from an uploaded document · conflict under review', 'من مستند مرفوع · تعارض قيد المراجعة') : L('from an uploaded document · not confirmed by a doctor yet', 'من مستند مرفوع · لم يؤكده الطبيب بعد'))
+  : L('from his earlier medical record', 'من سجله الطبي السابق'));
 const KTAG = (e) => (e.kind === 'observation' ? 'obs' : 'fact');
 function Legend() {
   return <div className="klegend xs"><span className="ktag fact">{L('Fact from a document', 'حقيقة من مستند')}</span><span className="ktag obs">{L('Family’s words', 'كلام الأهل')}</span><span className="ktag ai">{L('HealthBridge suggestion, for your review', 'استنتاج HealthBridge للمراجعة')}</span></div>;
@@ -277,7 +281,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           {m.records.filter((e) => e.kind === 'imaging').map((e) => <div key={e.id}><b>{titleOf(e)}</b> · {dateL(e.t)}<div className="evq" dir="auto">{L('Impression:', 'الخلاصة:')} “{e.data.impression || e.data.findings}”</div></div>)}
         </section>
         <section className="dcard wide"><div className="dbox">{L('Parent notes', 'ملاحظات الأهل')}</div>
-          {[...m.observations].reverse().slice(0, 6).map((o) => <div key={o.id} className="dnote"><span className="muted">{dateL(o.t)}</span> <span dir="auto">“{o.data.text}”</span></div>)}
+          {[...m.observations].reverse().slice(0, 6).map((o) => <div key={o.id} className="dnote"><span className="muted">{dateL(o.t)}</span> <span dir="auto">“{noteText(o)}”</span></div>)}
         </section>
       </div>
 
@@ -288,8 +292,8 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           <details key={f.id} className={`evalert${closed ? ' closed' : ''}`}>
             <summary className="bt"><span className="ktag ai">{L('Suggestion', 'استنتاج')}</span> {b.title} <span className="dst">{plainStatus(st)}</span></summary>
             <ul>{(f.latest.data.evidence || []).map((id) => ids[id]).filter(Boolean).map((e) => (
-              <li key={e.id}><span className={`ktag ${KTAG(e)}`}>{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span>
-                {e.kind === 'observation' && <div className="evq" dir="auto">“{e.data.text}”</div>}</li>
+              <li key={e.id}><span className={`ktag ${KTAG(e)}`}>{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span> <span className="vstat">{VSTAT(e)}</span>
+                {e.kind === 'observation' && <div className="evq" dir="auto">“{noteText(e)}”</div>}</li>
             ))}</ul>
             {f.latest.data.type === 'drug_interaction' && <IxEvidence m={m} d={f.latest.data} />}
             <SourceLinks d={f.latest.data} />

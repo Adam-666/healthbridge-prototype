@@ -2,7 +2,7 @@
 // The server is stateless: the patient's memory lives in the visitor's browser and is sent with each request.
 import { runCycle } from '../lib/agent/cycle.js';
 import { withBudget } from '../lib/agent/llm.js';
-import { checkAccess, refuse } from '../lib/access.js';
+import { checkAccess, refuse, rateLimited } from '../lib/access.js';
 
 const KINDS = new Set(['prescription', 'lab_result', 'observation', 'review', 'diagnosis', 'document']);
 const MAX_LOG = 600;
@@ -19,6 +19,7 @@ function readBody(req) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   if (!checkAccess(req, res, 'cycle')) return;
+  if (rateLimited(req, res, 'cycle')) return;
   let body;
   try { body = await readBody(req); } catch { refuse(res, 'cycle', 400, 'The request could not be read.', 'unreadable or oversized body'); return; }
   const { log, input } = body || {};

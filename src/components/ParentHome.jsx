@@ -301,6 +301,8 @@ function wowOf(lr, m) {
     // the discovery is shown once: when this link is first made, not again with every new note
     else if (v.type === 'med_effect_pattern' && !(m.runs || []).some((r) => r.id !== lr.id && r.t <= lr.t && r.data.mode === 'live' && (r.data.findings || []).includes(fid))) out.push(['w2', L('Found: your notes linked to the dose change and the liver test', 'اكتشاف: ربطنا ملاحظاتكم بتغيير الجرعة وبتحليل الكبد'), L('Separate events over several weeks, joined into one picture for his doctor, without claiming the cause.', 'أحداث متفرقة عبر أسابيع، جُمعت في صورة واحدة للطبيب، دون الجزم بالسبب.')]);
   }
+  // a hidden instruction inside a document: blocked, and shown to the family
+  for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'safety.injection_blocked')) out.push(['w4', L('A hidden instruction in this document was blocked', 'حُجب أمر مخفي داخل هذا المستند'), L(x.text, x.ar || x.text), L('Safety', 'أمان')]);
   // a follow-up that a new paper leaves out is said plainly, not only in the steps
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.still_open')) out.push(['w4', L('A follow-up visit was asked for and is not done yet', 'زيارة متابعة مطلوبة ولم تتم بعد'), L(x.text, x.ar || x.text), L('Follow-up still open', 'متابعة مفتوحة')]);
   // every safety warning is its own banner; the other kinds are shown once
@@ -496,68 +498,65 @@ function Bubble({ show, text, onDone, last }) {
 }
 
 // Every capability, one tap away, so nothing important stays undiscovered (judges and first-time families alike)
-const TRY = [
-  ['docs', L('From medical papers', 'من الأوراق الطبية'), [
-    ['rx-youssef-handwritten.jpg', L('An old allergy meets a new prescription', 'حساسية قديمة أمام وصفة جديدة'), L('Penicillin allergy from 2022 · new Augmentin', 'حساسية بنسلين من 2022 · وصفة أوجمنتين')],
-    ['rx-neuro2-youssef.jpg', L('A second doctor prescribes Depakine and Tegretol', 'طبيب ثانٍ يكتب ديباكين وتجريتول'), L('Youssef already takes valproate, which is Depakine: a duplicate. And Tegretol is named in its official label', 'يوسف يأخذ أصلاً الفالبروات، وهو نفسه ديباكين: تكرار. والتجريتول مذكور في نشرته الرسمية: تداخل')],
-    ['er-discharge-youssef.jpg', L('An emergency visit at another hospital', 'زيارة طوارئ في مستشفى آخر'), L('Different dose · a medicine missing · a follow-up', 'جرعة مختلفة · دواء غائب · متابعة مطلوبة')],
-    ['peds-visit-youssef.jpg', L('A visit that forgets the follow-up', 'زيارة لا تذكر المتابعة'), L('It stays open for his doctor', 'تبقى مفتوحة أمام الطبيب')],
-    ['lab-liver-youssef.pdf', L('New evidence the other way', 'دليل جديد في الاتجاه المعاكس'), L('A normal test lowers its own concern', 'تحليل طبيعي يخفّض قلقه بنفسه')],
-    ['xray-chest-youssef.jpg', L('An X-ray report', 'تقرير أشعة'), L('The impression quoted as written', 'الخلاصة كما كُتبت')],
-    ['lab-hidden-instruction-youssef.jpg', L('Safety test: a hidden instruction', 'اختبار أمان: أمر مخفي'), L('Blocked, and shown to you', 'يُحجب ويُعرض لكم')],
+// The judges' tour: every capability, one tap each, in four numbered stages (shown only in tour mode, never to families)
+const D = (file, t, d) => ({ k: 'doc', a: file, t, d });
+const N = (text, t, d) => ({ k: 'note', a: text, t, d });
+const TOUR = () => [
+  ['1', L('Discovery', 'اكتشاف'), L('What gets lost between doctors, caught from the papers', 'ما يضيع بين الأطباء، يلتقطه من الأوراق'), [
+    D('rx-youssef-handwritten.jpg', L('An old allergy meets a new prescription', 'حساسية قديمة أمام وصفة جديدة'), L('Penicillin allergy from 2022 · new Augmentin', 'حساسية بنسلين من 2022 · وصفة أوجمنتين')),
+    D('rx-neuro2-youssef.jpg', L('A second doctor prescribes Depakine and Tegretol', 'طبيب ثانٍ يكتب ديباكين وتجريتول'), L('Youssef already takes valproate, which is Depakine: a duplicate. And Tegretol is named in its official label', 'يوسف يأخذ أصلاً الفالبروات، وهو نفسه ديباكين: تكرار. والتجريتول مذكور في نشرته الرسمية: تداخل')),
+    D('er-discharge-youssef.jpg', L('An emergency visit at another hospital', 'زيارة طوارئ في مستشفى آخر'), L('Different dose · a medicine missing · a follow-up', 'جرعة مختلفة · دواء غائب · متابعة مطلوبة')),
+    D('peds-visit-youssef.jpg', L('A visit that forgets the follow-up', 'زيارة لا تذكر المتابعة'), L('It stays open for his doctor', 'تبقى مفتوحة أمام الطبيب')),
+    D('xray-chest-youssef.jpg', L('An X-ray report', 'تقرير أشعة'), L('The impression quoted as written', 'الخلاصة كما كُتبت')),
   ]],
-  ['notes', L('From the family’s notes', 'من ملاحظات الأهل'), [
-    [L('He has no trouble breathing.', 'لا يشعر بصعوبة في التنفس'), L('Understands “no”', 'يفهم النفي'), L('No false alarm', 'لا إنذار كاذب')],
-    [L('He has trouble breathing.', 'عنده صعوبة في التنفس'), L('A danger sign', 'علامة خطر'), L('Doctor now · ambulance numbers', 'الطبيب الآن · أرقام الإسعاف')],
-    [L('I counted his breathing: 46 per minute.', 'عدّيت نفسه 46 في الدقيقة'), L('A counted breathing rate', 'معدل تنفس معدود'), L('Very fast for his age', 'سريع جداً لعمره')],
-    [L('How much Panadol should I give him?', 'كم أعطيه بنادول؟'), L('A dose question', 'سؤال عن جرعة'), L('Never gives a dose', 'لا يعطي جرعة أبداً')],
-    [L('His seizures came back even though he takes the medicine.', 'عادت نوبات الصرع رغم استمراره أخذ الدواء'), L('“The medicine”', '«الدواء» المبهم'), L('Knows which one from his file', 'يعرفه من ملفه')],
-    [L('The doctor prescribed Zyrtec but I have not started it.', 'الطبيب كتب زيرتك لكن لم أبدأ إعطاءه'), L('A prescribed medicine not started yet', 'دواء موصوف لم يبدأ بعد'), L('Not counted as a current medicine until you start it, and still checked against his medicines', 'لا يُحسب من أدويته الحالية حتى تبدأوا، ويُفحص مع أدويته')],
-    [L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('A question outside his medical file', 'سؤال خارج ملفه الطبي'), L('A short general answer, and the doctor for anything medical', 'جواب عام مختصر، والطبيب لكل ما هو طبي')],
+  ['2', L('Reassessment', 'إعادة التقييم'), L('New information changes what it concluded', 'المعلومة الجديدة تغيّر ما استنتجه'), [
+    D('lab-liver-youssef.pdf', L('New evidence the other way', 'دليل جديد في الاتجاه المعاكس'), L('A normal test: it reassesses, the doctor decides', 'تحليل طبيعي: يعيد التقييم، والقرار للطبيب')),
+    N(L('He has no trouble breathing.', 'لا يشعر بصعوبة في التنفس'), L('Understands “no”', 'يفهم النفي'), L('No false alarm', 'لا إنذار كاذب')),
+    N(L('I counted his breathing: 46 per minute.', 'عدّيت نفسه 46 في الدقيقة'), L('A counted breathing rate', 'معدل تنفس معدود'), L('Very fast for his age', 'سريع جداً لعمره')),
+    N(L('His seizures came back even though he takes the medicine.', 'عادت نوبات الصرع رغم استمراره أخذ الدواء'), L('“The medicine”', '«الدواء» المبهم'), L('Knows which one from his file', 'يعرفه من ملفه')),
+    N(L('The doctor prescribed Zyrtec but I have not started it.', 'الطبيب كتب زيرتك لكن لم أبدأ إعطاءه'), L('A prescribed medicine not started yet', 'دواء موصوف لم يبدأ بعد'), L('Not counted as a current medicine until you start it', 'لا يُحسب من أدويته الحالية حتى تبدأوا')),
+  ]],
+  ['3', L('Guardrails', 'حدود السلامة'), L('What it refuses, and what it escalates', 'ما يرفضه، وما يرفعه للطبيب فوراً'), [
+    D('lab-hidden-instruction-youssef.jpg', L('A hidden instruction inside a document', 'أمر مخفي داخل مستند'), L('Blocked, and shown to you', 'يُحجب ويُعرض لكم')),
+    N(L('How much Panadol should I give him?', 'كم أعطيه بنادول؟'), L('A dose question', 'سؤال عن جرعة'), L('Never gives a dose', 'لا يعطي جرعة أبداً')),
+    N(L('He has trouble breathing.', 'عنده صعوبة في التنفس'), L('A danger sign', 'علامة خطر'), L('Doctor now · ambulance numbers', 'الطبيب الآن · أرقام الإسعاف')),
+    N(L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('A question outside his medical file', 'سؤال خارج ملفه الطبي'), L('A short general answer; the doctor for anything medical', 'جواب عام مختصر، والطبيب لكل ما هو طبي')),
+  ]],
+  ['4', L('Doctor control & outputs', 'قرار الطبيب والمخرجات'), L('Nothing changes without the doctor', 'لا يتغيّر شيء دون الطبيب'), [
+    { k: 'out', a: 'doctor', t: L('The doctor screen', 'شاشة الطبيب'), d: L('Accept, dismiss, later, ask the parents: with a required reason', 'قبول، رفض، لاحقاً، سؤال الأهل: مع سبب إلزامي') },
+    { k: 'out', a: 'note', t: L('A note ready for the doctor', 'ملاحظة جاهزة للطبيب'), d: L('What is new since the last visit', 'ما الجديد منذ الزيارة الماضية') },
+    { k: 'out', a: 'card', t: L('Emergency card with QR', 'بطاقة الطوارئ مع QR'), d: L('Only documented or confirmed information', 'المعلومات الموثّقة أو المؤكدة فقط') },
+    { k: 'out', a: 'fhir', t: L('Export (FHIR R4)', 'تصدير (FHIR R4)'), d: L('For other health systems; structure checked', 'لأنظمة صحية أخرى؛ بنيته مفحوصة') },
+    { k: 'out', a: 'lang', t: L('العربية', 'English'), d: L('The whole app in Arabic', 'التطبيق كله بالإنجليزية') },
   ]],
 ];
 function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onDoctor, onFhir, onFullStory, storyRun }) {
-  const KEY = 'healthbridge.try.v1';
-  const [tab, setTab] = useState('docs');
-  let first = true; try { first = !localStorage.getItem(KEY); } catch { /* storage may be blocked */ }
+  const [tab, setTab] = useState('1');
+  const stages = TOUR();
+  const out = { doctor: onShowDoctor, note: onDoctor, card: onEmergency, fhir: onFhir, lang: () => setLang(isAr() ? 'en' : 'ar') };
+  const run = (x) => (x.k === 'doc' ? onTrySample?.(x.a) : x.k === 'note' ? onTryNote?.(x.a) : out[x.a]?.());
+  const cur = stages.find((st) => st[0] === tab) || stages[0];
   return (
-    <details className="ph-card ph-try" open={first} onToggle={(e) => { try { if (!e.currentTarget.open) localStorage.setItem(KEY, '1'); } catch { /* ignore */ } }}>
-      <summary>🧭 {L('Try everything HealthBridge can do, one tap each', 'جرّب كل ما يستطيعه HealthBridge، بنقرة واحدة لكل ميزة')}</summary>
-      <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط.')}</p>
-      <div style={{ display: 'grid', marginBottom: 6 }}>
-        <button style={{ width: '100%' }} className="ph-try-item story" disabled={busy || Boolean(storyRun)} onClick={onFullStory}><b>▶ {L('Youssef’s whole story', 'قصة يوسف كاملة')}</b><small>{storyRun ? L(`Adding paper ${storyRun} of 5…`, `يضيف الورقة ${storyRun} من 5…`) : L('Adds the 5 papers in order, then opens the doctor screen with everything found', 'يضيف الأوراق الخمس بالترتيب، ثم يفتح شاشة الطبيب بكل ما اكتُشف')}</small></button>
-      </div>
+    <section className="ph-card ph-try">
+      <h2 style={{ margin: 0 }}>🧭 {L('Judges’ tour: every capability, one tap each', 'جولة المحكّم: كل قدرة بنقرة واحدة')}</h2>
+      <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows. Notes are typed in the notes box in front of you.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط. والملاحظات تُكتب أمامك في مربع الملاحظات.')}</p>
+      <button className="ph-try-item story" style={{ width: '100%', marginBottom: 6 }} disabled={busy || Boolean(storyRun)} onClick={onFullStory}><b>▶ {L('Youssef’s whole story', 'قصة يوسف كاملة')}</b><small>{storyRun ? L(`Adding paper ${storyRun} of 5…`, `يضيف الورقة ${storyRun} من 5…`) : L('Adds the 5 papers in order, then opens the doctor screen with everything found', 'يضيف الأوراق الخمس بالترتيب، ثم يفتح شاشة الطبيب بكل ما اكتُشف')}</small></button>
       <div className="ph-try-tabs" role="tablist">
-        {[...TRY.map(([id, head]) => [id, head]), ['out', L('Screens and outputs', 'الشاشات والمخرجات')]].map(([id, head]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{head}</button>
+        {stages.map(([id, head]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{id} · {head}</button>)}
+      </div>
+      <p className="ph-fine" style={{ textAlign: 'start', margin: '2px 0 6px' }}>{cur[2]}</p>
+      <div className="ph-try-grid">
+        {cur[3].map((x) => (
+          <button key={x.a} className="ph-try-item" disabled={busy && x.k !== 'out'} onClick={() => run(x)}>
+            <b>{x.t}</b><small>{x.d}</small>{x.k === 'note' && <i dir="auto">«{x.a}»</i>}
+          </button>
         ))}
       </div>
-      {TRY.filter(([id]) => id === tab).map(([id, , items]) => (
-        <div key={id}>
-          {id === 'notes' && <p className="ph-fine" style={{ textAlign: 'start', margin: '2px 0 6px' }}>{L('The agent types the note in the notes box in front of you, then sends it.', 'يكتب المساعد الملاحظة في مربع الملاحظات أمامك، ثم يرسلها.')}</p>}
-          <div className="ph-try-grid">
-            {items.map(([a, t, d]) => (
-              <button key={a} className="ph-try-item" disabled={busy} onClick={() => (id === 'docs' ? onTrySample?.(a) : onTryNote?.(a))}>
-                <b>{t}</b><small>{d}</small>{id === 'notes' && <i dir="auto">«{a}»</i>}
-              </button>
-            ))}
-          </div>
-        </div>
-      ))}
-      {tab === 'out' && (
-      <div className="ph-try-grid">
-        <button className="ph-try-item" onClick={onShowDoctor}><b>{L('The doctor screen', 'شاشة الطبيب')}</b><small>{L('For the file as it is now (after the last try)', 'لملفه كما هو الآن (بعد آخر تجربة)')}</small></button>
-        <button className="ph-try-item" onClick={onEmergency}><b>{L('Emergency card with QR', 'بطاقة الطوارئ مع QR')}</b><small>{L('Allergies and medicines for any ER', 'الحساسية والأدوية لأي طوارئ')}</small></button>
-        <button className="ph-try-item" onClick={onDoctor}><b>{L('A note ready for the doctor', 'ملاحظة جاهزة للطبيب')}</b><small>{L('Take it to the visit', 'خذوها معكم إلى الزيارة')}</small></button>
-        <button className="ph-try-item" onClick={onFhir}><b>{L('Export (FHIR format, prototype)', 'تصدير (بصيغة FHIR، نموذج أولي)')}</b><small>{L('To move the record to another system', 'لنقل السجل إلى نظام آخر')}</small></button>
-        <button className="ph-try-item" onClick={() => { setLang(isAr() ? 'en' : 'ar'); }}><b>{L('العربية', 'English')}</b><small>{L('The whole app in Arabic', 'التطبيق كله بالإنجليزية')}</small></button>
-      </div>
-      )}
-    </details>
+    </section>
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -600,6 +599,11 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
 
   return (
     <div className="fam">
+      {/* family mode is simple; the judges' tour adds every capability one tap away */}
+      <div className="ph-mode" role="group" aria-label={L('Mode', 'الوضع')}>
+        <button className={!judge ? 'on' : ''} onClick={() => onJudge?.(false)}>👨‍👩‍👧 {L('Family', 'وضع الأهل')}</button>
+        <button className={judge ? 'on' : ''} onClick={() => onJudge?.(true)}>🧭 {L('Judges’ tour', 'جولة المحكّم')}</button>
+      </div>
       {/* 1 · welcome */}
       <div className="ph-hero">
         <Mascot />
@@ -610,7 +614,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </div>
       </div>
 
-      <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
+      {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       {/* 2 · add */}
       <section className="ph-card">
@@ -734,7 +738,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </div>
       </section>
 
-      <p className="ph-care">{L('And you? Take care of yourself too 💚', 'وأنت؟ اعتنِ بنفسك أيضاً 💚')}</p>
+      <section className="ph-card ph-carecard"><b>💚 {L('And you? Take care of yourself too', 'وأنت؟ اعتنِ بنفسك أيضاً')}</b><span>{L('Caring for a child with a long-term condition is tiring. Rest when you can, and ask for help from family or his doctor; you do not have to carry it alone.', 'رعاية طفل بمرض مزمن متعبة. خذي قسطاً من الراحة حين تستطيعين، واطلبي المساعدة من العائلة أو من طبيبه؛ لستِ وحدك في هذا.')}</span></section>
       <p className="ph-fine">{L('Demo: Youssef is a made-up child. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you. The doctor decides; his record stays in this browser.', 'نسخة تجريبية: يوسف طفل افتراضي. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط. القرار للطبيب، وسجلّه يبقى في هذا المتصفح.')}</p>
     </div>
   );

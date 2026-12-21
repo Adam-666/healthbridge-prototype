@@ -22,6 +22,7 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
       <div className="ph-top"><span className="ph-brand">HealthBridge AI</span><button className="ph-lang" onClick={() => setLang(isAr() ? 'en' : 'ar')}>{isAr() ? 'English' : 'العربية'}</button></div>
       <div className="ph-hero"><Mascot size={72} /><div><h1>{L('Welcome to HealthBridge AI 💚', 'مرحباً بك في HealthBridge AI 💚')}</h1></div></div>
       <section className="ph-card">
+        <p className="ph-intro">{L('Lost between photos of prescriptions and scattered test results? Upload the paper or write a note: HealthBridge links it to your child’s history and warns you before a conflict. The doctor always decides.', 'تتوهين بين صور الروشتات والتحاليل المتفرقة؟ ارفعي الورقة أو اكتبي ملاحظة، فيربطها HealthBridge بتاريخ طفلك وينبّهك قبل أي تعارض. والقرار دائماً للطبيب.')}</p>
         <h2>{L('We help you:', 'نساعدك على:')}</h2>
         <ul className="ph-qs">
           <li>{L('Keep your child’s medical information in one place.', 'الاحتفاظ بمعلومات طفلك الطبية في مكان واحد.')}</li>
@@ -38,7 +39,9 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
           </label>
         )}
         <label className="ph-agree"><input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} /> <span>{L('I understand: this is a competition prototype with a made-up child and made-up data. It is not medical advice and does not replace a doctor; please do not enter real patient information.', 'أفهم أن هذا نموذج تجريبي لمسابقة، بطفل وبيانات وهمية. لا يقدّم استشارة طبية ولا يغني عن الطبيب، ولن أُدخل بيانات مريض حقيقي.')}</span></label>
-        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Load the demo patient: Youssef', 'حمّل ملف المريض التجريبي: يوسف')}<small>{L('One click: a complete sample scenario, then you add papers and notes yourself', 'بضغطة واحدة: حالة تجريبية كاملة، ثم تضيف أنت الأوراق والملاحظات')}</small></>}</button>
+        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Try it as a parent, with Youssef (a made-up child)', 'جرّبي كأم أو أب، مع يوسف (طفل تجريبي)')}<small>{L('One click: a complete sample scenario, then you add papers and notes yourself', 'بضغطة واحدة: حالة تجريبية كاملة، ثم تضيف أنت الأوراق والملاحظات')}</small></>}</button>
+        <button className="ph-btn ph-big" onClick={() => onStart(false, true)} disabled={!agreed || busy || (needCode && !code.trim())}>🧭 {L('Judges’ tour: every capability, one tap each', 'جولة المحكّم: كل قدرة بنقرة واحدة')}</button>
+        <p className="ph-fine" style={{ textAlign: 'start' }}>{L('A file for your own child (with a made-up name) comes in the next version. For now, try everything with Youssef.', 'ملف لطفلك أنت (باسم مستعار) يأتي في النسخة القادمة. حالياً جرّبي كل شيء مع يوسف.')}</p>
         {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={!agreed || busy}>{L('Continue where you left off', 'أكمل من حيث توقفت')}</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
@@ -110,12 +113,12 @@ export default function App() {
   const em = readEmergencyHash(window.location.hash || '');
   if (em) return <EmergencyView e={em} />;
 
-  async function start(guided) {
+  async function start(guided, tour = false) {
     setBusy(true); setError(null);
     if (needCode) setAccess(code);
     try {
       const log = await fetchCase();
-      const s = { log, guide: { on: guided, step: 0 }, role: 'parent', view: 'home', startedAt: new Date().toISOString() };
+      const s = { log, guide: { on: guided, step: 0 }, role: 'parent', view: 'home', tour, startedAt: new Date().toISOString() };
       saveSession(s); setSession(s);
     } catch (e) { setError(e instanceof AccessError ? e.message : `${e.message}. Please try again.`); }
     finally { setBusy(false); }

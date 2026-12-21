@@ -13,7 +13,7 @@ import UploadDialog from './UploadDialog.jsx';
 import ParentHome from './ParentHome.jsx';
 import DoctorScreen from './DoctorScreen.jsx';
 import WhyModal from './WhyModal.jsx';
-import { L, isAr, setLang } from '../i18n.js';
+import { L, isAr, setLang, stripIsolates } from '../i18n.js';
 import { DoctorReport, EmergencyCard } from './Reports.jsx';
 import { FhirDialog, ExecutionLog } from './Extras.jsx';
 import { summary } from '../outputs.js';
@@ -131,6 +131,8 @@ export default function Workspace({ session, onChange, onReset }) {
 
   // ---- run one agent cycle, streaming real events ----
   async function submit(input, after) {
+    // invisible direction marks from the Arabic screen text never reach the agent or the record
+    if (input?.data) input = { ...input, data: Object.fromEntries(Object.entries(input.data).map(([k, v]) => [k, stripIsolates(v)])) };
     if (inFlight.current) return; // one agent run at a time: a double click never sends the same request twice
     inFlight.current = true;
     setError(null); setRetryInput({ input, after });
@@ -248,6 +250,7 @@ export default function Workspace({ session, onChange, onReset }) {
 
   function addEvent(kind, data) {
     setAdding(null);
+    if (data && typeof data.text === 'string') data = { ...data, text: stripIsolates(data.text) }; // invisible direction marks never reach the agent
     const t = addMinutes(storyNow(ref.current.log), 10); // the current log, even when called right after a fresh start
     const prov = { prescription: { source: 'document', label: 'Photo of prescription', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, lab_result: { source: 'document', label: 'Lab report', chain: ['Document'] }, observation: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, diagnosis: { source: 'clinician', label: 'Clinic visit', chain: ['Clinician'] } }[kind];
     submit({ kind, layer: kind === 'observation' ? 'observation' : 'record', t, provenance: prov, data });
@@ -297,7 +300,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onTrySample={trySample} onTryNote={tryNote} onFullStory={fullStory} storyRun={storyRun} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onTrySample={trySample} onTryNote={tryNote} onFullStory={fullStory} storyRun={storyRun} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
         <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>

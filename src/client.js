@@ -81,7 +81,7 @@ export function titleOf(e) {
     case 'prescription': return `${d.quarantined ? '[set aside] ' : ''}Prescription: ${d.extracted?.generic || d.extracted?.medicine || 'medicine'}${d.extracted?.dose ? ` · ${d.extracted.dose}` : ''}`;
     case 'imaging': return `${d.quarantined ? '[set aside] ' : ''}${d.title}${d.impression ? ` · “${d.impression.slice(0, 90)}”` : ''}`;
     case 'document': return `Uploaded ${({ prescription: 'prescription', lab_report: 'lab report', imaging_report: 'imaging report' })[d.document?.document_type] || 'document'}${d.file_name ? `: ${d.file_name}` : ''}`;
-    case 'observation': return `“${d.text}”`;
+    case 'observation': return `“${(isAr() && d.text_ar) || d.text}”`;
     case 'finding_version': return d.statement;
     case 'review': return `Doctor’s decision: ${({ accept: 'accepted the alert', dismiss: 'rejected the alert', review_later: 'review later', need_info: 'asked for more information' })[d.action] || d.action}${d.remove_allergy ? ' and removed the allergy' : ''} · “${d.reason}”`;
     case 'allergy_removed': return `${(d.titles || []).join(', ')} removed by the doctor · evidence: ${d.evidence}`;

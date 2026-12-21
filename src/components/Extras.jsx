@@ -30,6 +30,22 @@ export function FhirDialog({ m, onClose }) {
   );
 }
 
+// measured, not estimated: tokens and time of the cycles run in this browser, priced at a stated list price
+const PRICE = { in: 0.33, out: 0.71, label: 'Groq gpt-oss-120b list price per 1M tokens as reported for Dec 2026 (check groq.com/pricing)' };
+function CostBox({ runs }) {
+  const ok = runs.filter((r) => r.data.stats?.tokens_in != null && r.data.agent?.ok !== false && (r.data.stats.tokens || 0) > 0);
+  if (!ok.length) return null;
+  const avg = (f) => ok.reduce((a, r) => a + f(r), 0) / ok.length;
+  const tin = avg((r) => r.data.stats.tokens_in || 0), tout = avg((r) => r.data.stats.tokens_out || 0), sec = avg((r) => (r.data.stats.duration_ms || 0) / 1000);
+  const usd = (tin * PRICE.in + tout * PRICE.out) / 1e6;
+  return (
+    <div className="costbox small">
+      <b>{L('Measured in this browser', 'مقيس في هذا المتصفح')}</b> · {L(`${ok.length} cycles with AI`, `${ok.length} دورات استخدمت الذكاء الاصطناعي`)} · {L('average', 'المتوسط')}: {Math.round(tin).toLocaleString('en')} {L('input tokens', 'توكن دخل')} + {Math.round(tout).toLocaleString('en')} {L('output tokens', 'توكن خرج')} · {sec.toFixed(1)} s · ≈ ${usd.toFixed(4)} {L('per cycle', 'للدورة')}
+      <div className="xs muted">{PRICE.label}. {L('Free tiers were used in the prototype; this is what the same work would cost on paid usage.', 'استُخدمت الحصص المجانية في النموذج؛ هذا ما يكلّفه العمل نفسه بالاستخدام المدفوع.')}</div>
+    </div>
+  );
+}
+
 // one plain answer per cycle: what came in, what the agent did, what it used, what changed, what happens next
 function RunSummary({ r, log, trig }) {
   const d = r.data;
@@ -61,6 +77,7 @@ export function ExecutionLog({ log, onClose }) {
   return (
     <Modal title="Agent execution log · audit trail" onClose={onClose} narrow={false}>
       <div className="small muted">Every agent cycle is stored in the memory with its plan, each real execution step and its run time, the model calls and what changed. {setup} earlier cycles were run when the case history was loaded.</div>
+      <CostBox runs={runs} />
       {!runs.length && <div className="small">No live cycles yet. Upload a document or write a note.</div>}
       {runs.map((r) => {
         const d = r.data, trig = byId[d.trigger];
