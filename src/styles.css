@@ -714,3 +714,10 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
   .fam .ph-try-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; }
   .fam .ph-try-tabs button { width: 100%; padding: 7px 6px; font-size: 13px; white-space: normal; line-height: 1.3; }
 }
+/* “What the agent found”: each line stacked (date, text, how it was read) so nothing breaks mid-line on a phone */
+.discover .disc ul { list-style: none; padding: 0; }
+.discover .drow { display: flex; flex-direction: column; gap: 2px; padding: 6px 0; border-bottom: 1px dashed #E3E8E7; }
+.discover .drow:last-child { border-bottom: 0; }
+.discover .dd { font-size: 12px; color: #6A7A77; }
+.discover .dq { font-size: 13.5px; }
+.discover .dm { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12.5px; color: #5A6B68; }
