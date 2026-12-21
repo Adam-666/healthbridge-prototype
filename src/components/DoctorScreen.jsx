@@ -179,6 +179,23 @@ function Discovered({ m, open, ids }) {
   );
 }
 
+// the doctor's decision, on every open alert, in the brief and in the evidence
+function Decide({ f, busy, onReview }) {
+  return (
+    <div className="ddec"><span className="xs b">{L('Doctor’s decision:', 'قرار الطبيب:')}</span>
+      <button className="btn sm primary" disabled={busy} onClick={() => onReview(f.id, { action: 'accept' })}>✓ {L('Accept', 'قبول')}</button>
+      <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'dismiss' })}>✕ {L('Dismiss', 'رفض')}</button>
+      <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'review_later' })}>⏸ {L('Review later', 'لاحقاً')}</button>
+      <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'need_info' })}>? {L('Ask the parent', 'اسأل الأهل')}</button>
+    </div>
+  );
+}
+// what kind of information each line is: a fact from a document, the family's words, or HealthBridge's suggestion
+const KTAG = (e) => (e.kind === 'observation' ? 'obs' : 'fact');
+function Legend() {
+  return <div className="klegend xs"><span className="ktag fact">{L('Fact from a document', 'حقيقة من مستند')}</span><span className="ktag obs">{L('Family’s words', 'كلام الأهل')}</span><span className="ktag ai">{L('HealthBridge suggestion, for your review', 'استنتاج HealthBridge للمراجعة')}</span></div>;
+}
+
 export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, onExplain, onChanged, children }) {
   const [deep, setDeep] = useState(false);
   const ids = Object.fromEntries(m.events.map((e) => [e.id, e]));
@@ -199,10 +216,12 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
       <section className="dcard brief" id="dbrief">
         <div className="dtitle">{L(`Patient summary · Youssef, ${s.age} y`, `ملخص المريض · يوسف، ${s.age} سنوات`)}</div>
         <div className={`dhead ${open.length ? 'red' : 'ok'}`}>{open.length ? `🔴 ${L(`${open.length} finding${open.length > 1 ? 's' : ''} require${open.length > 1 ? '' : 's'} clinical review`, `${open.length} ${open.length > 1 ? 'تنبيهات تحتاج' : 'تنبيه يحتاج'} مراجعة الطبيب`)}` : `✅ ${L('No open findings', 'لا تنبيهات مفتوحة')}`}</div>
+        <Legend />
         {(() => { const item = ({ f, st }, i) => { const b = briefOf(f, m, ids); return (
           <div key={f.id} className="bitem">
-            <div className="bt">{i + 1}. {b.title} <span className="dst">{plainStatus(st)}</span>{connectedAcrossTime(f, ids) && <span className="wowtag">✨ {L('Connected across time', 'ربط عبر الزمن')}</span>}</div>
+            <div className="bt">{i + 1}. <span className="ktag ai">{L('Suggestion', 'استنتاج')}</span> {b.title} <span className="dst">{plainStatus(st)}</span>{connectedAcrossTime(f, ids) && <span className="wowtag">✨ {L('Connected across time', 'ربط عبر الزمن')}</span>}</div>
             <ul>{b.bullets.map((x, k) => <li key={k}>{x}</li>)}<li><b>{L('Review: ', 'للمراجعة: ')}</b>{b.review}</li></ul>
+            {OPEN(st) && <Decide f={f} busy={busy} onReview={onReview} />}
           </div>
         ); };
         return <>{open.slice(0, 3).map(item)}{open.length > 3 && <details className="bmore"><summary>{L(`Show all ${open.length} findings`, `عرض كل التنبيهات (${open.length})`)}</summary>{open.slice(3).map((x, i) => item(x, i + 3))}</details>}</>; })()}
@@ -267,9 +286,9 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
         <div className="dtitle">{L('Evidence behind the alerts', 'الأدلة وراء التنبيهات')}</div>
         {all.map(({ f, st }) => { const b = briefOf(f, m, ids); const closed = !OPEN(st); return (
           <details key={f.id} className={`evalert${closed ? ' closed' : ''}`}>
-            <summary className="bt">{b.title} <span className="dst">{plainStatus(st)}</span></summary>
+            <summary className="bt"><span className="ktag ai">{L('Suggestion', 'استنتاج')}</span> {b.title} <span className="dst">{plainStatus(st)}</span></summary>
             <ul>{(f.latest.data.evidence || []).map((id) => ids[id]).filter(Boolean).map((e) => (
-              <li key={e.id}><span className="evk">{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span>
+              <li key={e.id}><span className={`ktag ${KTAG(e)}`}>{KIND_LABEL()[e.kind] || e.kind}</span> <span dir="auto">{titleOf(e)}</span> <span className="muted">· {e.provenance?.label ? `${e.provenance.label} · ` : ''}{dateL(e.t)}</span>
                 {e.kind === 'observation' && <div className="evq" dir="auto">“{e.data.text}”</div>}</li>
             ))}</ul>
             {f.latest.data.type === 'drug_interaction' && <IxEvidence m={m} d={f.latest.data} />}
@@ -279,12 +298,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
               <button className="btn sm" onClick={() => onWhy(f.id)}>📄 {L('Open the original documents and notes', 'افتح المستندات والملاحظات الأصلية')}</button>
               {f.versions.length > 1 && <button className="btn sm" onClick={() => onChanged(f.id)}>{L('What changed', 'ما الذي تغيّر')}</button>}
             </div>
-            {!closed && <div className="ddec"><span className="xs b">{L('Doctor’s decision:', 'قرار الطبيب:')}</span>
-              <button className="btn sm primary" disabled={busy} onClick={() => onReview(f.id, { action: 'accept' })}>✓ {L('Accept', 'قبول')}</button>
-              <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'dismiss' })}>✕ {L('Dismiss', 'رفض')}</button>
-              <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'review_later' })}>⏸ {L('Review later', 'لاحقاً')}</button>
-              <button className="btn sm" disabled={busy} onClick={() => onReview(f.id, { action: 'need_info' })}>? {L('Ask the parent', 'اسأل الأهل')}</button>
-            </div>}
+            {!closed && <Decide f={f} busy={busy} onReview={onReview} />}
           </details>
         ); })}
       </section>

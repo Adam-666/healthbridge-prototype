@@ -652,3 +652,10 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
 .logtech > summary { cursor: pointer; font-weight: 700; font-size: 13px; margin: 4px 0; }
 .fhirok { list-style: none; padding: 0; margin: 6px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px; font-size: 13.5px; }
 .fhirjson > summary { cursor: pointer; font-weight: 700; font-size: 13px; margin: 6px 0; }
+.ktag { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 6px; padding: 1px 7px; margin-inline-end: 4px; border: 1px solid; white-space: nowrap; }
+.ktag.fact { background: #E7F0FB; color: #1E4E8C; border-color: #B9D0EE; }
+.ktag.obs { background: #F1EAFB; color: #5B3A8E; border-color: #D5C4EF; }
+.ktag.ai { background: #FDEEDC; color: #8A4B0C; border-color: #F2CC9E; }
+.klegend { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.bitem .ddec { margin-top: 6px; }
+.fam .ph-agree { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; background: #FFF7DC; border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; cursor: pointer; } .fam .ph-agree input { width: 20px; height: 20px; margin-top: 2px; flex: 0 0 auto; }
