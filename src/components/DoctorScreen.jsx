@@ -20,7 +20,8 @@ function briefOf(f, m, ids) {
   const ev = (d.evidence || []).map((id) => ids[id]).filter(Boolean);
   if (d.type === 'follow_up_missing') {
     return {
-      title: d.test ? L(`Follow-up not found: ${d.test}`, `لم نجد متابعة: ${d.test}`) : L('Follow-up documentation not found', 'لم نجد توثيقاً للمتابعة'),
+      title: d.test ? L(`Follow-up not found: ${d.test}`, `لم نجد متابعة: ${d.test}`)
+        : L(`Follow-up ${d.rec_target ? `with ${d.rec_target} ` : ''}asked for on ${dateL(d.rec_from)}: no record of it yet`, `متابعة ${d.rec_target ? `عند ${DEPT_AR[String(d.rec_target).toLowerCase().replace(/^paediatric |^pediatric /, '')] || d.rec_target} ` : ''}طُلبت في ${dateL(d.rec_from)}: لم نجد توثيقاً لها`) + (d.rec_target ? '' : ` · “${String(d.recommendation || '').slice(0, 70)}”`),
       bullets: d.lab ? [L(d.statement, `${d.test} = ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''})، ولم نجد نتيجة ${d.test} بعدها في السجلات المتاحة.`), L(d.reason, 'وُثّقت نتيجة غير طبيعية، ولم نجد توثيقاً لتحليل متابعة في السجلات المتاحة لنا؛ وهذا لا يعني أن المتابعة لم تحدث.')]
         : [L(d.statement, `أوصى ${d.where || 'مستند'} في ${dateL(d.rec_from)}: «${d.recommendation}»، ولم نجد ما يطابقها في السجلات المتاحة بعد ذلك (الموعد المتوقع نحو ${dateL(d.rec_due)}).`), L(d.reason, 'لم نجد توثيقاً للمتابعة. هذا لا يعني أنها لم تحدث؛ ربما لم يُرفع تقريرها.')],
       review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
@@ -154,7 +155,7 @@ function Discovered({ m, open, ids }) {
     const dd = new Date(doc.document_date || ''); // the date printed on the paper, not the upload time
     return { id: d.id, t: Number.isNaN(dd.getTime()) ? d.t : new Date(dd.getTime() - dd.getTimezoneOffset() * 60000).toISOString().slice(0, 10), en: `${k[0]}${doc.department ? ` (${doc.department})` : ''}: read ${(doc.medicines || []).length} medicines, ${(doc.lab_tests || []).length} results, ${(doc.follow_up || []).length} follow-ups`, ar: `${k[1]}${doc.department ? ` (${DEPT_AR[String(doc.department).toLowerCase()] || doc.department})` : ''}: قرأ ${(doc.medicines || []).length} أدوية، و${(doc.lab_tests || []).length} نتائج، و${(doc.follow_up || []).length} متابعات` }; });
   // a prescription photo or a lab report uploaded on its own
-  const single = m.events.filter((e) => ['prescription', 'lab_result'].includes(e.kind) && recent(e.t) && (e.provenance?.chain || []).includes('Document') && !e.data.document)
+  const single = m.events.filter((e) => ['prescription', 'lab_result'].includes(e.kind) && recent(e.t) && ((e.provenance?.chain || []).includes('Document') || e.provenance?.source === 'document') && !e.data.document)
     .map((e) => ({ id: e.id, t: e.t, en: e.kind === 'prescription' ? `Prescription photo: ${e.data.extracted?.medicine || e.data.extracted?.generic || ''}` : `Lab report: ${e.data.test} ${e.data.value} ${e.data.unit || ''}`, ar: e.kind === 'prescription' ? `صورة روشتة: ${e.data.extracted?.medicine || e.data.extracted?.generic || ''}` : `تقرير تحليل: ${e.data.test} ${e.data.value} ${e.data.unit || ''}` }));
   const docs = [...fromDocs, ...single].sort((a, b) => (a.t < b.t ? 1 : -1)).slice(0, 5);
   const notes = m.observations.filter((o) => recent(o.t) && !o.data.answers && !(/[?؟]\s*$/.test(String(o.data.text || '').trim()) && !(o.data.extracted?.symptoms || []).length)).slice(-4).reverse();

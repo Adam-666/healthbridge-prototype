@@ -709,3 +709,8 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
   .fam .ph-try-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .fam .ph-try-tabs button { flex: 0 0 auto; }
 }
+/* phones: the four tour stages as a 2×2 grid, all visible without sideways scrolling */
+@media (max-width: 560px) {
+  .fam .ph-try-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; overflow: visible; }
+  .fam .ph-try-tabs button { width: 100%; padding: 7px 6px; font-size: 13px; white-space: normal; line-height: 1.3; }
+}
