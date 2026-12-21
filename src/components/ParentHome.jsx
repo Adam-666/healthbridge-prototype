@@ -370,7 +370,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
           </details>
         </>
       )}
-      {lr?.data.stats?.degraded && !live && <div className="ph-busy">⏳ {L('The AI service is busy, so HealthBridge used its basic rules. Every safety check still ran.', 'خدمة الذكاء الاصطناعي مزدحمة، فعمل HealthBridge بقواعده الأساسية. وكل فحوص السلامة اكتملت.')}</div>}
+      {lr?.data.stats?.degraded && !live && <div className="ph-busy">⏳ {L('The AI service is busy, so HealthBridge used its basic rules. Your note is saved and every safety check still ran; you can send it again later for a fuller reading.', 'خدمة الذكاء الاصطناعي مزدحمة، فعمل HealthBridge بقواعده الأساسية. ملاحظتكم محفوظة، وكل فحوص السلامة اكتملت، ويمكنكم إرسالها مرة أخرى لاحقاً لقراءة أوفى.')}</div>}
       {error && <div className="ph-err">{error} <button className="ph-btn sm" onClick={onRetry}>{L('Try again', 'حاول مرة أخرى')}</button></div>}
     </section>
   );

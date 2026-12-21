@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
 import { project, openWatch, runCycle, storyNow, addMinutes, fetchCase } from '../client.js';
 import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
@@ -222,7 +222,9 @@ export default function Workspace({ session, onChange, onReset }) {
   async function startFresh() {
     const log = await fetchCase();
     const s = { ...ref.current, log, view: 'home', role: 'parent' };
-    ref.current = s; onChange(s);
+    // the heavy re-render of a fresh file runs as a transition, so the tap itself answers at once
+    ref.current = s; startTransition(() => onChange(s));
+    await new Promise((r) => setTimeout(r, 0));
   }
   async function trySample(file) {
     if (busy) return;
