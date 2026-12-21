@@ -23,10 +23,15 @@ export async function accessStatus() {
 export function loadSession() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); return s && Array.isArray(s.log) ? s : null; } catch { return null; }
 }
+// Writing the whole file to browser storage takes time; it is done just after the screen updates, not during the tap
+let pending = null, timer = null;
+const flush = () => { if (!pending) return; const s = pending; pending = null; clearTimeout(timer); timer = null; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full or blocked: keep in memory */ } };
+if (typeof window !== 'undefined') { window.addEventListener('pagehide', flush); window.addEventListener('beforeunload', flush); }
 export function saveSession(s) {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full or blocked: keep in memory */ }
+  pending = s;
+  if (!timer) timer = setTimeout(() => (typeof requestIdleCallback === 'function' ? requestIdleCallback(flush, { timeout: 1500 }) : flush()), 250);
 }
-export function clearSession() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+export function clearSession() { pending = null; clearTimeout(timer); timer = null; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
 
 export async function fetchCase() {
   const r = await fetch('/api/setup', { headers: authHeaders() });

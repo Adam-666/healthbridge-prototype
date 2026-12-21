@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, startTransition } from 'react';
 import { loadSession, saveSession, clearSession, fetchCase, getAccess, setAccess, accessStatus, AccessError } from './client.js';
 import Workspace from './components/Workspace.jsx';
 import { EmergencyView } from './components/Reports.jsx';
@@ -119,7 +119,7 @@ export default function App() {
     try {
       const log = await fetchCase();
       const s = { log, guide: { on: guided, step: 0 }, role: 'parent', view: 'home', tour, startedAt: new Date().toISOString() };
-      saveSession(s); setSession(s);
+      saveSession(s); startTransition(() => setSession(s)); // the first screen of the file renders without holding the tap
     } catch (e) { setError(e instanceof AccessError ? e.message : `${e.message}. Please try again.`); }
     finally { setBusy(false); }
   }
