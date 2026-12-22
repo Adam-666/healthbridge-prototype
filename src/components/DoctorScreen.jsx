@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { displayStatus, plainStatus, titleOf, medStatus, MED_STATUS } from '../client.js';
 import { L, dateL, term, doseL, noteText } from '../i18n.js';
 import { weightPlausible } from '../outputs.js';
+import { docDate } from '../../lib/agent/consistency.js';
 
 const OPEN = (st) => !/^(Accepted|Dismissed|Closed)/.test(st);
 const KIND_LABEL = () => ({
@@ -152,8 +153,8 @@ function Discovered({ m, open, ids }) {
   const now = m.events[m.events.length - 1]?.t;
   const recent = (t) => now && new Date(now) - new Date(t) <= 21 * 864e5;
   const fromDocs = m.documents.filter((d) => recent(d.t)).map((d) => { const doc = d.data.document || {}; const k = DOC_KIND[doc.document_type] || DOC_KIND.other;
-    const dd = new Date(doc.document_date || ''); // the date printed on the paper, not the upload time
-    return { id: d.id, t: Number.isNaN(dd.getTime()) ? d.t : new Date(dd.getTime() - dd.getTimezoneOffset() * 60000).toISOString().slice(0, 10), en: `${k[0]}${doc.department ? ` (${doc.department})` : ''}: read ${(doc.medicines || []).length} medicines, ${(doc.lab_tests || []).length} results, ${(doc.follow_up || []).length} follow-ups`, ar: `${k[1]}${doc.department ? ` (${DEPT_AR[String(doc.department).toLowerCase()] || doc.department})` : ''}: قرأ ${(doc.medicines || []).length} أدوية، و${(doc.lab_tests || []).length} نتائج، و${(doc.follow_up || []).length} متابعات` }; });
+    const dd = docDate(doc.document_date); // the date printed on the paper (day first, as written in the region), not the upload time
+    return { id: d.id, t: dd || d.t, en: `${k[0]}${doc.department ? ` (${doc.department})` : ''}: read ${(doc.medicines || []).length} medicines, ${(doc.lab_tests || []).length} results, ${(doc.follow_up || []).length} follow-ups`, ar: `${k[1]}${doc.department ? ` (${DEPT_AR[String(doc.department).toLowerCase()] || doc.department})` : ''}: قرأ ${(doc.medicines || []).length} أدوية، و${(doc.lab_tests || []).length} نتائج، و${(doc.follow_up || []).length} متابعات` }; });
   // a prescription photo or a lab report uploaded on its own
   const single = m.events.filter((e) => ['prescription', 'lab_result'].includes(e.kind) && recent(e.t) && ((e.provenance?.chain || []).includes('Document') || e.provenance?.source === 'document') && !e.data.document)
     .map((e) => ({ id: e.id, t: e.t, en: e.kind === 'prescription' ? `Prescription photo: ${e.data.extracted?.medicine || e.data.extracted?.generic || ''}` : `Lab report: ${e.data.test} ${e.data.value} ${e.data.unit || ''}`, ar: e.kind === 'prescription' ? `صورة روشتة: ${e.data.extracted?.medicine || e.data.extracted?.generic || ''}` : `تقرير تحليل: ${e.data.test} ${e.data.value} ${e.data.unit || ''}` }));
