@@ -558,10 +558,6 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .evalert { border-top: 1px solid #EEF2F1; padding-top: 8px; } .evalert.closed { opacity: .6; }
 .evk { font-size: 11.5px; font-weight: 800; background: #F1F4F3; border-radius: 6px; padding: 1px 6px; }
 .asum { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
-.ph-how { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; width: fit-content; max-width: 100%; margin-top: 10px; border: 1.5px solid #E2B33C; background: #FFF8E6; color: #12302B; border-radius: 12px; padding: 8px 16px; font-weight: 800; font-size: 14px; line-height: 1.4; font-family: inherit; cursor: pointer; box-shadow: 0 1px 3px rgba(19, 35, 43, .12); }
-.ph-how small { font-weight: 600; font-size: 12px; color: #6B5A1E; }
-.ph-how:hover { background: #FFF1CC; }
-.ph-how:focus-visible { outline: 3px solid #F4C430; outline-offset: 2px; }
 .ph-wow { display: flex; gap: 12px; align-items: center; border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; color: #fff; background: linear-gradient(110deg, #6D4AFF 0%, #2F7468 50%, #6D4AFF 100%); background-size: 220% 100%; box-shadow: 0 6px 22px rgba(109,74,255,.35); animation: wowIn .7s cubic-bezier(.2,1.4,.4,1) both, wowShine 3s linear 0.7s 2; }
 .ph-wow.w1 { background-image: linear-gradient(110deg, #E76F51 0%, #B42318 50%, #E76F51 100%); box-shadow: 0 6px 22px rgba(231,111,81,.4); }
 .ph-wow.w3 { background-image: linear-gradient(110deg, #1F9D6E 0%, #2F7468 50%, #1F9D6E 100%); box-shadow: 0 6px 22px rgba(31,157,110,.35); }
@@ -766,6 +762,22 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
 .coach-bubble { padding: 10px 13px; font-size: 14px; line-height: 1.5; }
 .coach-b { align-items: center; margin-top: 6px; }
 .coach-b .coach-n { margin: 0; flex: 1; }
-@media (max-width: 640px) {
-  .ph-how { flex-direction: column; align-items: flex-start; gap: 1px; text-align: start; white-space: nowrap; }
-}
+
+/* welcome card: the text never gets cut; the quick-tour button takes the card's full width under it */
+.ph-hero { flex-wrap: wrap; }
+.ph-hero-t { min-width: 0; flex: 1; }
+.ph-hero-t span { overflow-wrap: anywhere; }
+.ph-how { flex: 1 1 100%; width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; white-space: normal; border: 1.5px solid #D9A93A; border-radius: 16px; padding: 10px 16px; color: #12302B; font-family: inherit; cursor: pointer; box-shadow: 0 1px 3px rgba(19, 35, 43, .12);
+  background: linear-gradient(110deg, #FFF4D6 0%, #FFF4D6 35%, #E3F5EE 50%, #FFF4D6 65%, #FFF4D6 100%); background-size: 250% 100%; animation: ph-shimmer 6s ease-in-out infinite; }
+.ph-how > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ph-how b { font-size: 14.5px; font-weight: 800; line-height: 1.4; }
+.ph-how small { font-size: 12.5px; font-weight: 600; color: #6B5A1E; }
+.ph-how > i { font-style: normal; font-size: 22px; flex: none; animation: ph-nudge 1.8s ease-in-out infinite; }
+.ph-how:hover { border-color: #C08E1E; }
+.ph-how:focus-visible { outline: 3px solid #F4C430; outline-offset: 2px; }
+@keyframes ph-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+@keyframes ph-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .ph-how, .ph-how > i { animation: none; } }
+/* the install card's main button keeps its colour (the small size used to turn it white) */
+.ph-btn.primary.sm { background: #2C6E63; color: #fff; border-color: #2C6E63; padding: 0 16px; }
+.ph-hero .ph-how > span { color: inherit; font-size: inherit; }

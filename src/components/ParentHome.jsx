@@ -577,7 +577,7 @@ function InstallHint() {
       <b>📲 {L('Add HealthBridge to your home screen', 'أضيفي HealthBridge إلى شاشتك الرئيسية')}</b>
       <span>{can ? L('It opens like an app, in one tap.', 'يفتح كتطبيق بنقرة واحدة.') : L('In Safari: tap Share ⬆️, then “Add to Home Screen”.', 'في Safari: اضغطي زر المشاركة ⬆️، ثم «إضافة إلى الشاشة الرئيسية».')}</span>
       <div style={{ display: 'flex', gap: 8 }}>
-        {can && <button className="ph-btn primary sm" onClick={async () => { const e = window.__hbInstall; if (!e) return; e.prompt(); try { await e.userChoice; } catch { /* ignore */ } window.__hbInstall = null; close(); }}>{L('Add', 'إضافة')}</button>}
+        {can && <button className="ph-btn primary sm" onClick={async () => { const e = window.__hbInstall; if (!e) return; e.prompt(); try { await e.userChoice; } catch { /* ignore */ } window.__hbInstall = null; close(); }}>{L('Add to home screen', 'أضيفي للشاشة الرئيسية')}</button>}
         <button className="ph-btn sm" onClick={close}>{L('Not now', 'ليس الآن')}</button>
       </div>
     </section>
@@ -722,11 +722,14 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {/* 1 · welcome */}
       <div className="ph-hero">
         <Mascot />
-        <div>
+        <div className="ph-hero-t">
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
-          <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>✨ {L('How does it work? (Quick tour)', 'كيف يعمل؟ (جولة سريعة)')}<small>{L('5 steps · about a minute', '5 خطوات · دقيقة تقريباً')}</small></button>
         </div>
+        <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>
+          <i aria-hidden="true">👆</i>
+          <span><b>{L('Start here: See how HealthBridge works step-by-step', 'ابدئي من هنا: شاهدي كيف يعمل التطبيق خطوة بخطوة')}</b><small>{L('5 quick steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
+        </button>
       </div>
 
       {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
