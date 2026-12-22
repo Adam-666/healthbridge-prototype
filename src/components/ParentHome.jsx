@@ -727,8 +727,9 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
         </div>
         <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>
-          <i aria-hidden="true">👆</i>
-          <span><b>{L('Start here: See how HealthBridge works step-by-step', 'ابدئي من هنا: شاهدي كيف يعمل التطبيق خطوة بخطوة')}</b><small>{L('5 quick steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
+          <i className="ph-play" aria-hidden="true">▶</i>
+          <span><b>{L('Tap here: Quick step-by-step tour of HealthBridge', 'اضغط هنا: جولة سريعة تشرح التطبيق خطوة بخطوة')}</b><small>{L('5 practical steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
+          <i className="ph-go" aria-hidden="true">{L('→', '←')}</i>
         </button>
       </div>
 

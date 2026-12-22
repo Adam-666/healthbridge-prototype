@@ -767,17 +767,27 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
 .ph-hero { flex-wrap: wrap; }
 .ph-hero-t { min-width: 0; flex: 1; }
 .ph-hero-t span { overflow-wrap: anywhere; }
-.ph-how { flex: 1 1 100%; width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; white-space: normal; border: 1.5px solid #D9A93A; border-radius: 16px; padding: 10px 16px; color: #12302B; font-family: inherit; cursor: pointer; box-shadow: 0 1px 3px rgba(19, 35, 43, .12);
-  background: linear-gradient(110deg, #FFF4D6 0%, #FFF4D6 35%, #E3F5EE 50%, #FFF4D6 65%, #FFF4D6 100%); background-size: 250% 100%; animation: ph-shimmer 6s ease-in-out infinite; }
-.ph-how > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ph-how { position: relative; overflow: hidden; flex: 1 1 100%; width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; white-space: normal; border: 2px solid #2C6E63; border-radius: 16px; padding: 10px 14px; color: #12302B; font-family: inherit; cursor: pointer; box-shadow: 0 2px 6px rgba(19, 35, 43, .14);
+  background: linear-gradient(110deg, #FEF3C7, #D1FAE5, #FDE68A); background-size: 200% 200%; animation: ph-flow 6s ease-in-out infinite; }
+/* a light diagonal gleam crosses the button every 4 seconds */
+.ph-how::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; background: linear-gradient(110deg, transparent, rgba(255, 255, 255, .7), transparent); transform: skewX(-20deg); animation: ph-gleam 4s ease-in-out infinite; pointer-events: none; }
+.ph-how > span { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; position: relative; z-index: 1; }
 .ph-how b { font-size: 14.5px; font-weight: 800; line-height: 1.4; }
-.ph-how small { font-size: 12.5px; font-weight: 600; color: #6B5A1E; }
-.ph-how > i { font-style: normal; font-size: 22px; flex: none; animation: ph-nudge 1.8s ease-in-out infinite; }
-.ph-how:hover { border-color: #C08E1E; }
+.ph-how small { font-size: 12.5px; font-weight: 600; color: #4A5D2A; }
+.ph-how i { font-style: normal; flex: none; position: relative; z-index: 1; }
+.ph-play { width: 34px; height: 34px; border-radius: 50%; background: #2C6E63; color: #fff; display: grid; place-items: center; font-size: 13px; direction: ltr; padding-left: 3px; box-sizing: border-box; }
+.ph-play::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #2C6E63; animation: ph-ping 2.2s ease-out infinite; }
+.ph-go { font-size: 20px; font-weight: 800; color: #2C6E63; animation: ph-slide 1.6s ease-in-out infinite; }
+[dir="rtl"] .ph-go { animation-name: ph-slide-rtl; }
+.ph-how:hover { box-shadow: 0 3px 10px rgba(19, 35, 43, .2); }
 .ph-how:focus-visible { outline: 3px solid #F4C430; outline-offset: 2px; }
-@keyframes ph-shimmer { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
-@keyframes ph-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .ph-how, .ph-how > i { animation: none; } }
+@keyframes ph-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes ph-gleam { 0% { left: -60%; } 35%, 100% { left: 130%; } }
+@keyframes ph-ping { 0% { transform: scale(1); opacity: .6; } 80%, 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes ph-slide { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(5px); } }
+@keyframes ph-slide-rtl { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-5px); } }
+@media (prefers-reduced-motion: reduce) { .ph-how, .ph-how::after, .ph-play::before, .ph-go { animation: none; } .ph-how::after, .ph-play::before { display: none; } }
 /* the install card's main button keeps its colour (the small size used to turn it white) */
 .ph-btn.primary.sm { background: #2C6E63; color: #fff; border-color: #2C6E63; padding: 0 16px; }
 .ph-hero .ph-how > span { color: inherit; font-size: inherit; }
+.fam .ph-install > div { flex-wrap: wrap; } .fam .ph-install .ph-btn { white-space: nowrap; }
