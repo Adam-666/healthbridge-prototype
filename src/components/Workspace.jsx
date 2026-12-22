@@ -282,7 +282,7 @@ export default function Workspace({ session, onChange, onReset }) {
           <div className="topbar">
             <div className="seg screensw" role="tablist">
               <button role="tab" aria-selected={view === 'home'} className={view === 'home' ? 'on' : ''} onClick={() => set({ view: 'home', role: 'parent' })}>👪 {L('Parent screen', 'شاشة الأهل')}</button>
-              <button role="tab" aria-selected={view === 'agent'} className={view === 'agent' ? 'on' : ''} onClick={() => set({ view: 'agent', role: 'clinician' })}>🩺 {L('Doctor screen', 'شاشة الطبيب')}</button>
+              <button role="tab" aria-selected={view === 'agent'} className={view === 'agent' ? 'on' : ''} data-tour="doctor" onClick={() => set({ view: 'agent', role: 'clinician' })}>🩺 {L('Doctor screen', 'شاشة الطبيب')}</button>
             </div>
 
             <span className="mono xs muted">{L('Demo date', 'تاريخ التجربة')} · {now.slice(0, 10) === DEMO_TODAY ? L('Wed 9 Dec 2026', 'الأربعاء 9 ديسمبر 2026') : now.slice(0, 10)} · {now.slice(11, 16)}</span>

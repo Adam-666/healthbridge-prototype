@@ -586,6 +586,58 @@ function InstallHint() {
 // the result panel re-renders only when its own inputs change, not while a note is being typed
 const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error && a.storyRun === b.storyRun);
 
+// Spotlight guide: a light dimming with a lit frame around the button, and a bubble whose arrow points at it.
+// No library: targets carry data-tour; the bubble is placed from getBoundingClientRect on every animation frame
+// while the page scrolls or resizes, flips above or below to fit, and stays 12 px inside the screen in RTL and LTR.
+const COACH = () => [
+  { t: 'upload', n: L('Upload any medical paper here: a prescription, a test or an X-ray report. You can pick a ready sample for Youssef.', 'ارفعي أي ورقة طبية من هنا: روشتة أو تحليل أو تقرير أشعة. ويمكنك اختيار عينة جاهزة ليوسف.') },
+  { t: 'result', n: L('Here is what HealthBridge did with it: it read it, compared it with his whole file, and warned you if needed. Everything it understood is in “What we understood”.', 'هنا ما فعله HealthBridge بالورقة: قرأها، وقارنها بملفه كله، ونبّهك إن لزم. وكل ما فهمه تجدينه في «ماذا فهمنا».') },
+  { t: 'doctor', n: L('Everything that needs his doctor appears on the Doctor screen, with its evidence. The doctor always decides.', 'كل ما يحتاج طبيبه يظهر في «شاشة الطبيب» مع دليله. والقرار للطبيب دائماً.') },
+];
+function Coach({ step, busy, onNext, onSkip }) {
+  const [box, setBox] = useState(null);
+  const bubble = useRef(null);
+  const steps = COACH();
+  const cur = step >= 0 ? steps[step] : null;
+  const target = () => { const all = [...document.querySelectorAll(`[data-tour="${cur?.t}"]`)].filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed'); return all[all.length - 1] || null; };
+  const modal = () => Boolean(document.querySelector('.scrim, .modal, [role="dialog"]:not(.coach-bubble)'));
+  useEffect(() => {
+    if (!cur) { setBox(null); return undefined; }
+    let raf = 0, alive = true;
+    const place = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!alive) return; const el = target(); const r = el && !modal() ? el.getBoundingClientRect() : null;
+      // a tall target (the result panel): light only its top, so the bubble fits on the screen beside it
+      setBox(r && r.height > window.innerHeight * 0.45 ? { top: r.top, left: r.left, width: r.width, height: 130, bottom: r.top + 130 } : r); }); };
+    const el = target();
+    const fixed = el && getComputedStyle(el).position === 'fixed';
+    if (el && !fixed) el.scrollIntoView({ behavior: 'smooth', block: el.getBoundingClientRect().height > window.innerHeight * 0.45 ? 'start' : 'center' });
+    const t1 = setTimeout(place, 350);
+    window.addEventListener('scroll', place, { passive: true }); window.addEventListener('resize', place);
+    const mo = new MutationObserver(place); mo.observe(document.body, { childList: true, subtree: true });
+    return () => { alive = false; clearTimeout(t1); cancelAnimationFrame(raf); window.removeEventListener('scroll', place); window.removeEventListener('resize', place); mo.disconnect(); };
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cur || !box || (busy && step === 0)) return null;
+  const vw = window.innerWidth, vh = window.innerHeight, pad = 6, w = Math.min(320, vw - 24);
+  const h = bubble.current?.offsetHeight || 150;
+  const below = box.bottom + pad + 14 + h <= vh || box.top - pad - 14 - h < 0;
+  const top = below ? box.bottom + pad + 12 : box.top - pad - 12 - h;
+  const left = Math.min(Math.max(box.left + box.width / 2 - w / 2, 12), vw - w - 12);
+  const arrowX = Math.min(Math.max(box.left + box.width / 2 - left, 18), w - 18);
+  return (
+    <div className="coach" aria-live="polite">
+      <div className="coach-spot" style={{ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 }} />
+      <div ref={bubble} className={`coach-bubble ${below ? 'below' : 'above'}`} style={{ top: Math.max(8, top), left, width: w }} role="dialog" aria-label={L('Guide', 'دليل')}>
+        <i className="coach-arrow" style={{ left: arrowX - 8 }} />
+        <div className="coach-n">{L(`Step ${step + 1} of 3`, `الخطوة ${step + 1} من 3`)}</div>
+        <div className="coach-t">{cur.n}</div>
+        <div className="coach-b">
+          <button className="primary" onClick={onNext}>{step >= 2 ? L('Got it', 'فهمت') : L('Next', 'التالي')}</button>
+          {step < 2 && <button onClick={onSkip}>{L('Skip', 'تخطي')}</button>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
@@ -602,18 +654,18 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const uploaded = userRuns.some((r) => ['document', 'prescription', 'lab_result'].includes(trigOf(r)?.kind));
   const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
   const [replay, setReplay] = useState(null);
+  // the 3-step guide: shown once on a first visit, and again from “How does it work?”
+  const coach = replay != null ? replay : tourOff ? -1 : !uploaded ? 0 : 1;
+  const stopCoach = () => { setReplay(null); endTour(); };
   // replaying the guide: doing a step moves on to the next one (upload → note → what we understood)
   const runCount = useRef(userRuns.length);
   useEffect(() => {
-    if (replay == null) { runCount.current = userRuns.length; return; }
+    if (coach < 0) { runCount.current = userRuns.length; return; }
     if (userRuns.length <= runCount.current) return;
     const last = trigOf(userRuns[userRuns.length - 1]);
     runCount.current = userRuns.length;
-    if (replay === 0 && ['document', 'prescription', 'lab_result'].includes(last?.kind)) setReplay(1);
-    else if (replay === 1 && last?.kind === 'observation') setReplay(2);
-  }, [userRuns.length, replay]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tour = replay != null ? replay : tourOff || live ? -1 : !uploaded ? 0 : !noted ? 1 : 2;
-  const nextTour = () => (replay != null ? setReplay(replay >= 2 ? null : replay + 1) : endTour());
+    if (coach === 0 && ['document', 'prescription', 'lab_result'].includes(last?.kind)) setReplay(1);
+  }, [userRuns.length, coach]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowRef = useRef(null);
   const ids = useMemo(() => byId(m), [m]);
   const story = useMemo(() => storyPoints(m, ids), [m, ids]);
@@ -661,9 +713,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       <InstallHint />
       {/* 2 · add */}
       <section className="ph-card" id="ph-add">
-        <Bubble show={tour === 0} text={L('Step 1 · Upload any medical paper (prescription, test, X-ray report) by tapping here. You can pick a ready sample for Youssef.', 'الخطوة 1 · ارفع أي مستند طبي (روشتة، تحليل، تقرير أشعة) بالضغط هنا. ويمكنك اختيار عيّنة جاهزة ليوسف.')} onDone={nextTour} />
-        <button className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
-        <Bubble show={tour === 1} text={L('Step 2 · Write anything you noticed on your child: eating, sleep, mood, skin, eyes… by tapping here.', 'الخطوة 2 · اكتب أي ملاحظة ظهرت على طفلك تتعلق بالطعام أو النوم أو المزاج أو الجلد أو العين… بالضغط هنا.')} onDone={nextTour} />
+        <button data-tour="upload" className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
         <button className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
         {noteOpen && (
           <div className="ph-notebox">
@@ -677,8 +727,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       {/* 3 · now */}
-      <div ref={nowRef}><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} storyRun={storyRun} /></Safe></div>
-      <Bubble show={tour === 2} last text={L('Step 3 · Below is what HealthBridge understood from his whole file. Anything for the doctor also appears on the Doctor screen at the top.', 'الخطوة 3 · في الأسفل ما فهمه HealthBridge من ملفه كله. وما يحتاج الطبيب يظهر أيضاً في «شاشة الطبيب» في الأعلى.')} onDone={nextTour} />
+      <div ref={nowRef} data-tour="result"><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} storyRun={storyRun} /></Safe></div>
 
       {/* open questions from the agent */}
       {tasks.map((n) => (
@@ -782,12 +831,13 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       <section className="ph-card ph-carecard"><b>💚 {L('And you? Take care of yourself too', 'وأنت؟ اعتنِ بنفسك أيضاً')}</b><span>{L('Caring for a child with a long-term condition is tiring. Rest when you can, and ask for help from family or his doctor; you do not have to carry it alone.', 'رعاية طفل بمرض مزمن متعبة. خذي قسطاً من الراحة حين تستطيعين، واطلبي المساعدة من العائلة أو من طبيبه؛ لستِ وحدك في هذا.')}</span></section>
+      <Coach step={coach} busy={busy || Boolean(live)} onNext={() => (coach >= 2 ? stopCoach() : setReplay(coach + 1))} onSkip={stopCoach} />
       {/* phones: four actions always within reach, so nothing seems to disappear while scrolling */}
       <nav className="ph-bottom" aria-label={L('Quick actions', 'اختصارات')}>
         <button onClick={onUpload} disabled={busy}><span>📄</span>{L('Report', 'تقرير')}</button>
         <button onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }} disabled={busy}><span>✍️</span>{L('Note', 'ملاحظة')}</button>
         <button onClick={() => { const el = document.getElementById('ph-story'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('ph-flash'); setTimeout(() => el?.classList.remove('ph-flash'), 1400); }}><span>💚</span>{L('Understood', 'ماذا فهمنا')}{story.filter((p) => p.fresh).length > 0 && <i className="ph-badge">{story.filter((p) => p.fresh).length}</i>}</button>
-        <button onClick={onShowDoctor}><span>🩺</span>{L('Doctor', 'الطبيب')}</button>
+        <button data-tour="doctor" onClick={onShowDoctor}><span>🩺</span>{L('Doctor', 'الطبيب')}</button>
       </nav>
       <p className="ph-fine">{L('Demo: Youssef is a made-up child. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you. The doctor decides; his record stays in this browser.', 'نسخة تجريبية: يوسف طفل افتراضي. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط. القرار للطبيب، وسجلّه يبقى في هذا المتصفح.')}</p>
     </div>

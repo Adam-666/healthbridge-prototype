@@ -144,15 +144,15 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
             {(doc.document_type === 'prescription' || doc.medicines.length > 0) && (
               <div>
                 <div className="small b">{L('Medicines', 'الأدوية')}</div>
-                <div className="tblwrap"><table className="etbl">
+                <div className="tblwrap"><table className="etbl medtbl">
                   <thead><tr><th>{L('Medicine as written', 'الدواء كما كُتب')}</th><th>{L('Dose', 'الجرعة')}</th><th>{L('How often', 'كم مرة')}</th><th>{L('How long', 'لكم يوم')}</th><th>{L('Recognised as', 'تعرّفنا عليه كـ')}</th><th /></tr></thead>
                   <tbody>{doc.medicines.map((x, i) => { const d = resolveDrug(x.name) || findDrugsInText(x.name)[0]; return (
                     <tr key={i}>
-                      <td><Field value={x.name} onChange={(v) => setMed(i, 'name', v)} w={150} />{x.instructions && <div className="xs muted" title={x.instructions}>“{x.instructions}”{x.instructions_en && x.instructions_en !== x.instructions ? ` → ${x.instructions_en}` : ''}</div>}</td>
-                      <td><Field value={x.dose} onChange={(v) => setMed(i, 'dose', v)} w={110} /></td>
-                      <td><Field value={x.frequency} onChange={(v) => setMed(i, 'frequency', v)} w={100} /></td>
-                      <td><Field value={x.duration} onChange={(v) => setMed(i, 'duration', v)} w={70} /></td>
-                      <td className="xs">{d ? <span className="rtag okt">{d.generic} · {d.cls}</span> : <span className="rtag unk">{L('not in prototype dictionary', 'غير موجود في قاموسنا التجريبي')}</span>}</td>
+                      <td data-label={L('Medicine as written', 'الدواء كما كُتب')}><Field value={x.name} onChange={(v) => setMed(i, 'name', v)} w={150} />{x.instructions && <div className="xs muted" title={x.instructions}>“{x.instructions}”{x.instructions_en && x.instructions_en !== x.instructions ? ` → ${x.instructions_en}` : ''}</div>}</td>
+                      <td data-label={L('Dose', 'الجرعة')}><Field value={x.dose} onChange={(v) => setMed(i, 'dose', v)} w={110} /></td>
+                      <td data-label={L('How often', 'كم مرة')}><Field value={x.frequency} onChange={(v) => setMed(i, 'frequency', v)} w={100} /></td>
+                      <td data-label={L('How long', 'لكم يوم')}><Field value={x.duration} onChange={(v) => setMed(i, 'duration', v)} w={70} /></td>
+                      <td data-label={L('Recognised as', 'تعرّفنا عليه كـ')} className="xs">{d ? <span className="rtag okt">{d.generic} · {d.cls}</span> : <span className="rtag unk">{L('not in prototype dictionary', 'غير موجود في قاموسنا التجريبي')}</span>}</td>
                       <td><button className="btn ghost sm" aria-label="Remove" onClick={() => setDoc({ ...doc, medicines: doc.medicines.filter((_, j) => j !== i) })}>×</button></td>
                     </tr>); })}</tbody>
                 </table></div>
