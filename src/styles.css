@@ -558,7 +558,10 @@ input[type=text], input[type=number], textarea, select { font: inherit; font-siz
 .evalert { border-top: 1px solid #EEF2F1; padding-top: 8px; } .evalert.closed { opacity: .6; }
 .evk { font-size: 11.5px; font-weight: 800; background: #F1F4F3; border-radius: 6px; padding: 1px 6px; }
 .asum { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
-.ph-how { display: inline-block; margin-top: 6px; border: 0; background: #fff; color: #2F7468; border-radius: 12px; padding: 4px 10px; font-weight: 800; font-size: 13px; font-family: inherit; }
+.ph-how { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; width: fit-content; max-width: 100%; margin-top: 10px; border: 1.5px solid #E2B33C; background: #FFF8E6; color: #12302B; border-radius: 12px; padding: 8px 16px; font-weight: 800; font-size: 14px; line-height: 1.4; font-family: inherit; cursor: pointer; box-shadow: 0 1px 3px rgba(19, 35, 43, .12); }
+.ph-how small { font-weight: 600; font-size: 12px; color: #6B5A1E; }
+.ph-how:hover { background: #FFF1CC; }
+.ph-how:focus-visible { outline: 3px solid #F4C430; outline-offset: 2px; }
 .ph-wow { display: flex; gap: 12px; align-items: center; border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; color: #fff; background: linear-gradient(110deg, #6D4AFF 0%, #2F7468 50%, #6D4AFF 100%); background-size: 220% 100%; box-shadow: 0 6px 22px rgba(109,74,255,.35); animation: wowIn .7s cubic-bezier(.2,1.4,.4,1) both, wowShine 3s linear 0.7s 2; }
 .ph-wow.w1 { background-image: linear-gradient(110deg, #E76F51 0%, #B42318 50%, #E76F51 100%); box-shadow: 0 6px 22px rgba(231,111,81,.4); }
 .ph-wow.w3 { background-image: linear-gradient(110deg, #1F9D6E 0%, #2F7468 50%, #1F9D6E 100%); box-shadow: 0 6px 22px rgba(31,157,110,.35); }
@@ -763,3 +766,6 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
 .coach-bubble { padding: 10px 13px; font-size: 14px; line-height: 1.5; }
 .coach-b { align-items: center; margin-top: 6px; }
 .coach-b .coach-n { margin: 0; flex: 1; }
+@media (max-width: 640px) {
+  .ph-how { flex-direction: column; align-items: flex-start; gap: 1px; text-align: start; white-space: nowrap; }
+}

@@ -725,7 +725,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         <div>
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
-          <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>❓ {L('How does it work?', 'كيف يعمل؟')}</button>
+          <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>✨ {L('How does it work? (Quick tour)', 'كيف يعمل؟ (جولة سريعة)')}<small>{L('5 steps · about a minute', '5 خطوات · دقيقة تقريباً')}</small></button>
         </div>
       </div>
 
