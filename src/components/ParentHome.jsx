@@ -94,6 +94,8 @@ export function cardFor(f, m, ids) {
       const key = [d.drug, d.other].sort().join('+');
       const plain = (d.label_plain && (isAr() ? d.label_plain.ar : d.label_plain.en)) || [...(m.runs || [])].reverse().map((r) => r.data.agent?.compose).find((c) => c?.ix_plain && c.ix_key === key)?.ix_plain;
       const q = d.label_quote || {};
+      // a medicine only on a recent prescription is “prescribed to him”, never “one he takes”
+      const fresh = ['unconfirmed', 'not_started'].includes(medStatus(m, d.other, m.events[m.events.length - 1]?.t || ''));
       return {
         kind: 'attention', ix: true,
         title: L(`⚠️ Warning: documented drug interaction between ${d.drug} and ${d.other}`, `⚠️ تحذير: تداخل دوائي موثّق بين ${nw} و${cur}`),
@@ -101,7 +103,7 @@ export function cardFor(f, m, ids) {
           plain ? L(`What the official label says: ${plain}`, `ماذا تقول النشرة الرسمية: ${plain}`) : L(`This interaction is written in the official label (FDA); the original text is below and was sent to his doctor.`, `هذا التداخل مكتوب في النشرة الرسمية الأمريكية (FDA)، والنص الأصلي تحته وأُرسل لطبيبه.`),
           d.given === 'yes'
             ? L(`Since he has taken it: contact his doctor today and tell them. Do not stop any medicine on your own.`, 'بما أنه أخذه: تواصلوا مع طبيبه اليوم وأخبروه. ولا توقفوا أي دواء من تلقاء أنفسكم.')
-            : L(`Do not give him ${d.drug} before you tell his doctor (and the doctor who prescribed it) that he takes ${d.other}, or ask the pharmacist. Do not stop any medicine he takes on your own.`, `لا تعطوه ${nw} قبل أن تُبلغوا طبيبه (والطبيب الذي وصفه) بأنه يأخذ ${cur}، أو تسألوا الصيدلي. ولا توقفوا أي دواء يأخذه من تلقاء أنفسكم.`),
+            : L(`Do not give him ${d.drug} before you tell his doctor (and the doctor who prescribed it) that ${d.other} ${fresh ? 'was prescribed to him' : 'is one of his medicines'}, or ask the pharmacist. Do not stop any medicine he takes on your own.`, `لا تعطوه ${nw} قبل أن تُبلغوا طبيبه (والطبيب الذي وصفه) ${fresh ? `بأن ${cur} وُصف له` : `بأنه يأخذ ${cur}`}، أو تسألوا الصيدلي. ولا توقفوا أي دواء يأخذه من تلقاء أنفسكم.`),
         ].join(' '),
         note: q.text ? L(`Original text (${q.label} label, ${q.section}): “${q.text}”`, `النص الأصلي (نشرة ${q.label}، ${q.section}): “${q.text}”`) : null,
         source: L(`Official FDA label · ${q.label || ''}${plain ? ' · plain wording by AI from the official text' : ''}`, `النشرة الرسمية (FDA) · ${DRUG_AR[q.label] || q.label || ''}${plain ? ' · الصياغة المبسّطة بالذكاء الاصطناعي من النص الرسمي' : ''}`),
