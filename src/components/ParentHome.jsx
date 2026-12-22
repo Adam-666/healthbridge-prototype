@@ -489,11 +489,14 @@ const CHECKS = [
 // First-use help bubbles: step 1 points at the report button; step 2 appears after the first upload; step 3 after the first note.
 const TOUR_KEY = 'healthbridge.tour.v2';
 function Bubble({ show, text, onDone, last }) {
+  // each step is brought into view when it appears, so it is never off-screen
+  const ref = useRef(null);
+  useEffect(() => { if (show) setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }, [show]);
   if (!show) return null;
   return (
-    <div className="ph-bubble" role="note">
+    <div className="ph-bubble" role="note" ref={ref}>
       <span>{text}</span>
-      {onDone && <button onClick={onDone}>{last ? L('Got it', 'فهمت') : L('Skip', 'تخطَّ')}</button>}
+      {onDone && <button onClick={onDone}>{last ? L('Got it', 'فهمت') : L('Next', 'التالي')}</button>}
     </div>
   );
 }
@@ -599,6 +602,16 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const uploaded = userRuns.some((r) => ['document', 'prescription', 'lab_result'].includes(trigOf(r)?.kind));
   const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
   const [replay, setReplay] = useState(null);
+  // replaying the guide: doing a step moves on to the next one (upload → note → what we understood)
+  const runCount = useRef(userRuns.length);
+  useEffect(() => {
+    if (replay == null) { runCount.current = userRuns.length; return; }
+    if (userRuns.length <= runCount.current) return;
+    const last = trigOf(userRuns[userRuns.length - 1]);
+    runCount.current = userRuns.length;
+    if (replay === 0 && ['document', 'prescription', 'lab_result'].includes(last?.kind)) setReplay(1);
+    else if (replay === 1 && last?.kind === 'observation') setReplay(2);
+  }, [userRuns.length, replay]); // eslint-disable-line react-hooks/exhaustive-deps
   const tour = replay != null ? replay : tourOff || live ? -1 : !uploaded ? 0 : !noted ? 1 : 2;
   const nextTour = () => (replay != null ? setReplay(replay >= 2 ? null : replay + 1) : endTour());
   const nowRef = useRef(null);
@@ -639,7 +652,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         <div>
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
-          <button className="ph-how" onClick={() => setReplay(0)}>❓ {L('How does it work?', 'كيف يعمل؟')}</button>
+          <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>❓ {L('How does it work?', 'كيف يعمل؟')}</button>
         </div>
       </div>
 
