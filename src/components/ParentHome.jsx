@@ -1,6 +1,7 @@
 // The family's home screen: warm, simple, and reassuring the way a good doctor is: plain words, never vague.
 // Every card is built from the agent's memory by fixed code (the level of worry comes from the code rules, never
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
+import { tourPick } from '../tour.js';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
 import { fmtDate, medStatus, MED_STATUS } from '../client.js';
@@ -589,36 +590,47 @@ const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.last
 // Spotlight guide: a light dimming with a lit frame around the button, and a bubble whose arrow points at it.
 // No library: targets carry data-tour; the bubble is placed from getBoundingClientRect on every animation frame
 // while the page scrolls or resizes, flips above or below to fit, and stays 12 px inside the screen in RTL and LTR.
-const COACH = () => [
-  { t: 'upload', n: L('Upload any medical paper here: a prescription, a test or an X-ray report. You can pick a ready sample for Youssef.', 'ارفعي أي ورقة طبية من هنا: روشتة أو تحليل أو تقرير أشعة. ويمكنك اختيار عينة جاهزة ليوسف.') },
-  { t: 'result', n: L('Here is what HealthBridge did with it: it read it, compared it with his whole file, and warned you if needed. Everything it understood is in “What we understood”.', 'هنا ما فعله HealthBridge بالورقة: قرأها، وقارنها بملفه كله، ونبّهك إن لزم. وكل ما فهمه تجدينه في «ماذا فهمنا».') },
-  { t: 'doctor', n: L('Everything that needs his doctor appears on the Doctor screen, with its evidence. The doctor always decides.', 'كل ما يحتاج طبيبه يظهر في «شاشة الطبيب» مع دليله. والقرار للطبيب دائماً.') },
+// Seven internal steps shown as five: each upload or note step is followed by its result, under the same number.
+const AUG = ['rx-augmentin-youssef.jpg', 'rx-youssef-handwritten.jpg'], NEURO2 = 'rx-neuro2-youssef.jpg';
+const COACH = (c) => [
+  { t: 'upload', k: 1, act: 2, n: L('Tap here, then start with the marked sample: Youssef’s new prescription (Augmentin). Check what the AI read, then tap “Confirm”.', 'اضغطي هنا، ثم ابدئي بالعينة المميّزة: روشتة يوسف الجديدة (أوجمنتين). راجعي ما قرأه الذكاء الاصطناعي ثم اضغطي «أكّد».') },
+  { t: 'result', k: 2, top: true, n: c.aug ? L('It found that Youssef had a rash and swollen lips after this same medicine in 2022, so it warns you before he takes it.', 'اكتشف أن يوسف ظهر عليه طفح وتورّم في الشفاه بعد هذا الدواء نفسه في 2022، فنبّهك قبل أن يأخذه.') : L('The result: it read the paper, compared it with his whole file, and warned you if needed.', 'النتيجة: قرأ الورقة، وقارنها بملفه كله، ونبّهك إن لزم.') },
+  { t: 'upload', k: 3, act: 4, n: L('Now a second paper the same way: the second neurologist’s prescription, marked in the window.', 'والآن ورقة ثانية بالطريقة نفسها: روشتة طبيب الأعصاب الثاني، مميّزة في النافذة.') },
+  { t: 'result', k: 3, top: true, n: c.neuro ? L('It found Depakine has the same active ingredient Youssef already takes (valproate), and that the official Tegretol label lists an interaction with it.', 'وجد أن الديباكين فيه نفس المادة الفعالة التي يأخذها يوسف (الفالبروات)، وأن النشرة الرسمية للتيجريتول تذكر تداخلاً معه.') : L('The result: it compared the new medicines with the ones he already takes.', 'النتيجة: قارن الأدوية الجديدة بالتي يأخذها يوسف.') },
+  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 6, n: c.noteOpen ? L('Write what you see at home, or tap the ready example.', 'اكتبي ما ترينه في البيت، أو اضغطي المثال الجاهز.') : L('Parents see what papers cannot. Tap here to write a note from home.', 'الأهل يرون ما لا تراه الأوراق. اضغطي هنا لتكتبي ملاحظة من البيت.') },
+  { t: 'result', k: 4, top: true, n: L('Its reply to your note: a danger sign comes first, with what to do now, and it may ask you a question to understand more.', 'ردّه على ملاحظتك: علامة الخطر تأتي أولاً مع ما يجب فعله الآن، وقد يسألك سؤالاً ليفهم أكثر.') },
+  { t: 'doctor', k: 5, n: L('All of it, papers and your note, is gathered here for his doctor with its evidence. The doctor decides. Want more? Try the liver test from the samples.', 'كل ذلك، الأوراق وملاحظتك، اجتمع هنا أمام طبيبه مع دليله، والقرار للطبيب. وللمزيد: جرّبي تحليل الكبد من العينات.') },
 ];
-function Coach({ step, busy, onNext, onSkip }) {
+const LAST = 6;
+function Coach({ step, ctx, busy, onNext, onSkip }) {
   const [box, setBox] = useState(null);
   const bubble = useRef(null);
-  const steps = COACH();
-  const cur = step >= 0 ? steps[step] : null;
+  const cur = step >= 0 ? COACH(ctx)[step] : null;
   const target = () => { const all = [...document.querySelectorAll(`[data-tour="${cur?.t}"]`)].filter((el) => el.offsetParent !== null || getComputedStyle(el).position === 'fixed'); return all[all.length - 1] || null; };
   const modal = () => Boolean(document.querySelector('.scrim, .modal, [role="dialog"]:not(.coach-bubble)'));
+  const barH = () => { const b = document.querySelector('.ph-bottom'); return b && getComputedStyle(b).display !== 'none' ? b.offsetHeight : 0; };
   useEffect(() => {
     if (!cur) { setBox(null); return undefined; }
     let raf = 0, alive = true;
     const place = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (!alive) return; const el = target(); const r = el && !modal() ? el.getBoundingClientRect() : null;
-      // a tall target (the result panel): light only its top, so the bubble fits on the screen beside it
-      setBox(r && r.height > window.innerHeight * 0.45 ? { top: r.top, left: r.left, width: r.width, height: 130, bottom: r.top + 130 } : r); }); };
+      // a result: light the whole card down to the screen's edge (or the bottom bar); the bubble goes above it
+      setBox(r && cur.top ? { top: r.top, left: r.left, width: r.width, bottom: Math.min(r.bottom, window.innerHeight - barH() - 10), height: Math.min(r.bottom, window.innerHeight - barH() - 10) - r.top } : r); }); };
     const el = target();
     const fixed = el && getComputedStyle(el).position === 'fixed';
-    if (el && !fixed) el.scrollIntoView({ behavior: 'smooth', block: el.getBoundingClientRect().height > window.innerHeight * 0.45 ? 'start' : 'center' });
-    const t1 = setTimeout(place, 350);
+    if (el && !fixed) {
+      if (cur.top) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - (bubble.current?.offsetHeight || 130) - 34), behavior: 'smooth' });
+      else el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    const t1 = setTimeout(place, 380);
     window.addEventListener('scroll', place, { passive: true }); window.addEventListener('resize', place);
     const mo = new MutationObserver(place); mo.observe(document.body, { childList: true, subtree: true });
     return () => { alive = false; clearTimeout(t1); cancelAnimationFrame(raf); window.removeEventListener('scroll', place); window.removeEventListener('resize', place); mo.disconnect(); };
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!cur || !box || (busy && step === 0)) return null;
-  const vw = window.innerWidth, vh = window.innerHeight, pad = 6, w = Math.min(320, vw - 24);
-  const h = bubble.current?.offsetHeight || 150;
-  const below = box.bottom + pad + 14 + h <= vh || box.top - pad - 14 - h < 0;
+  }, [step, cur?.t]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!cur || !box || busy) return null;
+  const vw = window.innerWidth, vh = window.innerHeight, pad = 6, w = Math.min(330, vw - 24);
+  const h = bubble.current?.offsetHeight || 130;
+  // a result keeps its bubble above the lit card, so no line of the warning is covered
+  const below = cur.top ? false : box.bottom + pad + 14 + h <= vh - barH() || box.top - pad - 14 - h < 0;
   const top = below ? box.bottom + pad + 12 : box.top - pad - 12 - h;
   const left = Math.min(Math.max(box.left + box.width / 2 - w / 2, 12), vw - w - 12);
   const arrowX = Math.min(Math.max(box.left + box.width / 2 - left, 18), w - 18);
@@ -627,11 +639,11 @@ function Coach({ step, busy, onNext, onSkip }) {
       <div className="coach-spot" style={{ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 }} />
       <div ref={bubble} className={`coach-bubble ${below ? 'below' : 'above'}`} style={{ top: Math.max(8, top), left, width: w }} role="dialog" aria-label={L('Guide', 'دليل')}>
         <i className="coach-arrow" style={{ left: arrowX - 8 }} />
-        <div className="coach-n">{L(`Step ${step + 1} of 3`, `الخطوة ${step + 1} من 3`)}</div>
         <div className="coach-t">{cur.n}</div>
         <div className="coach-b">
-          <button className="primary" onClick={onNext}>{step >= 2 ? L('Got it', 'فهمت') : L('Next', 'التالي')}</button>
-          {step < 2 && <button onClick={onSkip}>{L('Skip', 'تخطي')}</button>}
+          <span className="coach-n">{L(`Step ${cur.k} of 5`, `الخطوة ${cur.k} من 5`)}</span>
+          {step < LAST && <button onClick={onSkip}>{L('Skip', 'تخطي')}</button>}
+          <button className="primary" onClick={onNext}>{step >= LAST ? L('Got it', 'فهمت') : L('Next', 'التالي')}</button>
         </div>
       </div>
     </div>
@@ -654,8 +666,12 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const uploaded = userRuns.some((r) => ['document', 'prescription', 'lab_result'].includes(trigOf(r)?.kind));
   const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
   const [replay, setReplay] = useState(null);
-  // the 3-step guide: shown once on a first visit, and again from “How does it work?”
+  // the 5-step guide: shown once on a first visit, and again from “How does it work?”
   const coach = replay != null ? replay : tourOff ? -1 : !uploaded ? 0 : 1;
+  // what the last uploaded paper was, from its content (a typed fallback carries no file name)
+  const lastDoc = useMemo(() => { for (let i = userRuns.length - 1; i >= 0; i -= 1) { const e = evById.get(userRuns[i].data.trigger); if (['document', 'prescription', 'lab_result'].includes(e?.kind)) return JSON.stringify(e.data || {}); } return ''; }, [userRuns, evById]);
+  const coachCtx = { aug: /amoxicillin|augmentin/i.test(lastDoc), neuro: /depakine/i.test(lastDoc) && /tegretol|carbamazepine/i.test(lastDoc), noteOpen };
+  useEffect(() => { tourPick.set(coach === 0 ? AUG[0] : coach === 2 ? NEURO2 : null); }, [coach]);
   const stopCoach = () => { setReplay(null); endTour(); };
   // replaying the guide: doing a step moves on to the next one (upload → note → what we understood)
   const runCount = useRef(userRuns.length);
@@ -664,7 +680,9 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
     if (userRuns.length <= runCount.current) return;
     const last = trigOf(userRuns[userRuns.length - 1]);
     runCount.current = userRuns.length;
-    if (coach === 0 && ['document', 'prescription', 'lab_result'].includes(last?.kind)) setReplay(1);
+    const doc = ['document', 'prescription', 'lab_result'].includes(last?.kind);
+    if ((coach === 0 || coach === 2) && doc) setReplay(coach + 1);
+    if (coach === 4 && last?.kind === 'observation') setReplay(5);
   }, [userRuns.length, coach]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowRef = useRef(null);
   const ids = useMemo(() => byId(m), [m]);
@@ -678,13 +696,16 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   // a “try” types the note in front of the viewer, then sends it, exactly as a parent would
   async function typeNote(text) {
     try { await onTryNote?.(text); } catch { return; }
+    await typeIn(text);
+    setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+  }
+  async function typeIn(text) {
     setNoteOpen(true); setNote('');
     await new Promise((r) => setTimeout(r, 120));
     noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     for (let i = 1; i <= text.length; i += 1) { setNote(text.slice(0, i)); await new Promise((r) => setTimeout(r, 45)); }
     await new Promise((r) => setTimeout(r, 700));
     onSendNote(text); setNote(''); setNoteOpen(false);
-    setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   }
   useEffect(() => { if (live) nowRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); }, [Boolean(live)]);
 
@@ -714,9 +735,10 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {/* 2 · add */}
       <section className="ph-card" id="ph-add">
         <button data-tour="upload" className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
-        <button className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
+        <button data-tour="note" className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); if (coach !== 4) setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
         {noteOpen && (
-          <div className="ph-notebox">
+          <div className="ph-notebox" data-tour="notebox">
+            {coach === 4 && <button className="ph-chip" onClick={() => typeIn(L('He is short of breath and panting.', 'عنده ضيق في التنفس ونهجان'))} disabled={busy}>💡 {L('Try: “He is short of breath and panting.”', 'جرّبي: «عنده ضيق في التنفس ونهجان»')}</button>}
             <textarea ref={noteRef} rows={3} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder={L('For example: he is sleepier than usual and eating less.', 'مثلاً: نعسان أكثر من المعتاد ويأكل أقل.')} aria-label={L('Write your note', 'اكتب ملاحظتك')} disabled={busy} />
             <div className="ph-two">
               <button className="ph-btn primary" onClick={() => { send(); setNoteOpen(false); }} disabled={busy || !note.trim()}>{L('Send', 'أرسل')}</button>
@@ -831,7 +853,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       <section className="ph-card ph-carecard"><b>💚 {L('And you? Take care of yourself too', 'وأنت؟ اعتنِ بنفسك أيضاً')}</b><span>{L('Caring for a child with a long-term condition is tiring. Rest when you can, and ask for help from family or his doctor; you do not have to carry it alone.', 'رعاية طفل بمرض مزمن متعبة. خذي قسطاً من الراحة حين تستطيعين، واطلبي المساعدة من العائلة أو من طبيبه؛ لستِ وحدك في هذا.')}</span></section>
-      <Coach step={coach} busy={busy || Boolean(live)} onNext={() => (coach >= 2 ? stopCoach() : setReplay(coach + 1))} onSkip={stopCoach} />
+      <Coach step={coach} ctx={coachCtx} busy={busy || Boolean(live)} onNext={() => (coach >= LAST ? stopCoach() : setReplay(COACH(coachCtx)[coach].act ?? coach + 1))} onSkip={stopCoach} />
       {/* phones: four actions always within reach, so nothing seems to disappear while scrolling */}
       <nav className="ph-bottom" aria-label={L('Quick actions', 'اختصارات')}>
         <button onClick={onUpload} disabled={busy}><span>📄</span>{L('Report', 'تقرير')}</button>
