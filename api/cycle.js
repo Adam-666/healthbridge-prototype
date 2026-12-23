@@ -2,7 +2,7 @@
 // The server is stateless: the patient's memory lives in the visitor's browser and is sent with each request.
 import { runCycle } from '../lib/agent/cycle.js';
 import { withBudget } from '../lib/agent/llm.js';
-import { checkAccess, refuse } from '../lib/access.js';
+import { checkAccess, refuse, rateLimited } from '../lib/access.js';
 
 const KINDS = new Set(['prescription', 'lab_result', 'observation', 'review', 'diagnosis', 'document']);
 const MAX_LOG = 600;
@@ -19,6 +19,7 @@ function readBody(req) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   if (!checkAccess(req, res, 'cycle')) return;
+  if (rateLimited(req, res, 'cycle')) return;
   let body;
   try { body = await readBody(req); } catch { refuse(res, 'cycle', 400, 'The request could not be read.', 'unreadable or oversized body'); return; }
   const { log, input } = body || {};
@@ -28,6 +29,12 @@ export default async function handler(req, res) {
   if (log.some((e) => !e || typeof e !== 'object' || typeof e.kind !== 'string' || typeof e.seq !== 'number' || typeof e.id !== 'string') || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(input.t)) {
     refuse(res, 'cycle', 400, 'The saved case in this browser looks damaged. Reset the demo to start again.', 'malformed log entry or time'); return;
   }
+  if (input.lang !== 'ar') delete input.lang;
+  // structured parent inputs: a one-tap check-in and a reported weight, checked before use
+  const ck = input.data?.checkin;
+  if (ck && !(['mood', 'sleep', 'energy', 'eating'].includes(ck.kind) && typeof ck.value === 'string' && ck.value.length <= 20)) delete input.data.checkin;
+  const w = input.data?.weight;
+  if (w && !(typeof w.value === 'number' && w.value >= 3 && w.value <= 150)) delete input.data.weight; // only the interface language, nothing else, rides along
   if (input.data?.text && String(input.data.text).length > 600) { refuse(res, 'cycle', 400, 'Notes are limited to 600 characters.', 'note too long'); return; }
   if (input.kind === 'document') {
     const d = input.data?.document;

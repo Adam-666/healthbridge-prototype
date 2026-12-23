@@ -1,3 +1,4 @@
+import { L, isAr } from '../i18n.js';
 import { useState } from 'react';
 import { fmtDate } from '../client.js';
 
@@ -12,8 +13,8 @@ export default function AgentPanel({ run, running, watch, lastChanges, error, on
   if (!run) {
     return (
       <div className="panel">
-        <div className="ph"><span className="t">Agent</span></div>
-        <div className="small muted">Waiting for new information. Every new event starts a review cycle automatically.</div>
+        <div className="ph"><span className="t">{L('Agent', 'المساعد')}</span></div>
+        <div className="small muted">{L('Waiting for new information. Every new event starts a review cycle automatically.', 'في انتظار معلومة جديدة. كل معلومة جديدة تبدأ دورة مراجعة تلقائياً.')}</div>
         <Watch watch={watch} lastChanges={lastChanges} />
       </div>
     );
@@ -28,13 +29,13 @@ export default function AgentPanel({ run, running, watch, lastChanges, error, on
         <b style={{ fontSize: 15 }}>Agent · review cycle #{run.cycle}</b>
         <span className="mono xs muted">{running ? <><span className="spin" /> running</> : 'auto-started'} · demo date {run.storyTime?.slice(11, 16)}</span>
       </div>
-      {error && <div className="banner err">{error} <button className="btn sm" onClick={onRetry}>Retry</button></div>}
+      {error && <div className="banner err">{error} <button className="btn sm" onClick={onRetry}>{L('Retry', 'حاول مرة أخرى')}</button></div>}
 
       <div className="panel" style={{ border: '1.5px solid var(--teal)' }}>
-        <div className="ph" style={{ marginBottom: 4 }}><span className="t" style={{ color: 'var(--teal-d)' }}>Review plan · shown before acting</span><div style={{ flex: 1 }} /><span className="xs muted">{done} / {plan.length - skipped.length}</span></div>
+        <div className="ph" style={{ marginBottom: 4 }}><span className="t" style={{ color: 'var(--teal-d)' }}>{L('Review plan · shown before acting', 'خطة المراجعة · تظهر قبل التنفيذ')}</span><div style={{ flex: 1 }} /><span className="xs muted">{done} / {plan.length - skipped.length}</span></div>
         {run.understood && <div className="small" style={{ borderBottom: '1px solid #EEF2F1', paddingBottom: 6, marginBottom: 4, color: 'var(--ink2)' }}><b style={{ color: 'var(--ink)' }}>Understood{run.understood_by === 'ai' ? ' (AI)' : run.understood_by === 'parser' ? ' (rule parser)' : ''}:</b> {run.understood}</div>}
         {run.planner && <Planner p={run.planner} plan={plan} />}
-        {!plan.length && <div className="small muted">{running ? 'Planning…' : 'No checks needed for this event.'}</div>}
+        {!plan.length && <div className="small muted">{running ? L('Planning…', 'يضع الخطة…') : L('No checks needed for this event.', 'لا يحتاج هذا الحدث فحوصاً.')}</div>}
         {shown.map((p) => (
           <div key={p.id} className={`plan-i ${p.status}${p.added_at_ms != null ? ' added' : ''}`}>
             <span className="ic">{ICON[p.status]}</span>
@@ -55,7 +56,7 @@ export default function AgentPanel({ run, running, watch, lastChanges, error, on
       </div>
 
       <div className="panel">
-        <div className="ph" style={{ marginBottom: 6 }}><span className="t">Agent activity · real events · run time</span><div style={{ flex: 1 }} /><button className="btn ghost xs" onClick={() => setTech(!tech)}>{tech ? 'Hide' : 'Technical details'}</button></div>
+        <div className="ph" style={{ marginBottom: 6 }}><span className="t">{L('Agent activity · real events · run time', 'ما فعله المساعد · خطوات فعلية · وقت التنفيذ')}</span><div style={{ flex: 1 }} /><button className="btn ghost xs" onClick={() => setTech(!tech)}>{tech ? 'Hide' : 'Technical details'}</button></div>
         <div className="act">
           {(run.activity || []).map((a, i) => (
             <Line key={i} a={a} tech={tech} />
@@ -73,7 +74,7 @@ function Line({ a, tech }) {
   return (
     <>
       <span className="tm">{sec(a.t_ms)}</span>
-      <span className={a.highlight ? 'hl' : ''}>{(a.origin === 'ai' || a.origin === 'triggered') && <><OriginTag o={a.origin} /> </>}{a.text}</span>
+      <span className={a.highlight ? 'hl' : ''}>{(a.origin === 'ai' || a.origin === 'triggered') && <><OriginTag o={a.origin} /> </>}<span dir="auto">{isAr() && a.ar ? a.ar : a.text}</span></span>
       {tech && a.tool && <span className="tech">{a.tool}{a.detail ? `\n${JSON.stringify(a.detail)}` : ''}</span>}
     </>
   );
@@ -84,8 +85,8 @@ function Watch({ watch, lastChanges }) {
   const closed = (lastChanges || []).filter((c) => c.op === 'close');
   return (
     <div>
-      <div className="ph" style={{ marginBottom: 4 }}><span className="t">Watching now · next actions</span></div>
-      {!watch.length && !closed.length && <div className="small muted">Nothing pending.</div>}
+      <div className="ph" style={{ marginBottom: 4 }}><span className="t">{L('Watching now · next actions', 'يتابع الآن · الخطوات التالية')}</span></div>
+      {!watch.length && !closed.length && <div className="small muted">{L('Nothing pending.', 'لا شيء معلّق.')}</div>}
       {watch.map((w) => (
         <div key={w.id} className="watch-i">
           {opened.has(w.id) && <span className="new">NEW</span>}
@@ -101,7 +102,7 @@ function Watch({ watch, lastChanges }) {
 function Planner({ p, plan }) {
   const ai = plan.filter((x) => x.origin === 'ai').length;
   const req = plan.filter((x) => x.origin === 'mandatory').length;
-  if (p.by !== 'ai') return <div className="xs muted" style={{ paddingBottom: 4 }}>Planner: fixed fallback steps · {p.reason}. The {req} required checks ran as always.</div>;
+  if (p.by !== 'ai') return <div className="xs muted" style={{ paddingBottom: 4 }}>{L(`Planner: ${p.reason}. The ${req} required safety checks ran as always.`, `المخطِّط: المخطِّط الذكي مشغول أو لم يجب، فاستُخدمت خطة السلامة الثابتة. وفحوص السلامة الإلزامية (${req}) اكتملت كالمعتاد.`)}</div>;
   return (
     <div className="xs" style={{ paddingBottom: 5, marginBottom: 4, borderBottom: '1px solid #EEF2F1', color: 'var(--ink2)' }}>
       <b>Planner (AI, {p.model}{p.ms ? `, ${(p.ms / 1000).toFixed(1)} s` : ''}):</b> {req} required checks fixed by code, then {ai} step{ai === 1 ? '' : 's'} chosen from {p.offered.length} available tools.
@@ -115,7 +116,7 @@ function Planner({ p, plan }) {
 function Links({ items }) {
   return (
     <div className="panel" style={{ border: '1.5px solid var(--violet-l)' }}>
-      <div className="ph" style={{ marginBottom: 4 }}><span className="t">Possible links to review · retrieved evidence</span></div>
+      <div className="ph" style={{ marginBottom: 4 }}><span className="t">{L('Possible links to review · retrieved evidence', 'روابط محتملة للمراجعة · أدلة من المصادر')}</span></div>
       <div className="xs muted" style={{ marginBottom: 6 }}>Text below is quoted from official drug labels, not written by the AI. A label listing a reaction does not show that the medicine caused this one. The clinician decides.</div>
       {items.map((r, i) => (
         <div key={i} style={{ borderTop: i ? '1px solid #EEF2F1' : 'none', paddingTop: i ? 6 : 0, marginTop: i ? 6 : 0 }}>

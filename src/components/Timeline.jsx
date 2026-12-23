@@ -1,11 +1,12 @@
+import { L } from '../i18n.js';
 import { useEffect, useRef, useState } from 'react';
 import { fmtDate, relTime, titleOf, provText } from '../client.js';
 import { gapText } from '../../lib/agent/memory.js';
 
 const LANES = [
-  { key: 'rec', label: 'Medical records', color: 'var(--ink2)' },
-  { key: 'obs', label: 'Parent observations', color: 'var(--coral-m)' },
-  { key: 'find', label: 'Agent findings + decisions', color: 'var(--violet-d)' },
+  { key: 'rec', get label() { return L('Medical records', 'السجلات الطبية'); }, color: 'var(--ink2)' },
+  { key: 'obs', get label() { return L('Parent observations', 'ملاحظات الأهل'); }, color: 'var(--coral-m)' },
+  { key: 'find', get label() { return L('Agent findings + decisions', 'تنبيهات المساعد وقرارات الطبيب'); }, color: 'var(--violet-d)' },
 ];
 const Y = { rec: 29, obs: 87, find: 145 };
 const ms = (t) => new Date(t.length <= 16 ? t + ':00Z' : t).getTime();
@@ -73,7 +74,7 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
     <div className="panel">
       <div className="ph">
         <span className="b" style={{ fontSize: 14 }}>Health memory · {zoom === '8y' ? 'since birth' : zoom === '1y' ? 'last 12 months' : 'last 30 days'}</span>
-        <span className="small muted">Every item sits where it happened in time</span>
+        <span className="small muted">{L('Every item sits where it happened in time', 'كل عنصر في مكانه من الزمن')}</span>
         <div style={{ flex: 1 }} />
         <div className="seg" role="group" aria-label="Zoom">
           {[['8y', '8 years'], ['1y', '1 year'], ['30d', '30 days']].map(([k, l]) => <button key={k} className={zoom === k ? 'on' : ''} onClick={() => setZoom(k)}>{l}</button>)}
@@ -108,7 +109,7 @@ export default function Timeline({ m, now, zoom, setZoom, highlight, fresh, link
               <span className={`prov ${e.provenance?.source}`}>{e.kind === 'finding_version' ? 'AI finding' : e.kind === 'review' ? 'Clinician decision' : e.kind === 'observation' ? 'Parent note' : 'Record'}</span>{' '}
               <span className="small">{titleOf(e)}</span>
               <div className="xs muted">{fmtDate(e.t)} · {relTime(e.t, now)} · {provText(e) || e.provenance?.label}{e.provenance?.label && provText(e) !== e.provenance?.label ? ` · ${e.provenance.label}` : ''}</div>
-              {e.kind === 'finding_version' && <button className="btn ghost sm" onClick={() => onPick(e)}>Open the alert →</button>}
+              {e.kind === 'finding_version' && <button className="btn ghost sm" onClick={() => onPick(e)}>{L('Open the alert →', 'افتح التنبيه ←')}</button>}
             </div>
           ))}
         </div>

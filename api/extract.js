@@ -1,7 +1,7 @@
 // Reads one uploaded document with the vision model. The key stays on the server.
 // Nothing is stored here: the result goes back to the browser for the parent to confirm.
 import { readDocument } from '../lib/agent/reader.js';
-import { checkAccess, refuse } from '../lib/access.js';
+import { checkAccess, refuse, rateLimited } from '../lib/access.js';
 
 const MAX_IMAGES = 3;
 const MAX_IMAGE_CHARS = 1_400_000; // ~1 MB per page after base64
@@ -19,6 +19,7 @@ function readBody(req) {
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'POST only' }); return; }
   if (!checkAccess(req, res, 'extract')) return;
+  if (rateLimited(req, res, 'extract')) return;
   let body;
   try { body = await readBody(req); } catch { refuse(res, 'extract', 413, 'The file is too large. Try a smaller photo.', 'body too large'); return; }
   const images = Array.isArray(body?.images) ? body.images : [];

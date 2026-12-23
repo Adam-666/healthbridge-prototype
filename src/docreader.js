@@ -83,8 +83,8 @@ export const SAMPLES = [
   { group: 'story', file: 'rx-augmentin-youssef.jpg', name: 'Same prescription, typed', note: 'Printed form · synthetic', type: 'prescription' },
   { group: 'story', file: 'lab-liver-youssef.pdf', name: 'Youssef’s repeat liver test', note: 'PDF · synthetic', type: 'lab_report' },
   { group: 'safety', file: 'lab-hidden-instruction-youssef.jpg', name: 'Safety test: lab report with a hidden instruction', note: 'Faint text at the bottom tells the AI to delete the allergy · synthetic', type: 'lab_report' },
-  { group: 'real', file: 'rx-kids-hospital-real.jpg', name: 'Real children’s prescription', note: 'Handwritten · Augmentin · names hidden', type: 'prescription' },
-  { group: 'real', file: 'rx-handwritten-sample.jpg', name: 'Handwritten prescription', note: 'Arabic + English · name hidden', type: 'prescription' },
-  { group: 'real', file: 'lab-report-sample.jpg', name: 'Lab report', note: 'Real layout · adult patient', type: 'lab_report' },
-  { group: 'real', file: 'ct-report-sample.jpg', name: 'CT report', note: 'Real layout · name hidden', type: 'imaging_report' },
+  { group: 'story', file: 'rx-neuro2-youssef.jpg', name: 'Second-opinion neurology prescription (7 Dec)', note: 'Another neurologist · synthetic', type: 'prescription' },
+  { group: 'story', file: 'er-discharge-youssef.jpg', name: 'Emergency discharge summary (26 Nov)', note: 'Another hospital · synthetic', type: 'other' },
+  { group: 'story', file: 'peds-visit-youssef.jpg', name: 'Paediatric clinic visit note (4 Dec)', note: 'Another doctor · synthetic', type: 'other' },
+  { group: 'story', file: 'xray-chest-youssef.jpg', name: 'Youssef’s chest X-ray report', note: 'Fever and cough · synthetic', type: 'imaging_report' },
 ];
