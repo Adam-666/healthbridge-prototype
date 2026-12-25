@@ -202,7 +202,12 @@ function stepsFromRun(lr, m) {
   const trig = m.events.find((e) => e.id === d.trigger);
   const created = trig ? m.events.filter((e) => e.seq > trig.seq && e.seq < lr.seq) : [];
   const out = [];
-  if (trig?.kind === 'document') out.push(['✅', L(`We read the ${({ prescription: 'prescription', lab_report: 'lab report', imaging_report: 'imaging report' })[trig.data.document?.document_type] || 'document'}.`, `قرأنا ${({ prescription: 'الوصفة الطبية', lab_report: 'تقرير التحليل', imaging_report: 'تقرير الأشعة' })[trig.data.document?.document_type] || 'المستند'}.`)]);
+  if (trig?.kind === 'document') {
+    out.push(['✅', L(`We read the ${({ prescription: 'prescription', lab_report: 'lab report', imaging_report: 'imaging report' })[trig.data.document?.document_type] || 'document'}.`, `قرأنا ${({ prescription: 'الوصفة الطبية', lab_report: 'تقرير التحليل', imaging_report: 'تقرير الأشعة' })[trig.data.document?.document_type] || 'المستند'}.`)]);
+    // a culture report: say what its sensitivity table shows, as printed
+    const sens = trig.data.document?.sensitivity || [];
+    if (sens.length) { const by = (r) => sens.filter((x) => x.result === r).map((x) => x.antibiotic).join(', '); out.push(['✅', L(`We read the sensitivity table: works on it: ${by('S') || 'none listed'}; resistant: ${by('R') || 'none listed'}.`, `قرأنا جدول الحساسية: يعمل عليها: ${by('S') || 'لا شيء'}؛ مقاومة لـ: ${by('R') || 'لا شيء'}.`)]); }
+  }
   else if (trig?.kind === 'prescription') { out.push(['✅', L('We read the prescription.', 'قرأنا الوصفة الطبية.')]); if (trig.data.extracted) out.push(['✅', L(`We identified the medicine: ${trig.data.extracted.medicine || trig.data.extracted.generic}.`, `تعرّفنا على الدواء: ${trig.data.extracted.medicine || trig.data.extracted.generic}.`)]); }
   else if (trig?.kind === 'lab_result') out.push(['✅', L(`We read ${trig.data.test}: ${trig.data.value} ${trig.data.unit} (range on the report ${trig.data.range_low}–${trig.data.range_high}).`, `قرأنا نتيجة ${trig.data.test}: ${trig.data.value} ${trig.data.unit} (المدى في التقرير ${trig.data.range_low}–${trig.data.range_high}).`)]);
   else if (trig?.data?.checkin) out.push(['✅', L('We saved today’s check-in.', 'حفظنا متابعة اليوم.')]);
@@ -707,7 +712,9 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const [replay, setReplay] = useState(null);
   // the 5-step guide: shown once on a first visit, and again from “How does it work?”
   // a first visit starts the guide only on an untouched file; otherwise it starts from its button, on a fresh file
-  const coach = replay != null ? replay : tourOff || userRuns.length ? -1 : 0;
+  const coach = replay != null ? replay : -1;
+  // a first visit on an untouched file starts the guide by itself (held as a step, so the first upload does not end it)
+  useEffect(() => { if (replay == null && !tourOff && userRuns.length === 0) setReplay(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState(null); // the paper or note that arrived is not the one this step asks for
   // what the last uploaded paper was, from its content (a typed fallback carries no file name)
   const lastDoc = useMemo(() => { for (let i = userRuns.length - 1; i >= 0; i -= 1) { const e = evById.get(userRuns[i].data.trigger); if (['document', 'prescription', 'lab_result'].includes(e?.kind)) return JSON.stringify(e.data || {}); } return ''; }, [userRuns, evById]);
