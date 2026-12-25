@@ -65,6 +65,8 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
   }
   async function pickSample(s) {
     if (!s) return;
+    // the guide's fast mode: its paper goes in as its typed version at once (no reading wait)
+    if (guideOnly) { const fb = sampleFallback?.(s.file); if (fb) { fb(); return; } }
     try { setFileName(s.file); setStep('reading'); handle(await fetchSample(`/samples/${s.file}`, s.file)); } catch (e) { setErr(e.message); setStep('pick'); }
   }
 

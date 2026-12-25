@@ -1,5 +1,6 @@
 // Client helpers: persistence (this browser only), API calls, display helpers.
 import { project, openWatch, latestReview, fmtDate, relTime } from '../lib/agent/memory.js';
+import { tourOn } from './tour.js';
 import { isAr } from './i18n.js';
 
 const KEY = 'healthbridge.session.v1';
@@ -42,7 +43,7 @@ export async function fetchCase() {
 
 // Streams one real agent cycle. onEvent gets every execution event as it happens.
 export async function runCycle(log, input, onEvent) {
-  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ log, input: isAr() ? { ...input, lang: 'ar' } : input }) });
+  const r = await fetch('/api/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ log, input: isAr() ? { ...input, lang: 'ar' } : input, fast: tourOn.get() }) });
   await failOn401(r);
   if (r.status === 400) { const b = await r.json().catch(() => ({})); throw new Error(b.error || 'The request was refused.'); }
   if (!r.ok || !r.body) throw new Error(`Agent run failed (${r.status})`);

@@ -47,7 +47,7 @@ export default async function handler(req, res) {
   const send = (obj) => { res.write(JSON.stringify(obj) + '\n'); };
   try {
     // 42 s for all AI calls: the rule path then finishes well inside the 60 s function limit.
-    const { created } = await withBudget(42000, () => runCycle({ log, input, mode: 'live', emit: send, nowIso: new Date().toISOString() }));
+    const { created } = await withBudget(42000, () => runCycle({ log, input, mode: 'live', fast: body?.fast === true, emit: send, nowIso: new Date().toISOString() }));
     send({ type: 'commit', created });
   } catch (e) {
     send({ type: 'error', message: String(e.message || e) });
