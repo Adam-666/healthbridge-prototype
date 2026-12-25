@@ -58,6 +58,15 @@ export function cardFor(f, m, ids) {
           : L(`A report recommended: “${d.recommendation}”. We did not find it done in his file. If it happened, upload the report; if not, ask his doctor.`, `أوصى تقرير سابق بـ: «${d.recommendation}». لم نجد ما يدل على تنفيذها في ملفه. إن تمت فارفعوا التقرير، وإن لم تتم فاسألوا طبيبه.`),
         source: L('Follow-up check · his file', 'فحص المتابعة · ملفه'),
       };
+    case 'open_concern':
+      if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: L('New information on the urine test: waiting for his doctor to confirm', 'معلومة جديدة عن تحليل البول: ننتظر تأكيد الطبيب'), body: L('A newer record about it is now in his file. The alert stays on his doctor’s list until the doctor confirms it.', 'صار في ملفه سجل أحدث عنه. ويبقى التنبيه في قائمة طبيبه حتى يؤكده.'), source: L('Open concern · his file', 'أمر مفتوح · ملفه') };
+      return {
+        kind: 'attention',
+        title: L('Still open: his earlier urine test', 'ما زال مفتوحاً: تحليل البول السابق'),
+        body: L(`His urine test on ${dateL(d.lab?.t)} showed raised pus cells (${d.lab?.value} ${d.lab?.unit}). You told us the symptoms have gone, but we found no record that a doctor assessed this result. Feeling better alone does not confirm it has resolved${d.antibiotics?.length ? `, and the ${d.antibiotics.join(', ')} given for another reason cannot be assumed to have treated it` : ''}. Ask his doctor whether any further check is needed.`,
+          `تحليل البول بتاريخ ${dateL(d.lab?.t)} أظهر ارتفاعاً في خلايا الصديد (${d.lab?.value} ${d.lab?.unit}). أخبرتمونا أن الأعراض اختفت، لكننا لم نجد في ملفه ما يدل على أن طبيباً قيّم هذه النتيجة. تحسّن الأعراض وحده لا يؤكد أن الأمر انتهى${d.antibiotics?.length ? '، ولا يمكن افتراض أن المضاد الحيوي الذي وُصف لسبب آخر عالجه' : ''}. اسألوا طبيبه: هل يلزم فحص إضافي؟`),
+        source: L('Open concern · urine test + your note', 'أمر مفتوح · تحليل البول + ملاحظتكم'),
+      };
     case 'med_omission':
       return {
         kind: 'attention', ix: true,
@@ -282,7 +291,10 @@ function wowOf(lr, m) {
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
     // each safety warning gets its own banner and its own plain heading, so two different risks are never merged
     const A = (g) => DRUG_AR[g] || g;
-    if (v.type === 'med_omission' && !prev) out.push(['w1', L(`${v.drug} is not on the new medicine list`, `${A(v.drug)} غير مكتوب في قائمة الأدوية الجديدة`),
+    if (v.type === 'open_concern' && !prev) out.push(['w4', L('Feeling better, but one thing is still open', 'تحسّن، لكن أمراً واحداً ما زال مفتوحاً'),
+      L('His earlier urine test showed raised pus cells, and no doctor’s assessment of it is in his file. Symptoms going away does not confirm it has resolved: ask his doctor whether any further check is needed.', 'تحليل البول السابق أظهر ارتفاعاً في خلايا الصديد، ولا يوجد في ملفه تقييم طبيب له. اختفاء الأعراض لا يؤكد أن الأمر انتهى: اسألوا طبيبه هل يلزم فحص إضافي.'),
+      L('Open concern', 'أمر مفتوح')]);
+    else if (v.type === 'med_omission' && !prev) out.push(['w1', L(`${v.drug} is not on the new medicine list`, `${A(v.drug)} غير مكتوب في قائمة الأدوية الجديدة`),
       L(`His file says he takes ${v.drug} regularly, but the medicine list in this new paper does not mention it. It may be an oversight or the doctor’s decision. Do not stop it on your own: ask his doctor whether he should continue it.`, `ملفه يقول إنه يأخذ ${A(v.drug)} بانتظام، لكن قائمة الأدوية في هذا المستند الجديد لا تذكره. قد يكون سهواً، وقد يكون قراراً من الطبيب. لا توقفوه من تلقاء أنفسكم، واسألوا طبيبه: هل يستمر عليه؟`),
       L('Medicine missing from the new list', 'دواء غائب عن القائمة الجديدة')]);
     else if (v.type === 'inconsistency' && v.med && !prev) out.push(['w1', L(`Two different instructions for ${v.med}`, `تعليمتان مختلفتان لدواء ${A(v.med)}`),
@@ -472,6 +484,7 @@ function visitQuestions(m) {
   for (const f of open) {
     const d = f.latest.data;
     if (d.type === 'follow_up_missing' && d.recommendation && !/^Updated/.test(d.status)) q.push(L(`The earlier report recommended “${d.recommendation}”. Is it still needed, and when?`, `أوصى تقرير سابق بـ«${d.recommendation}». هل ما زالت مطلوبة؟ ومتى؟`));
+    if (d.type === 'open_concern' && !/^Updated/.test(d.status)) q.push(L(`His urine test on ${dateL(d.lab?.t)} showed raised pus cells and the symptoms have since gone: is any further check needed, such as a urine culture?`, `تحليل البول بتاريخ ${dateL(d.lab?.t)} أظهر ارتفاعاً في خلايا الصديد ثم اختفت الأعراض: هل يلزم فحص إضافي، مثل مزرعة البول؟`));
     if (d.type === 'med_omission') q.push(L(`${d.drug} is not on the new medicine list: was it stopped on purpose?`, `${DRUG_AR[d.drug] || d.drug} غير موجود في قائمة الأدوية الجديدة: هل أُوقف عمداً؟`));
     if (d.type === 'inconsistency' && d.med) q.push(L(`Which instruction for ${d.med} applies now: “${d.sides?.a?.text}” or “${d.sides?.b?.text}”?`, `أي تعليمات ${DRUG_AR[d.med] || d.med} هي المعمول بها الآن: «${d.sides?.a?.text}» أم «${d.sides?.b?.text}»؟`));
     if (d.type === 'drug_interaction') q.push(L(`Can ${d.drug} be given together with ${d.other}? The official label mentions them together.`, `هل يمكن إعطاء ${DRUG_AR[d.drug] || d.drug} مع ${DRUG_AR[d.other] || d.other}؟ النشرة الرسمية تذكرهما معاً.`));
@@ -518,6 +531,8 @@ const TOUR = () => [
   ]],
   ['2', L('Reassessment', 'إعادة التقييم'), L('New information changes what it concluded', 'المعلومة الجديدة تغيّر ما استنتجه'), [
     D('lab-liver-youssef.pdf', L('New evidence the other way', 'دليل جديد في الاتجاه المعاكس'), L('A normal test: it reassesses, the doctor decides', 'تحليل طبيعي: يعيد التقييم، والقرار للطبيب')),
+    { k: 'concern', a: L('His sinus symptoms improved, and he no longer complains of burning when he passes urine.', 'تحسنت أعراض الجيوب الأنفية، ولم يعد يشتكي من حرقان البول.'), t: L('Feeling better, but a test is still open', 'تحسّن، لكن تحليلاً ما زال مفتوحاً'), d: L('Urine test · ENT antibiotic · “he’s fine now”', 'تحليل بول · مضاد حيوي من طبيب الأنف · «صار بخير»') },
+    { k: 'concernDoc', t: L('The doctor reviews the urine result', 'الطبيب يراجع نتيجة البول'), d: L('The same alert is updated, for the doctor to confirm', 'التنبيه نفسه يُحدَّث، والتأكيد للطبيب') },
     N(L('He has no trouble breathing.', 'لا يشعر بصعوبة في التنفس'), L('Understands “no”', 'يفهم النفي'), L('No false alarm', 'لا إنذار كاذب')),
     N(L('I counted his breathing: 46 per minute.', 'عدّيت نفسه 46 في الدقيقة'), L('A counted breathing rate', 'معدل تنفس معدود'), L('Very fast for his age', 'سريع جداً لعمره')),
     N(L('His seizures came back even though he takes the medicine.', 'عادت نوبات الصرع رغم استمراره أخذ الدواء'), L('“The medicine”', '«الدواء» المبهم'), L('Knows which one from his file', 'يعرفه من ملفه')),
@@ -537,11 +552,11 @@ const TOUR = () => [
     { k: 'out', a: 'lang', t: L('العربية', 'English'), d: L('The whole app in Arabic', 'التطبيق كله بالإنجليزية') },
   ]],
 ];
-function TryPanel({ busy, onTrySample, onTryNote, onShowDoctor, onEmergency, onDoctor, onFhir, onFullStory, storyRun }) {
+function TryPanel({ busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir, onFullStory, storyRun }) {
   const [tab, setTab] = useState('1');
   const stages = TOUR();
   const out = { doctor: onShowDoctor, note: onDoctor, card: onEmergency, fhir: onFhir, lang: () => setLang(isAr() ? 'en' : 'ar') };
-  const run = (x) => (x.k === 'doc' ? onTrySample?.(x.a) : x.k === 'note' ? onTryNote?.(x.a) : out[x.a]?.());
+  const run = (x) => (x.k === 'doc' ? onTrySample?.(x.a) : x.k === 'note' ? onTryNote?.(x.a) : x.k === 'concern' ? onTryConcern?.(x.a) : x.k === 'concernDoc' ? onTryConcernDoc?.() : out[x.a]?.());
   const cur = stages.find((st) => st[0] === tab) || stages[0];
   return (
     <section className="ph-card ph-try">
@@ -652,7 +667,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -735,7 +750,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </button>
       </div>
 
-      {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
+      {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       <InstallHint />
       {/* 2 · add */}

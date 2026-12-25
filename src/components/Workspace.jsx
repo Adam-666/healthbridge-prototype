@@ -46,7 +46,17 @@ const PEDS_TYPED = { document_type: 'other', patient: PT, document_date: '04 Dec
 const NEURO2_TYPED = { document_type: 'prescription', patient: PT, document_date: '07 Dec 2026', issuer: 'Demo Neurology Centre', department: 'Neurology', medicines_section: 'Rx',
   medicines: [M('Depakine (valproate)', '250 mg', 'twice daily', 'valproate', 'antiseizure'), M('Tegretol (carbamazepine)', '100 mg', 'twice daily', 'carbamazepine', 'antiseizure')],
   follow_up: [{ as_written: 'Review in 4 weeks', type: 'visit', target: 'neurology', within: '4 weeks', within_days: 28 }], lab_tests: [], imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const TYPED_DOCS = { 'rx-neuro2-youssef.jpg': NEURO2_TYPED, 'er-discharge-youssef.jpg': ER_TYPED, 'peds-visit-youssef.jpg': PEDS_TYPED };
+// The open-concern story: a urine test, an ENT prescription for another reason, then a doctor's review of the urine result
+const LT = (test, value, unit, range, low, high, flag = '') => ({ test, value_text: value, value: Number.isFinite(Number(value)) ? Number(value) : null, unit, range_text: range, range_low: low, range_high: high, flag_on_report: flag });
+const URINE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo Laboratory', department: 'Laboratory', medicines_section: '', medicines: [], follow_up: [],
+  lab_tests: [LT('Pus cells (urine microscopy)', '18', '/HPF', '0 - 5', 0, 5, 'H'), LT('Red blood cells (urine)', '1', '/HPF', '0 - 3', 0, 3), LT('Nitrite (urine dipstick)', 'Negative', '', 'Negative', null, null)],
+  imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const ENT_TYPED = { document_type: 'prescription', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo ENT Clinic', department: 'ENT', medicines_section: 'Rx',
+  medicines: [{ ...M('Azithromycin 200 mg/5 mL suspension', '5 mL', 'once daily', 'azithromycin', 'macrolide'), duration: '3 days' }], follow_up: [], lab_tests: [], imaging: null, allergies_listed: ['Penicillin'], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const PEDSU_TYPED = { document_type: 'other', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo Family Clinic', department: 'Paediatrics', medicines_section: '', medicines: [],
+  follow_up: [{ as_written: 'Urine result reviewed today: urine culture requested', type: 'test', target: 'urine culture', within: '', within_days: null }, { as_written: 'Repeat urinalysis in 1 week', type: 'test', target: 'urinalysis', within: '1 week', within_days: 7 }],
+  lab_tests: [], imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const TYPED_DOCS = { 'rx-neuro2-youssef.jpg': NEURO2_TYPED, 'er-discharge-youssef.jpg': ER_TYPED, 'peds-visit-youssef.jpg': PEDS_TYPED, 'lab-urine-youssef.jpg': URINE_TYPED, 'rx-ent-youssef.jpg': ENT_TYPED, 'peds-urine-youssef.jpg': PEDSU_TYPED };
 // The typed version of the synthetic chest X-ray sample, used only when the AI reader is busy
 const XRAY_TYPED = { document_type: 'imaging_report', date: '2026-12-09', patient: { name: 'Youssef Al-Rashid', age: '7 years', sex: 'Male' }, medicines: [], lab_tests: [], no_allergies_stated: false, unreadable_parts: '',
   imaging: { modality: 'Chest X-ray, PA view', body_part: 'Chest', findings: 'Both lungs are clear. No focal consolidation. No pleural effusion. No pneumothorax. Heart size is normal.', impression: 'Normal chest X-ray. No radiological sign of pneumonia.' } };
@@ -249,6 +259,18 @@ export default function Workspace({ session, onChange, onReset }) {
     finally { setStoryRun(null); }
     onChange({ ...ref.current, view: 'agent', role: 'clinician' }); // the current session, not the one this click started from
   }
+  // the open-concern story up to the moment the family says he is better (that note is typed in front of the judge)
+  async function prepConcern(withGone) {
+    const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
+    const note = (text) => ({ kind: 'observation', layer: 'observation', t: addMinutes(storyNow(ref.current.log), 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text } });
+    await startFresh();
+    await submit(note(L('Youssef has burning when he passes urine.', 'يوسف عنده حرقان عند التبول.')));
+    await submit(typed('lab-urine-youssef.jpg'));
+    await submit(typed('rx-ent-youssef.jpg'));
+    if (withGone) await submit(note(L('His sinus symptoms improved, and he no longer complains of burning when he passes urine.', 'تحسنت أعراض الجيوب الأنفية، ولم يعد يشتكي من حرقان البول.')));
+  }
+  async function tryConcern() { if (busy) return; try { await prepConcern(false); } catch (e) { setError(e.message); throw e; } }
+  async function tryConcernDoc() { if (busy) return; try { await prepConcern(true); setUpload({ preset: 'peds-urine-youssef.jpg' }); } catch (e) { setError(e.message); } }
   async function tryNote(text) { if (busy) return; try { await startFresh(); } catch (e) { setError(e.message); throw e; } }
 
   function addEvent(kind, data) {
@@ -304,7 +326,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onTrySample={trySample} onTryNote={tryNote} onFullStory={fullStory} storyRun={storyRun} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onTrySample={trySample} onTryNote={tryNote} onTryConcern={tryConcern} onTryConcernDoc={tryConcernDoc} onFullStory={fullStory} storyRun={storyRun} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
         <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>

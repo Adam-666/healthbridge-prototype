@@ -28,6 +28,18 @@ function briefOf(f, m, ids) {
       review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
     };
   }
+  if (d.type === 'open_concern') {
+    return {
+      title: L(`Open concern: abnormal ${d.test}, symptoms since reported gone`, `أمر مفتوح: ${d.test} غير طبيعي، ثم أُبلغ عن اختفاء الأعراض`),
+      bullets: [
+        L(`${d.test}: ${d.lab?.value} ${d.lab?.unit} on ${dateL(d.lab?.t)} (report range ${d.lab?.low ?? ''}–${d.lab?.high ?? ''}).`, `${d.test}: ${d.lab?.value} ${d.lab?.unit} في ${dateL(d.lab?.t)} (مدى التقرير ${d.lab?.low ?? ''}–${d.lab?.high ?? ''}).`),
+        d.gone_text && L(`Parent note, ${dateL(d.gone_t)}: “${d.gone_text}”.`, `ملاحظة الأهل، ${dateL(d.gone_t)}: «${d.gone_text}».`),
+        d.antibiotics?.length && L(`Started since: ${d.antibiotics.join(', ')} (prescribed for another reason).`, `بدأ بعدها: ${d.antibiotics.join('، ')} (موصوف لسبب آخر).`),
+        /^Updated/.test(d.status) ? L(d.reason, d.reason) : L('No clinical assessment or later result of this test was found in the available records.', 'لم نجد تقييماً طبياً أو نتيجة لاحقة لهذا التحليل في السجلات المتاحة.'),
+      ].filter(Boolean),
+      review: L('Whether the earlier result needs further assessment (for example a urine culture), or was assessed elsewhere.', 'هل تحتاج النتيجة السابقة تقييماً إضافياً (مثل مزرعة البول)، أم قُيّمت في مكان آخر.'),
+    };
+  }
   if (d.type === 'possible_reaction') {
     const note = ev.find((e) => e.kind === 'observation');
     const start = ev.find((e) => e.kind !== 'observation');
