@@ -64,7 +64,7 @@ export function cardFor(f, m, ids) {
         kind: 'attention',
         title: L('Still open: his earlier urine test', 'ما زال مفتوحاً: تحليل البول السابق'),
         body: L(`His urine test on ${dateL(d.lab?.t)} showed raised pus cells (${d.lab?.value} ${d.lab?.unit}). You told us the symptoms have gone, but we found no record that a doctor assessed this result. Feeling better alone does not confirm it has resolved${d.antibiotics?.length ? `, and the ${d.antibiotics.join(', ')} given for another reason cannot be assumed to have treated it` : ''}. Ask his doctor whether any further check is needed.`,
-          `تحليل البول بتاريخ ${dateL(d.lab?.t)} أظهر ارتفاعاً في خلايا الصديد (${d.lab?.value} ${d.lab?.unit}). أخبرتمونا أن الأعراض اختفت، لكننا لم نجد في ملفه ما يدل على أن طبيباً قيّم هذه النتيجة. تحسّن الأعراض وحده لا يؤكد أن الأمر انتهى${d.antibiotics?.length ? '، ولا يمكن افتراض أن المضاد الحيوي الذي وُصف لسبب آخر عالجه' : ''}. اسألوا طبيبه: هل يلزم فحص إضافي؟`),
+          `تحليل البول بتاريخ ${dateL(d.lab?.t)} أظهر ارتفاعاً في خلايا الصديد (\u2066${d.lab?.value} ${d.lab?.unit}\u2069). أخبرتمونا أن الأعراض اختفت، لكننا لم نجد في ملفه ما يدل على أن طبيباً قيّم هذه النتيجة. تحسّن الأعراض وحده لا يؤكد أن الأمر انتهى${d.antibiotics?.length ? '، ولا يمكن افتراض أن المضاد الحيوي الذي وُصف لسبب آخر عالجه' : ''}. اسألوا طبيبه: هل يلزم فحص إضافي؟`),
         source: L('Open concern · urine test + your note', 'أمر مفتوح · تحليل البول + ملاحظتكم'),
       };
     case 'med_omission':
