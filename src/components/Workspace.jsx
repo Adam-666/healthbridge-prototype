@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
+import { CONCERN_NOTE_A, CONCERN_NOTE_D } from '../tour.js';
 import Safe from './Safe.jsx';
 import { project, openWatch, runCycle, storyNow, addMinutes, fetchCase } from '../client.js';
 import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
@@ -52,14 +53,14 @@ const URINE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '
   follow_up: [{ as_written: 'Urine culture and sensitivity recommended', type: 'test', target: 'urine culture', within: '', within_days: null }],
   lab_tests: [LT('Pus cells (urine microscopy)', '18', '/HPF', '0 - 5', 0, 5, 'H'), LT('Red blood cells (urine)', '1', '/HPF', '0 - 3', 0, 3), LT('Nitrite (urine dipstick)', 'Negative', '', 'Negative', null, null)],
   imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const CULTURE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '05 Dec 2026', issuer: 'Demo Laboratory', department: 'Microbiology', medicines_section: '', medicines: [], follow_up: [],
-  lab_tests: [LT('Urine culture', 'E. coli > 100,000 CFU/mL', '', '', null, null)],
-  sensitivity: [{ antibiotic: 'Nitrofurantoin', result: 'S' }, { antibiotic: 'Cefixime', result: 'S' }, { antibiotic: 'Ampicillin', result: 'R' }, { antibiotic: 'Azithromycin', result: 'R' }],
+const CULTURE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '05 Dec 2026', issuer: 'Demo Laboratory', department: 'Microbiology', diagnosis: '', medicines_section: '', medicines: [], follow_up: [],
+  lab_tests: [LT('Pus cells (urine microscopy)', '18-20', '/HPF', '0 - 5', 0, 5, 'H'), LT('Red blood cells (urine)', '1-2', '/HPF', '0 - 3', 0, 3), LT('Bacteria (urine)', 'Many', '', '', null, null), LT('Urine culture', 'E. coli > 100,000 CFU/mL', '', '', null, null)],
+  sensitivity: [['Nitrofurantoin', 'S'], ['Cefixime', 'S'], ['Ceftriaxone', 'S'], ['Amikacin', 'S'], ['Ciprofloxacin', 'I'], ['Ampicillin', 'R'], ['Amoxicillin-clavulanate', 'R'], ['Azithromycin', 'R'], ['Trimethoprim-sulfamethoxazole', 'R']].map(([antibiotic, result]) => ({ antibiotic, result })),
   imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const ENT_TYPED = { document_type: 'prescription', patient: PT, document_date: '06 Dec 2026', issuer: 'Demo ENT Clinic', department: 'ENT', medicines_section: 'Rx',
+const ENT_TYPED = { document_type: 'prescription', patient: PT, document_date: '06 Dec 2026', issuer: 'Demo ENT Clinic', department: 'ENT', diagnosis: 'Acute sinusitis', medicines_section: 'Rx',
   medicines: [{ ...M('Azithromycin 200 mg/5 mL suspension', '5 mL', 'once daily', 'azithromycin', 'macrolide'), duration: '3 days' }, M('Voltaren 12.5 mg suppository', '1 suppository', 'if pain, up to twice daily', 'diclofenac', 'nsaid'), M('Saline nasal drops', '2 drops each nostril', 'as needed', '', '')],
   follow_up: [], lab_tests: [], imaging: null, allergies_listed: ['Penicillin'], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const URO_TYPED = { document_type: 'prescription', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo Urology Clinic', department: 'Paediatric Urology', medicines_section: 'Rx',
+const URO_TYPED = { document_type: 'prescription', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo Urology Clinic', department: 'Paediatric Urology', diagnosis: 'Urinary tract infection (culture of 05 Dec reviewed)', medicines_section: 'Rx',
   medicines: [{ ...M('Nitrofurantoin 25 mg/5 mL suspension', '7.5 mL', 'four times daily', 'nitrofurantoin', 'nitrofuran'), duration: '7 days' }],
   follow_up: [{ as_written: 'Repeat urinalysis after the course', type: 'test', target: 'urinalysis', within: '', within_days: null }],
   lab_tests: [], imaging: null, allergies_listed: ['Penicillin'], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
@@ -271,11 +272,10 @@ export default function Workspace({ session, onChange, onReset }) {
     const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
     const note = (text, t) => ({ kind: 'observation', layer: 'observation', t: t || addMinutes(storyNow(ref.current.log), 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text } });
     await startFresh();
-    await submit(note(L('Youssef has burning when he passes urine. We saw the urologist and he asked for a urine test.', 'يوسف عنده حرقان عند التبول. ذهبنا لطبيب المسالك وطلب تحليل بول.'), '2026-12-01T18:00'));
-    await submit(typed('lab-urine-youssef.jpg'));
+    await submit(note(CONCERN_NOTE_A()));
     await submit(typed('lab-culture-youssef.jpg'));
     await submit(typed('rx-ent-youssef.jpg'));
-    if (withGone) await submit(note(L('His sinuses are better and he no longer has burning when he passes urine, so we did not go back to the urologist.', 'الجيوب الأنفية تحسنت ولم يعد يشتكي من حرقان البول، فلم نرجع لطبيب المسالك.')));
+    if (withGone) await submit(note(CONCERN_NOTE_D()));
   }
   async function tryConcern() { if (busy) return; try { await prepConcern(false); } catch (e) { setError(e.message); throw e; } }
   async function tryConcernDoc() { if (busy) return; try { await prepConcern(true); setUpload({ preset: 'uro-visit-youssef.jpg' }); } catch (e) { setError(e.message); } }

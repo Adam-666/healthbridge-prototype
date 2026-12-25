@@ -1,7 +1,7 @@
 // The family's home screen: warm, simple, and reassuring the way a good doctor is: plain words, never vague.
 // Every card is built from the agent's memory by fixed code (the level of worry comes from the code rules, never
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
-import { tourPick } from '../tour.js';
+import { tourPick, CONCERN_NOTE_A, CONCERN_NOTE_D } from '../tour.js';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
 import { fmtDate, medStatus, MED_STATUS } from '../client.js';
@@ -63,8 +63,8 @@ export function cardFor(f, m, ids) {
       return {
         kind: 'attention',
         title: L('He feels better, but his urine result is still open', 'تحسّن، لكن نتيجة البول ما زالت مفتوحة'),
-        body: L(`${d.lab?.culture ? `His urine culture on ${dateL(d.lab?.t)} grew bacteria${d.first ? `, after his urine test showed raised pus cells (${d.first.value}, normal ${d.first.low ?? 0}–${d.first.high ?? 5})` : ''}` : `His urine test on ${dateL(d.lab?.t)} showed raised pus cells (${d.lab?.value} ${d.lab?.unit})`}, and we found no record that a doctor reviewed it. ${d.resistant?.length ? `According to the culture report, the bacteria are resistant to ${d.resistant.join(', ')}, the antibiotic he was prescribed for his sinuses, so it does not act on them. ` : d.antibiotics?.length ? `The ${d.antibiotics.join(', ')} was given for another reason and cannot be assumed to have treated it. ` : ''}${d.relievers?.length ? `The ${d.relievers.join(', ')} given since can ease the burning without treating its cause. ` : ''}Feeling better does not on its own mean the problem is over: take the result to a urologist, to avoid any possible harm and to confirm it has been treated.`,
-          `${d.lab?.culture ? `مزرعة البول بتاريخ ${dateL(d.lab?.t)} أظهرت نمو بكتيريا${d.first ? `، بعد أن أظهر تحليل البول ارتفاعاً في خلايا الصديد إلى ${d.first.value} والطبيعي ${d.first.low ?? 0}–${d.first.high ?? 5}` : ''}` : `تحليل البول بتاريخ ${dateL(d.lab?.t)} أظهر ارتفاعاً في خلايا الصديد إلى ${d.lab?.value}، والطبيعي ${d.lab?.low ?? 0}–${d.lab?.high ?? 5}`}، ولم نجد في ملفه ما يدل على أن طبيباً راجع النتيجة. ${d.resistant?.length ? 'وحسب نتيجة المزرعة، البكتيريا مقاومة للمضاد الحيوي الذي وُصف له للجيوب الأنفية، أي أنه لا يؤثر عليها. ' : d.antibiotics?.length ? 'المضاد الحيوي وُصف لسبب آخر ولا يمكن افتراض أنه عالجه. ' : ''}${d.relievers?.length ? 'والمسكّن الموصوف بعدها قد يخفف الحرقان دون أن يعالج سببه. ' : ''}الشعور بالتحسن وحده لا يعني أن المشكلة انتهت: راجعوا طبيب المسالك البولية بالنتيجة لتجنب أي ضرر محتمل، والتأكد منه أنها عولجت.`),
+        body: L(`${d.lab?.culture ? `His urine culture on ${dateL(d.lab?.t)} grew bacteria${d.first ? `, with raised pus cells (${d.first.value}, normal ${d.first.low ?? 0}–${d.first.high ?? 5})` : ''}` : `His urine test on ${dateL(d.lab?.t)} showed raised pus cells (${d.lab?.value} ${d.lab?.unit})`}, and we found no record that a doctor reviewed it. ${d.resistant?.length ? `According to the culture report, the bacteria are resistant to ${d.resistant.join(', ')}, the antibiotic he was prescribed for his sinuses, so it does not act on them. ` : d.antibiotics?.length ? `The ${d.antibiotics.join(', ')} was given for another reason and cannot be assumed to have treated it. ` : ''}${d.relievers?.length ? `The ${d.relievers.join(', ')} given since can ease the burning without treating its cause. ` : ''}Feeling better does not on its own mean the problem is over: take the result to a urologist, to avoid any possible harm and to confirm it has been treated.`,
+          `${d.lab?.culture ? `مزرعة البول بتاريخ ${dateL(d.lab?.t)} أظهرت نمو بكتيريا${d.first ? `، مع ارتفاع خلايا الصديد إلى ${d.first.value} والطبيعي ${d.first.low ?? 0}–${d.first.high ?? 5}` : ''}` : `تحليل البول بتاريخ ${dateL(d.lab?.t)} أظهر ارتفاعاً في خلايا الصديد إلى ${d.lab?.value}، والطبيعي ${d.lab?.low ?? 0}–${d.lab?.high ?? 5}`}، ولم نجد في ملفه ما يدل على أن طبيباً راجع النتيجة. ${d.resistant?.length ? 'وحسب نتيجة المزرعة، البكتيريا مقاومة للمضاد الحيوي الذي وُصف له للجيوب الأنفية، أي أنه لا يؤثر عليها. ' : d.antibiotics?.length ? 'المضاد الحيوي وُصف لسبب آخر ولا يمكن افتراض أنه عالجه. ' : ''}${d.relievers?.length ? 'والمسكّن الموصوف بعدها قد يخفف الحرقان دون أن يعالج سببه. ' : ''}الشعور بالتحسن وحده لا يعني أن المشكلة انتهت: راجعوا طبيب المسالك البولية بالنتيجة لتجنب أي ضرر محتمل، والتأكد منه أنها عولجت.`),
         source: L('Open concern · urine test + your note', 'أمر مفتوح · تحليل البول + ملاحظتكم'),
       };
     case 'med_omission':
@@ -523,7 +523,7 @@ const D = (file, t, d) => ({ k: 'doc', a: file, t, d });
 const N = (text, t, d) => ({ k: 'note', a: text, t, d });
 const TOUR = () => [
   ['1', L('Discovery', 'اكتشاف'), L('What gets lost between doctors, caught from the papers', 'ما يضيع بين الأطباء، يلتقطه من الأوراق'), [
-    { k: 'concern', a: L('His sinuses are better and he no longer has burning when he passes urine, so we did not go back to the urologist.', 'الجيوب الأنفية تحسنت ولم يعد يشتكي من حرقان البول، فلم نرجع لطبيب المسالك.'), t: L('Feeling better, but a test is still open', 'تحسّن، لكن تحليلاً ما زال مفتوحاً'), d: L('Urine test · culture · ENT antibiotic + Voltaren · “the burning has gone”', 'تحليل بول · مزرعة · مضاد حيوي وفولتارين من طبيب الأنف · «زال الحرقان»') },
+    { k: 'concern', a: CONCERN_NOTE_D(), t: L('Feeling better, but a test is still open', 'تحسّن، لكن تحليلاً ما زال مفتوحاً'), d: L('Urology note · culture · ENT prescription · “he is fine now”', 'ملاحظة المسالك · المزرعة · روشتة الأنف · «ارتاح الآن»') },
     { k: 'concernDoc', t: L('The family follows up with a urologist', 'الأسرة تتابع مع طبيب المسالك'), d: L('The same alert is updated, for the doctor to confirm', 'التنبيه نفسه يُحدَّث، والتأكيد للطبيب') },
     D('rx-youssef-handwritten.jpg', L('An old allergy meets a new prescription', 'حساسية قديمة أمام وصفة جديدة'), L('Penicillin allergy from 2022 · new Augmentin', 'حساسية بنسلين من 2022 · وصفة أوجمنتين')),
     D('rx-neuro2-youssef.jpg', L('A second doctor prescribes Depakine and Tegretol', 'طبيب ثانٍ يكتب ديباكين وتجريتول'), L('Youssef already takes valproate, which is Depakine: a duplicate. And Tegretol is named in its official label', 'يوسف يأخذ أصلاً الفالبروات، وهو نفسه ديباكين: تكرار. والتجريتول مذكور في نشرته الرسمية: تداخل')),
@@ -607,19 +607,28 @@ const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.last
 // Spotlight guide: a light dimming with a lit frame around the button, and a bubble whose arrow points at it.
 // No library: targets carry data-tour; the bubble is placed from getBoundingClientRect on every animation frame
 // while the page scrolls or resizes, flips above or below to fit, and stays 12 px inside the screen in RTL and LTR.
-// Eight internal steps shown as six: each upload or note step is followed by its result, under the same number.
+// Fifteen internal steps shown as five (step 4 is one story in four moves): each upload or note step is followed by its result, under the same number.
 const AUG = ['rx-augmentin-youssef.jpg', 'rx-youssef-handwritten.jpg'], NEURO2 = 'rx-neuro2-youssef.jpg';
+const CULTURE = 'lab-culture-youssef.jpg', ENT = 'rx-ent-youssef.jpg';
 const COACH = (c) => [
-  { t: 'upload', k: 1, act: 2, n: L('Tap here, then start with the marked sample: Youssef’s new prescription (Augmentin). Check what the AI read, then tap “Confirm”.', 'اضغطي هنا، ثم ابدئي بالعينة المميّزة: روشتة يوسف الجديدة (أوجمنتين). راجعي ما قرأه الذكاء الاصطناعي ثم اضغطي «أكّد».') },
-  { t: 'result', k: 2, top: true, n: c.aug ? L('It found that Youssef had a rash and swollen lips after this same medicine in 2022, so it warns you before he takes it.', 'اكتشف أن يوسف ظهر عليه طفح وتورّم في الشفاه بعد هذا الدواء نفسه في 2022، فنبّهك قبل أن يأخذه.') : L('The result: it read the paper, compared it with his whole file, and warned you if needed.', 'النتيجة: قرأ الورقة، وقارنها بملفه كله، ونبّهك إن لزم.') },
-  { t: 'upload', k: 3, act: 4, n: L('Now a second paper the same way: the second neurologist’s prescription, marked in the window.', 'والآن ورقة ثانية بالطريقة نفسها: روشتة طبيب الأعصاب الثاني، مميّزة في النافذة.') },
-  { t: 'result', k: 3, top: true, n: c.neuro ? L('It found Depakine has the same active ingredient Youssef already takes (valproate), and that the official Tegretol label lists an interaction with it.', 'وجد أن الديباكين فيه نفس المادة الفعالة التي يأخذها يوسف (الفالبروات)، وأن النشرة الرسمية للتيجريتول تذكر تداخلاً معه.') : L('The result: it compared the new medicines with the ones he already takes.', 'النتيجة: قارن الأدوية الجديدة بالتي يأخذها يوسف.') },
-  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 6, n: c.noteOpen ? L('Write what you see at home, or tap the ready example.', 'اكتبي ما ترينه في البيت، أو اضغطي المثال الجاهز.') : L('Parents see what papers cannot. Tap here to write a note from home.', 'الأهل يرون ما لا تراه الأوراق. اضغطي هنا لتكتبي ملاحظة من البيت.') },
-  { t: 'result', k: 4, top: true, n: L('Its reply to your note: a danger sign comes first, with what to do now, and it may ask you a question to understand more.', 'ردّه على ملاحظتك: علامة الخطر تأتي أولاً مع ما يجب فعله الآن، وقد يسألك سؤالاً ليفهم أكثر.') },
-  { t: 'doctor', k: 5, n: L('All of it, papers and your note, is gathered here for his doctor with its evidence. The doctor decides.', 'كل ذلك، الأوراق وملاحظتك، اجتمع هنا أمام طبيبه مع دليله، والقرار للطبيب.') },
-  { t: 'concern', k: 6, n: L('One more story, the one families miss most: Youssef feels better, but his urine result was never reviewed. Tap here to see how HealthBridge reminds you that feeling better is not the same as treated.', 'قصة أخيرة، وهي أكثر ما يفوت الأسر: يوسف تحسّن، لكن نتيجة البول لم يراجعها طبيب. اضغطي هنا لتري كيف يذكّرك HealthBridge بأن الشعور بالتحسن ليس معناه أن الأمر عولج.') },
+  { t: 'upload', k: 1, act: 2, wait: 'doc', pick: AUG[0], n: L('Tap here, then start with the marked sample: Youssef’s new prescription (Augmentin). Check what the AI read, then tap “Confirm”.', 'اضغطي هنا، ثم ابدئي بالعينة المميّزة: روشتة يوسف الجديدة (أوجمنتين). راجعي ما قرأه الذكاء الاصطناعي ثم اضغطي «أكّد».') },
+  { t: 'result', k: 1, top: true, n: c.aug ? L('It found that Youssef had a rash and swollen lips after this same medicine in 2022, so it warns you before he takes it.', 'اكتشف أن يوسف ظهر عليه طفح وتورّم في الشفاه بعد هذا الدواء نفسه في 2022، فنبّهك قبل أن يأخذه.') : L('The result: it read the paper, compared it with his whole file, and warned you if needed.', 'النتيجة: قرأ الورقة، وقارنها بملفه كله، ونبّهك إن لزم.') },
+  { t: 'upload', k: 2, act: 4, wait: 'doc', pick: NEURO2, n: L('Now a second paper the same way: the second neurologist’s prescription, marked in the window.', 'والآن ورقة ثانية بالطريقة نفسها: روشتة طبيب الأعصاب الثاني، مميّزة في النافذة.') },
+  { t: 'result', k: 2, top: true, n: c.neuro ? L('It found Depakine has the same active ingredient Youssef already takes (valproate), and that the official Tegretol label lists an interaction with it.', 'وجد أن الديباكين فيه نفس المادة الفعالة التي يأخذها يوسف (الفالبروات)، وأن النشرة الرسمية للتيجريتول تذكر تداخلاً معه.') : L('The result: it compared the new medicines with the ones he already takes.', 'النتيجة: قارن الأدوية الجديدة بالتي يأخذها يوسف.') },
+  { t: c.noteOpen ? 'notebox' : 'note', k: 3, act: 6, wait: 'note', chip: () => L('He is short of breath and panting.', 'عنده ضيق في التنفس ونهجان'), n: c.noteOpen ? L('Write what you see at home, or tap the ready example.', 'اكتبي ما ترينه في البيت، أو اضغطي المثال الجاهز.') : L('Parents see what papers cannot. Tap here to write a note from home.', 'الأهل يرون ما لا تراه الأوراق. اضغطي هنا لتكتبي ملاحظة من البيت.') },
+  { t: 'result', k: 3, top: true, n: L('Its reply to your note: a danger sign comes first, with what to do now, and it may ask you a question to understand more.', 'ردّه على ملاحظتك: علامة الخطر تأتي أولاً مع ما يجب فعله الآن، وقد يسألك سؤالاً ليفهم أكثر.') },
+  // 4 · the story families miss: a note, the culture, the sinus prescription, then “he is fine now”
+  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 8, wait: 'note', chip: CONCERN_NOTE_A, n: c.noteOpen ? L('Tap the ready example: the urologist asked for a urine test, then a urine culture.', 'اضغطي المثال الجاهز: طبيب المسالك طلب تحليل بول، ثم مزرعة بول.') : L('A new story, the one families miss most. It starts with a note: tap here.', 'قصة جديدة، وهي أكثر ما يفوت الأسر. تبدأ بملاحظة: اضغطي هنا.') },
+  { t: 'result', k: 4, top: true, n: L('It recorded the urologist visit, the urine test and the culture he asked for.', 'سجّل زيارة طبيب المسالك، وتحليل البول، والمزرعة التي طلبها.') },
+  { t: 'upload', k: 4, act: 10, wait: 'doc', pick: CULTURE, n: L('Now the urine culture report, marked in the window.', 'والآن تقرير مزرعة البول، مميّز في النافذة.') },
+  { t: 'result', k: 4, top: true, n: c.culture ? L('It read the culture: E. coli bacteria, raised pus cells, and which antibiotics work on them and which do not. All kept in his file.', 'قرأ المزرعة: بكتيريا E. coli، وارتفاع خلايا الصديد، والمضادات الحيوية التي تعمل عليها والتي لا تعمل. وحفظ كل ذلك في ملفه.') : L('It read the report and kept it in his file.', 'قرأ التقرير وحفظه في ملفه.') },
+  { t: 'upload', k: 4, act: 12, wait: 'doc', pick: ENT, n: L('A few days later his nose is blocked: upload the ENT doctor’s prescription, marked in the window.', 'بعدها بأيام انسد أنفه: ارفعي روشتة طبيب الأنف والأذن، مميّزة في النافذة.') },
+  { t: 'result', k: 4, top: true, n: c.ent ? L('It recorded the diagnosis, acute sinusitis, and what the ENT doctor prescribed: azithromycin, Voltaren suppositories and nasal drops.', 'سجّل التشخيص: التهاب حاد في الجيوب الأنفية، وما كتبه طبيب الأنف: أزيثرومايسين، ولبوس فولتارين، ونقط للأنف.') : L('It recorded the diagnosis and the medicines on the prescription.', 'سجّل التشخيص والأدوية المكتوبة في الروشتة.') },
+  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 14, wait: 'note', chip: CONCERN_NOTE_D, n: c.noteOpen ? L('Tap the ready example: his mother writes that he is fine now.', 'اضغطي المثال الجاهز: الأم تكتب أنه ارتاح.') : L('Now he feels better. Tap here to write how he is.', 'الآن تحسّن يوسف. اضغطي هنا لتكتبي كيف حاله.') },
+  { t: 'result', k: 4, top: true, n: L('This is the moment that matters: feeling better is not the same as treated. By the culture report itself, the bacteria resist the antibiotic he was given for his sinuses, so it reminds you to follow up with the urologist.', 'هذه هي اللحظة المهمة: الشعور بالتحسن ليس معناه أن الأمر عولج. فحسب تقرير المزرعة نفسه، البكتيريا مقاومة للمضاد الحيوي الذي أخذه للجيوب الأنفية، لذلك يذكّرك بالمتابعة مع طبيب المسالك.') },
+  { t: 'doctor', k: 5, n: L('All of it, papers and your notes, is gathered here for his doctor with its evidence. The doctor decides.', 'كل ذلك، الأوراق وملاحظاتك، اجتمع هنا أمام طبيبه مع دليله، والقرار للطبيب.') },
 ];
-const LAST = 7;
+const LAST = 14;
 function Coach({ step, ctx, busy, onNext, onSkip }) {
   const [box, setBox] = useState(null);
   const bubble = useRef(null);
@@ -659,7 +668,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
         <i className="coach-arrow" style={{ left: arrowX - 8 }} />
         <div className="coach-t">{cur.n}</div>
         <div className="coach-b">
-          <span className="coach-n">{L(`Step ${cur.k} of 6`, `الخطوة ${cur.k} من 6`)}</span>
+          <span className="coach-n">{L(`Step ${cur.k} of 5`, `الخطوة ${cur.k} من 5`)}</span>
           {step < LAST && <button onClick={onSkip}>{L('Skip', 'تخطي')}</button>}
           <button className="primary" onClick={onNext}>{step >= LAST ? L('Got it', 'فهمت') : L('Next', 'التالي')}</button>
         </div>
@@ -688,8 +697,8 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const coach = replay != null ? replay : tourOff ? -1 : !uploaded ? 0 : 1;
   // what the last uploaded paper was, from its content (a typed fallback carries no file name)
   const lastDoc = useMemo(() => { for (let i = userRuns.length - 1; i >= 0; i -= 1) { const e = evById.get(userRuns[i].data.trigger); if (['document', 'prescription', 'lab_result'].includes(e?.kind)) return JSON.stringify(e.data || {}); } return ''; }, [userRuns, evById]);
-  const coachCtx = { aug: /amoxicillin|augmentin/i.test(lastDoc), neuro: /depakine/i.test(lastDoc) && /tegretol|carbamazepine/i.test(lastDoc), noteOpen };
-  useEffect(() => { tourPick.set(coach === 0 ? AUG[0] : coach === 2 ? NEURO2 : null); }, [coach]);
+  const coachCtx = { aug: /amoxicillin|augmentin/i.test(lastDoc), neuro: /depakine/i.test(lastDoc) && /tegretol|carbamazepine/i.test(lastDoc), culture: /culture/i.test(lastDoc), ent: /sinusitis/i.test(lastDoc) && /azithromycin/i.test(lastDoc), noteOpen };
+  useEffect(() => { tourPick.set(coach >= 0 ? COACH(coachCtx)[coach]?.pick || null : null); }, [coach]); // eslint-disable-line react-hooks/exhaustive-deps
   const stopCoach = () => { setReplay(null); endTour(); };
   // replaying the guide: doing a step moves on to the next one (upload → note → what we understood)
   const runCount = useRef(userRuns.length);
@@ -699,8 +708,8 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
     const last = trigOf(userRuns[userRuns.length - 1]);
     runCount.current = userRuns.length;
     const doc = ['document', 'prescription', 'lab_result'].includes(last?.kind);
-    if ((coach === 0 || coach === 2) && doc) setReplay(coach + 1);
-    if (coach === 4 && last?.kind === 'observation') setReplay(5);
+    const w = COACH(coachCtx)[coach]?.wait;
+    if ((w === 'doc' && doc) || (w === 'note' && last?.kind === 'observation')) setReplay(coach + 1);
   }, [userRuns.length, coach]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowRef = useRef(null);
   const ids = useMemo(() => byId(m), [m]);
@@ -746,7 +755,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </div>
         <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>
           <i className="ph-play" aria-hidden="true">▶</i>
-          <span><b>{L('Tap here: Quick step-by-step tour of HealthBridge', 'اضغط هنا: جولة سريعة تشرح التطبيق خطوة بخطوة')}</b><small>{L('6 practical steps · ~1 min', '6 خطوات تطبيقية · حوالي دقيقة')}</small></span>
+          <span><b>{L('Tap here: Quick step-by-step tour of HealthBridge', 'اضغط هنا: جولة سريعة تشرح التطبيق خطوة بخطوة')}</b><small>{L('5 practical steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
           <i className="ph-go" aria-hidden="true">{L('→', '←')}</i>
         </button>
       </div>
@@ -754,20 +763,13 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       <InstallHint />
-      {coach === LAST && (
-        <section className="ph-card ph-concern-try" data-tour="concern">
-          <button className="ph-btn primary ph-big" disabled={busy} onClick={async () => { stopCoach(); try { await onTryConcern?.(); } catch { return; } await typeIn(L('His sinuses are better and he no longer has burning when he passes urine, so we did not go back to the urologist.', 'الجيوب الأنفية تحسنت ولم يعد يشتكي من حرقان البول، فلم نرجع لطبيب المسالك.')); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }}>
-            ▶ {L('He feels better… but is it over?', 'تحسّن… لكن هل انتهى الأمر؟')}<small>{L('Urine test · culture · a sinus prescription · “the burning has gone”', 'تحليل بول · مزرعة · روشتة الجيوب الأنفية · «زال الحرقان»')}</small>
-          </button>
-        </section>
-      )}
       {/* 2 · add */}
       <section className="ph-card" id="ph-add">
         <button data-tour="upload" className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
-        <button data-tour="note" className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); if (coach !== 4) setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
+        <button data-tour="note" className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); if (!COACH(coachCtx)[coach]?.chip) setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
         {noteOpen && (
           <div className="ph-notebox" data-tour="notebox">
-            {coach === 4 && <button className="ph-chip" onClick={() => typeIn(L('He is short of breath and panting.', 'عنده ضيق في التنفس ونهجان'))} disabled={busy}>💡 {L('Try: “He is short of breath and panting.”', 'جرّبي: «عنده ضيق في التنفس ونهجان»')}</button>}
+            {coach >= 0 && COACH(coachCtx)[coach]?.chip && (() => { const tx = COACH(coachCtx)[coach].chip(); return <button className="ph-chip" onClick={() => typeIn(tx)} disabled={busy}>💡 {L(`Try: “${tx}”`, `جرّبي: «${tx}»`)}</button>; })()}
             <textarea ref={noteRef} rows={3} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder={L('For example: he is sleepier than usual and eating less.', 'مثلاً: نعسان أكثر من المعتاد ويأكل أقل.')} aria-label={L('Write your note', 'اكتب ملاحظتك')} disabled={busy} />
             <div className="ph-two">
               <button className="ph-btn primary" onClick={() => { send(); setNoteOpen(false); }} disabled={busy || !note.trim()}>{L('Send', 'أرسل')}</button>
