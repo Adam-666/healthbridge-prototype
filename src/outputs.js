@@ -16,6 +16,8 @@ export function labState(d) {
     return 'within range';
   }
   if (d.flag) return `flagged ${d.flag.replace('_', ' ')}`;
+  const w = (x) => String(x || '').trim().toLowerCase();
+  if (d.value == null && w(d.value_text) && w(d.value_text) === w(d.range_text)) return 'within range';
   return 'not compared';
 }
 const range = (d) => d.range_text || `${d.range_low ?? ''}–${d.range_high ?? ''}`;
