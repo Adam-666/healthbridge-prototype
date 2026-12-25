@@ -34,10 +34,10 @@ function briefOf(f, m, ids) {
       bullets: [
         L(`${d.test}: ${d.lab?.value} ${d.lab?.unit} on ${dateL(d.lab?.t)} (report range ${d.lab?.low ?? ''}–${d.lab?.high ?? ''}).`, `${d.test}: ${d.lab?.value} ${d.lab?.unit} في ${dateL(d.lab?.t)} (مدى التقرير ${d.lab?.low ?? ''}–${d.lab?.high ?? ''}).`),
         d.gone_text && L(`Parent note, ${dateL(d.gone_t)}: “${d.gone_text}”.`, `ملاحظة الأهل، ${dateL(d.gone_t)}: «${d.gone_text}».`),
-        d.antibiotics?.length && L(`Started since: ${d.antibiotics.join(', ')} (prescribed for another reason).`, `بدأ بعدها: ${d.antibiotics.join('، ')} (موصوف لسبب آخر).`),
+        (d.antibiotics?.length || d.relievers?.length) && L(`Prescribed since, for another reason: ${[...(d.antibiotics || []), ...(d.relievers || [])].join(', ')}${d.relievers?.length ? ' (the pain reliever can mask urinary symptoms)' : ''}.`, `وُصف بعدها لسبب آخر: ${[...(d.antibiotics || []), ...(d.relievers || [])].join('، ')}${d.relievers?.length ? ' (المسكّن قد يُخفي أعراض البول)' : ''}.`),
         /^Updated/.test(d.status) ? L(d.reason, d.reason) : L('No clinical assessment or later result of this test was found in the available records.', 'لم نجد تقييماً طبياً أو نتيجة لاحقة لهذا التحليل في السجلات المتاحة.'),
       ].filter(Boolean),
-      review: L('Whether the earlier result needs further assessment (for example a urine culture), or was assessed elsewhere.', 'هل تحتاج النتيجة السابقة تقييماً إضافياً (مثل مزرعة البول)، أم قُيّمت في مكان آخر.'),
+      review: L('Whether the earlier result was treated, or needs further assessment (for example urology review or a urine culture).', 'هل عولجت النتيجة السابقة، أم تحتاج تقييماً إضافياً (مثل مراجعة المسالك أو مزرعة البول).'),
     };
   }
   if (d.type === 'possible_reaction') {
