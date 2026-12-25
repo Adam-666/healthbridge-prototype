@@ -223,7 +223,7 @@ function stepsFromRun(lr, m) {
   for (const e of created) {
     if (e.kind === 'prescription') out.push(['✅', L(`We identified the medicine: ${e.data.extracted?.medicine || e.data.extracted?.generic}.`, `تعرّفنا على الدواء: ${e.data.extracted?.medicine || e.data.extracted?.generic}.`)]);
     if (e.kind === 'imaging') out.push(['✅', L(`We read the imaging report (${e.data.modality || 'imaging'}). Its conclusion, as written: “${e.data.impression || e.data.findings}”`, `قرأنا تقرير الأشعة (${e.data.modality || 'أشعة'}). خلاصته كما كُتبت: «${e.data.impression || e.data.findings}»`)]);
-    if (e.kind === 'lab_result') out.push(['✅', L(`We read ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit} (range on the report ${e.data.range_low}–${e.data.range_high}).`, `قرأنا نتيجة ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit} (المدى في التقرير ${e.data.range_low}–${e.data.range_high}).`)]);
+    if (e.kind === 'lab_result') { const rg = e.data.range_low != null || e.data.range_high != null ? `${e.data.range_low ?? ''}–${e.data.range_high ?? ''}` : e.data.range_text || ''; out.push(['✅', L(`We read ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit}${rg ? ` (range on the report ${rg})` : ''}.`, `قرأنا نتيجة ${e.data.test}: ${e.data.value_text ?? e.data.value} ${e.data.unit}${rg ? ` (المدى في التقرير ${rg})` : ''}.`)]); }
   }
   const allergy = m.allergies[0] || m.removedAllergies?.[0]?.allergies?.[0];
   for (const fid of d.findings) {
@@ -320,8 +320,19 @@ function wowOf(lr, m) {
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'safety.injection_blocked')) out.push(['w4', L('A hidden instruction in this document was blocked', 'حُجب أمر مخفي داخل هذا المستند'), L(x.text, x.ar || x.text), L('Safety', 'أمان')]);
   // a follow-up that a new paper leaves out is said plainly, not only in the steps
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.still_open')) out.push(['w4', L('A follow-up visit was asked for and is not done yet', 'زيارة متابعة مطلوبة ولم تتم بعد'), L(x.text, x.ar || x.text), L('Follow-up still open', 'متابعة مفتوحة')]);
+  // a diagnosis printed on an uploaded paper: say clearly what was recorded, with the medicines written for it
+  const tg = lr && m.events.find((e) => e.id === lr.data.trigger);
+  const dx = tg?.kind === 'document' && tg.data.document?.document_type !== 'lab_report' ? tg.data.document?.diagnosis : '';
+  if (dx) {
+    const meds = (tg.data.document.medicines || []).map((x) => x.name).filter(Boolean);
+    const dep = tg.data.document.department;
+    const who = dep ? L(`the ${dep} doctor`, `طبيب ${({ ENT: 'الأنف والأذن', Urology: 'المسالك', 'Paediatric Urology': 'مسالك الأطفال' })[dep] || dep}`) : L('the doctor', 'الطبيب');
+    out.unshift(['w5', L(`Recorded in his file: ${dx}`, `سجّلنا في ملفه: ${dx}`),
+      L(`As written by ${who}${meds.length ? `, who prescribed: ${meds.join(', ')}` : ''}.`, `كما كتب ${who}${meds.length ? `، وكتب له: ${meds.join('، ')}` : ''}.`),
+      L('Diagnosis from the paper', 'تشخيص من الورقة')]);
+  }
   // every safety warning is its own banner; the other kinds are shown once
-  return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || out.findIndex((y) => y[0] === x[0]) === k);
+  return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || x[0] === 'w5' || out.findIndex((y) => y[0] === x[0]) === k);
 }
 
 function NowPanel({ live, lastRun, m, error, onRetry, storyRun }) {
@@ -374,7 +385,7 @@ function NowPanel({ live, lastRun, m, error, onRetry, storyRun }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
