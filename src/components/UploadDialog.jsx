@@ -72,7 +72,7 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
   const setIm = (k, v) => setDoc({ ...doc, imaging: { ...(doc.imaging || { modality: '', body_part: '', findings: '', impression: '' }), [k]: v } });
   const ident = doc ? identityCheck(doc, storyTime) : null;
   const edited = doc ? JSON.stringify(doc) !== original.current : false;
-  const nItems = doc ? doc.medicines.filter((x) => x.name).length + doc.lab_tests.filter((x) => x.test).length + (doc.imaging && (doc.imaging.findings || doc.imaging.impression) ? 1 : 0) : 0;
+  const nItems = doc ? doc.medicines.filter((x) => x.name).length + doc.lab_tests.filter((x) => x.test).length + (doc.imaging && (doc.imaging.findings || doc.imaging.impression) ? 1 : 0) + (doc.follow_up || []).filter((x) => x.as_written).length : 0;
 
   function confirm() {
     const clean = { ...doc, medicines: doc.medicines.filter((x) => x.name.trim()), lab_tests: doc.lab_tests.filter((x) => x.test.trim() && String(x.value_text).trim()), imaging: doc.imaging && (doc.imaging.findings || doc.imaging.impression) ? doc.imaging : null };
@@ -144,6 +144,12 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
             </div>
             {reader.empty && <div className="err">{L('The AI could not find medicines, test results or an imaging report on this page. You can type them below, or try a clearer photo.', 'لم يجد الذكاء الاصطناعي أدوية أو تحاليل أو تقرير أشعة في هذه الصفحة. يمكنك كتابتها بالأسفل، أو تجربة صورة أوضح.')}</div>}
 
+            {(doc.follow_up || []).some((x) => x.as_written) && (
+              <div style={{ marginBottom: 8 }}>
+                <div className="small b">{L('Follow-up written on the document', 'المتابعة المكتوبة على المستند')}</div>
+                <ul className="small" style={{ margin: '4px 0 0', paddingInlineStart: 18 }}>{doc.follow_up.filter((x) => x.as_written).map((x, i) => <li key={i}>“{x.as_written}”</li>)}</ul>
+              </div>
+            )}
             {(doc.document_type === 'prescription' || doc.medicines.length > 0) && (
               <div>
                 <div className="small b">{L('Medicines', 'الأدوية')}</div>
