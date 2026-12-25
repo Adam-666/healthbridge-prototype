@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
-import { CONCERN_NOTE_A, CONCERN_NOTE_D } from '../tour.js';
+import { CONCERN_NOTE_A, CONCERN_NOTE_D, tourOn } from '../tour.js';
 import Safe from './Safe.jsx';
 import { project, openWatch, runCycle, storyNow, addMinutes, fetchCase } from '../client.js';
 import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
@@ -98,6 +98,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const [changed, setChanged] = useState(null);
   const [answer, setAnswer] = useState(null);
   const [help, setHelp] = useState(null);
+  const [guideOn, setGuideOn] = useState(false); // the parent screen's step-by-step guide is running
   const [helpSeen, setHelpSeen] = useState(() => new Set());
   const [adding, setAdding] = useState(null);
   const [upload, setUpload] = useState(null);
@@ -204,8 +205,9 @@ export default function Workspace({ session, onChange, onReset }) {
   // a question the parent can answer only by naming the medicine or saying what happened opens a pop-up once
   const helpQuestion = Object.values(m.infoRequests).find((r) => !r.answered && (r.kind === 'identify' || r.kind === 'unclear'));
   useEffect(() => {
-    if (helpQuestion && !guided && !busy && !helpSeen.has(helpQuestion.id)) { setHelp(helpQuestion); setHelpSeen((s) => new Set(s).add(helpQuestion.id)); }
-  }, [helpQuestion?.id, busy, guided]); // eslint-disable-line react-hooks/exhaustive-deps
+    // during the guide nothing opens by itself: the guide decides what comes next
+    if (helpQuestion && !guided && !busy && !guideOn && !helpSeen.has(helpQuestion.id)) { setHelp(helpQuestion); setHelpSeen((s) => new Set(s).add(helpQuestion.id)); }
+  }, [helpQuestion?.id, busy, guided, guideOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function guideAction() {
     switch (step?.id) {
@@ -334,7 +336,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onTrySample={trySample} onTryNote={tryNote} onTryConcern={tryConcern} onTryConcernDoc={tryConcernDoc} onFullStory={fullStory} storyRun={storyRun} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onGuide={(v) => { tourOn.set(v); setGuideOn(Boolean(v)); if (v) setHelp(null); }} onGuideStart={async () => { if (busy) return false; try { await startFresh(); return true; } catch (e) { setError(e.message); return false; } }} onTrySample={trySample} onTryNote={tryNote} onTryConcern={tryConcern} onTryConcernDoc={tryConcernDoc} onFullStory={fullStory} storyRun={storyRun} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
         <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal } from './Dialogs.jsx';
 import { prepareFile, fetchSample, readOnServer, SAMPLES } from '../docreader.js';
-import { tourPick } from '../tour.js';
+import { tourPick, tourOn } from '../tour.js';
 import { resolveDrug, findDrugsInText } from '../../lib/agent/knowledge.js';
 import { identityCheck } from '../../lib/agent/identity.js';
 import { L, isAr } from '../i18n.js';
@@ -24,6 +24,7 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
   const [fileName, setFileName] = useState('');
   // a story sample that cannot be read right now (AI busy) can continue with its typed version
   const [suggest] = useState(() => tourPick.get()); // the guide's sample, marked and first
+  const [guideOnly] = useState(() => tourOn.get() && Boolean(tourPick.get())); // during the guide: only the paper it asks for
   const fallback = fixedFallback || (sampleFallback ? sampleFallback(fileName) : null);
   const [elapsed, setElapsed] = useState(0);
   const [reader, setReader] = useState(null);
@@ -99,9 +100,9 @@ export default function UploadDialog({ onClose, onConfirm, busy, storyTime, pres
           <div>
             <div className="small b" style={{ marginBottom: 6 }}>{L('Or try a sample', 'أو جرّب عيّنة')}</div>
             <div className="samples">
-              {[...SAMPLES].sort((a, b) => (b.file === suggest) - (a.file === suggest)).map((s) => (
+              {(guideOnly ? SAMPLES.filter((x) => x.file === suggest) : [...SAMPLES].sort((a, b) => (b.file === suggest) - (a.file === suggest))).map((s) => (
                 <button key={s.file} className={`sample${s.file === suggest ? ' tour-pick' : ''}`} onClick={() => pickSample(s)}>
-                  {s.file === suggest && <span className="tour-tag">{L('Start with this one', 'ابدئي بهذه')}</span>}
+                  {s.file === suggest && <span className="tour-tag">{guideOnly ? L('The guide’s paper: tap it', 'ورقة الجولة: اضغطي عليها') : L('Start with this one', 'ابدئي بهذه')}</span>}
                   <img src={`/samples/${s.file.replace(/\.(jpg|pdf)$/, '')}.thumb.jpg`} alt="" />
                   <span className="b">{isAr() && SAMPLE_AR[s.file] ? SAMPLE_AR[s.file][0] : s.name}</span>
                   <span className="xs muted">{s.group === 'story' ? L('Youssef’s story · ', 'قصة يوسف · ') : ''}{isAr() && SAMPLE_AR[s.file] ? SAMPLE_AR[s.file][1] : s.note}</span>

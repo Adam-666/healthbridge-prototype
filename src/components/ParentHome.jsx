@@ -323,7 +323,7 @@ function wowOf(lr, m) {
   // a diagnosis printed on an uploaded paper: say clearly what was recorded, with the medicines written for it
   const tg = lr && m.events.find((e) => e.id === lr.data.trigger);
   const dx = tg?.kind === 'document' && tg.data.document?.document_type !== 'lab_report' ? tg.data.document?.diagnosis : '';
-  if (dx) {
+  if (dx && !out.some((x) => x[0] === 'w1')) {
     const meds = (tg.data.document.medicines || []).map((x) => x.name).filter(Boolean);
     const dep = tg.data.document.department;
     const who = dep ? L(`the ${dep} doctor`, `طبيب ${({ ENT: 'الأنف والأذن', Urology: 'المسالك', 'Paediatric Urology': 'مسالك الأطفال' })[dep] || dep}`) : L('the doctor', 'الطبيب');
@@ -622,21 +622,21 @@ const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.last
 const AUG = ['rx-augmentin-youssef.jpg', 'rx-youssef-handwritten.jpg'], NEURO2 = 'rx-neuro2-youssef.jpg';
 const CULTURE = 'lab-culture-youssef.jpg', ENT = 'rx-ent-youssef.jpg';
 const COACH = (c) => [
-  { t: 'upload', k: 1, act: 2, wait: 'doc', pick: AUG[0], n: L('Tap here, then start with the marked sample: Youssef’s new prescription (Augmentin). Check what the AI read, then tap “Confirm”.', 'اضغطي هنا، ثم ابدئي بالعينة المميّزة: روشتة يوسف الجديدة (أوجمنتين). راجعي ما قرأه الذكاء الاصطناعي ثم اضغطي «أكّد».') },
+  { t: 'upload', k: 1, act: 2, wait: 'doc', pick: AUG[0], expect: AUG, n: L('Tap here, then start with the marked sample: Youssef’s new prescription (Augmentin). Check what the AI read, then tap “Confirm”.', 'اضغطي هنا، ثم ابدئي بالعينة المميّزة: روشتة يوسف الجديدة (أوجمنتين). راجعي ما قرأه الذكاء الاصطناعي ثم اضغطي «أكّد».') },
   { t: 'result', k: 1, top: true, n: c.aug ? L('It found that Youssef had a rash and swollen lips after this same medicine in 2022, so it warns you before he takes it.', 'اكتشف أن يوسف ظهر عليه طفح وتورّم في الشفاه بعد هذا الدواء نفسه في 2022، فنبّهك قبل أن يأخذه.') : L('The result: it read the paper, compared it with his whole file, and warned you if needed.', 'النتيجة: قرأ الورقة، وقارنها بملفه كله، ونبّهك إن لزم.') },
-  { t: 'upload', k: 2, act: 4, wait: 'doc', pick: NEURO2, n: L('Now a second paper the same way: the second neurologist’s prescription, marked in the window.', 'والآن ورقة ثانية بالطريقة نفسها: روشتة طبيب الأعصاب الثاني، مميّزة في النافذة.') },
+  { t: 'upload', k: 2, act: 4, wait: 'doc', pick: NEURO2, expect: [NEURO2], n: L('Now a second paper the same way: the second neurologist’s prescription, marked in the window.', 'والآن ورقة ثانية بالطريقة نفسها: روشتة طبيب الأعصاب الثاني، مميّزة في النافذة.') },
   { t: 'result', k: 2, top: true, n: c.neuro ? L('It found Depakine has the same active ingredient Youssef already takes (valproate), and that the official Tegretol label lists an interaction with it.', 'وجد أن الديباكين فيه نفس المادة الفعالة التي يأخذها يوسف (الفالبروات)، وأن النشرة الرسمية للتيجريتول تذكر تداخلاً معه.') : L('The result: it compared the new medicines with the ones he already takes.', 'النتيجة: قارن الأدوية الجديدة بالتي يأخذها يوسف.') },
   { t: c.noteOpen ? 'notebox' : 'note', k: 3, act: 6, wait: 'note', chip: () => L('He is short of breath and panting.', 'عنده ضيق في التنفس ونهجان'), n: c.noteOpen ? L('Write what you see at home, or tap the ready example.', 'اكتبي ما ترينه في البيت، أو اضغطي المثال الجاهز.') : L('Parents see what papers cannot. Tap here to write a note from home.', 'الأهل يرون ما لا تراه الأوراق. اضغطي هنا لتكتبي ملاحظة من البيت.') },
   { t: 'result', k: 3, top: true, n: L('Its reply to your note: a danger sign comes first, with what to do now, and it may ask you a question to understand more.', 'ردّه على ملاحظتك: علامة الخطر تأتي أولاً مع ما يجب فعله الآن، وقد يسألك سؤالاً ليفهم أكثر.') },
   // 4 · the story families miss: a note, the culture, the sinus prescription, then “he is fine now”
-  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 8, wait: 'note', chip: CONCERN_NOTE_A, n: c.noteOpen ? L('Tap the ready example: the urologist asked for a urine test, then a urine culture.', 'اضغطي المثال الجاهز: طبيب المسالك طلب تحليل بول، ثم مزرعة بول.') : L('A new story, the one families miss most. It starts with a note: tap here.', 'قصة جديدة، وهي أكثر ما يفوت الأسر. تبدأ بملاحظة: اضغطي هنا.') },
+  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 8, wait: 'note', exact: true, chip: CONCERN_NOTE_A, n: c.noteOpen ? L('Tap the ready example: the urologist asked for a urine test, then a urine culture.', 'اضغطي المثال الجاهز: طبيب المسالك طلب تحليل بول، ثم مزرعة بول.') : L('A new story, the one families miss most. It starts with a note: tap here.', 'قصة جديدة، وهي أكثر ما يفوت الأسر. تبدأ بملاحظة: اضغطي هنا.') },
   { t: 'result', k: 4, top: true, n: L('It recorded the urologist visit, the urine test and the culture he asked for.', 'سجّل زيارة طبيب المسالك، وتحليل البول، والمزرعة التي طلبها.') },
-  { t: 'upload', k: 4, act: 10, wait: 'doc', pick: CULTURE, n: L('Now the urine culture report, marked in the window.', 'والآن تقرير مزرعة البول، مميّز في النافذة.') },
+  { t: 'upload', k: 4, act: 10, wait: 'doc', pick: CULTURE, expect: [CULTURE], n: L('Now the urine culture report, marked in the window.', 'والآن تقرير مزرعة البول، مميّز في النافذة.') },
   { t: 'result', k: 4, top: true, n: c.culture ? L('It read the culture: E. coli bacteria, raised pus cells, and which antibiotics work on them and which do not. All kept in his file.', 'قرأ المزرعة: بكتيريا E. coli، وارتفاع خلايا الصديد، والمضادات الحيوية التي تعمل عليها والتي لا تعمل. وحفظ كل ذلك في ملفه.') : L('It read the report and kept it in his file.', 'قرأ التقرير وحفظه في ملفه.') },
-  { t: 'upload', k: 4, act: 12, wait: 'doc', pick: ENT, n: L('A few days later his nose is blocked: upload the ENT doctor’s prescription, marked in the window.', 'بعدها بأيام انسد أنفه: ارفعي روشتة طبيب الأنف والأذن، مميّزة في النافذة.') },
+  { t: 'upload', k: 4, act: 12, wait: 'doc', pick: ENT, expect: [ENT], n: L('A few days later his nose is blocked: upload the ENT doctor’s prescription, marked in the window.', 'بعدها بأيام انسد أنفه: ارفعي روشتة طبيب الأنف والأذن، مميّزة في النافذة.') },
   { t: 'result', k: 4, top: true, n: c.ent ? L('It recorded the diagnosis, acute sinusitis, and what the ENT doctor prescribed: azithromycin, Voltaren suppositories and nasal drops.', 'سجّل التشخيص: التهاب حاد في الجيوب الأنفية، وما كتبه طبيب الأنف: أزيثرومايسين، ولبوس فولتارين، ونقط للأنف.') : L('It recorded the diagnosis and the medicines on the prescription.', 'سجّل التشخيص والأدوية المكتوبة في الروشتة.') },
-  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 14, wait: 'note', chip: CONCERN_NOTE_D, n: c.noteOpen ? L('Tap the ready example: his mother writes that he is fine now.', 'اضغطي المثال الجاهز: الأم تكتب أنه ارتاح.') : L('Now he feels better. Tap here to write how he is.', 'الآن تحسّن يوسف. اضغطي هنا لتكتبي كيف حاله.') },
-  { t: 'result', k: 4, top: true, n: L('This is the moment that matters: feeling better is not the same as treated. By the culture report itself, the bacteria resist the antibiotic he was given for his sinuses, so it reminds you to follow up with the urologist.', 'هذه هي اللحظة المهمة: الشعور بالتحسن ليس معناه أن الأمر عولج. فحسب تقرير المزرعة نفسه، البكتيريا مقاومة للمضاد الحيوي الذي أخذه للجيوب الأنفية، لذلك يذكّرك بالمتابعة مع طبيب المسالك.') },
+  { t: c.noteOpen ? 'notebox' : 'note', k: 4, act: 14, wait: 'note', exact: true, chip: CONCERN_NOTE_D, n: c.noteOpen ? L('Tap the ready example: his mother writes that he is fine now.', 'اضغطي المثال الجاهز: الأم تكتب أنه ارتاح.') : L('Now he feels better. Tap here to write how he is.', 'الآن تحسّن يوسف. اضغطي هنا لتكتبي كيف حاله.') },
+  { t: 'result', k: 4, top: true, n: !c.concern ? L('It saved your note. The alert we expected here did not appear: please tell us, so we can check it.', 'حفظ ملاحظتك. التنبيه المتوقع هنا لم يظهر: من فضلك أخبرنا لنراجعه.') : L('This is the moment that matters: feeling better is not the same as treated. By the culture report itself, the bacteria resist the antibiotic he was given for his sinuses, so it reminds you to follow up with the urologist.', 'هذه هي اللحظة المهمة: الشعور بالتحسن ليس معناه أن الأمر عولج. فحسب تقرير المزرعة نفسه، البكتيريا مقاومة للمضاد الحيوي الذي أخذه للجيوب الأنفية، لذلك يذكّرك بالمتابعة مع طبيب المسالك.') },
   { t: 'doctor', k: 5, n: L('All of it, papers and your notes, is gathered here for his doctor with its evidence. The doctor decides.', 'كل ذلك، الأوراق وملاحظاتك، اجتمع هنا أمام طبيبه مع دليله، والقرار للطبيب.') },
 ];
 const LAST = 14;
@@ -677,6 +677,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
       <div className="coach-spot" style={{ top: box.top - pad, left: box.left - pad, width: box.width + pad * 2, height: box.height + pad * 2 }} />
       <div ref={bubble} className={`coach-bubble ${below ? 'below' : 'above'}`} style={{ top: Math.max(8, top), left, width: w }} role="dialog" aria-label={L('Guide', 'دليل')}>
         <i className="coach-arrow" style={{ left: arrowX - 8 }} />
+        {ctx.wrong && <div className="coach-t" style={{ color: '#FFD166', marginBottom: 6 }}>{ctx.wrong === 'doc' ? L('That was not the marked paper. It is saved in his file, but this step needs the marked one.', 'هذه ليست الورقة المميّزة. حُفظت في ملفه، لكن هذه الخطوة تحتاج الورقة المميّزة.') : L('For this step, please use the ready example, so the story can continue.', 'في هذه الخطوة استخدمي المثال الجاهز، حتى تكتمل القصة.')}</div>}
         <div className="coach-t">{cur.n}</div>
         <div className="coach-b">
           <span className="coach-n">{L(`Step ${cur.k} of 5`, `الخطوة ${cur.k} من 5`)}</span>
@@ -688,7 +689,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge, onGuide, onGuideStart }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -705,12 +706,17 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const noted = userRuns.some((r) => trigOf(r)?.kind === 'observation');
   const [replay, setReplay] = useState(null);
   // the 5-step guide: shown once on a first visit, and again from “How does it work?”
-  const coach = replay != null ? replay : tourOff ? -1 : !uploaded ? 0 : 1;
+  // a first visit starts the guide only on an untouched file; otherwise it starts from its button, on a fresh file
+  const coach = replay != null ? replay : tourOff || userRuns.length ? -1 : 0;
+  const [wrong, setWrong] = useState(null); // the paper or note that arrived is not the one this step asks for
   // what the last uploaded paper was, from its content (a typed fallback carries no file name)
   const lastDoc = useMemo(() => { for (let i = userRuns.length - 1; i >= 0; i -= 1) { const e = evById.get(userRuns[i].data.trigger); if (['document', 'prescription', 'lab_result'].includes(e?.kind)) return JSON.stringify(e.data || {}); } return ''; }, [userRuns, evById]);
-  const coachCtx = { aug: /amoxicillin|augmentin/i.test(lastDoc), neuro: /depakine/i.test(lastDoc) && /tegretol|carbamazepine/i.test(lastDoc), culture: /culture/i.test(lastDoc), ent: /sinusitis/i.test(lastDoc) && /azithromycin/i.test(lastDoc), noteOpen };
+  // what the last step actually produced: the bubble after it describes the real result, never an assumed one
+  const lastTypes = useMemo(() => { const r = userRuns[userRuns.length - 1]; return new Set((r?.data.findings || []).map((f) => m.findings[f]?.latest.data.type).filter(Boolean)); }, [userRuns, m]);
+  const coachCtx = { aug: lastTypes.has('allergy_conflict'), neuro: /depakine/i.test(lastDoc) && /tegretol|carbamazepine/i.test(lastDoc), culture: /culture/i.test(lastDoc), ent: /sinusitis/i.test(m.acute?.title || '') && /azithromycin/i.test(lastDoc), concern: lastTypes.has('open_concern'), wrong, noteOpen };
   useEffect(() => { tourPick.set(coach >= 0 ? COACH(coachCtx)[coach]?.pick || null : null); }, [coach]); // eslint-disable-line react-hooks/exhaustive-deps
-  const stopCoach = () => { setReplay(null); endTour(); };
+  const stopCoach = () => { setReplay(null); setWrong(null); endTour(); };
+  useEffect(() => { onGuide?.(coach >= 0); }, [coach >= 0]); // eslint-disable-line react-hooks/exhaustive-deps
   // replaying the guide: doing a step moves on to the next one (upload → note → what we understood)
   const runCount = useRef(userRuns.length);
   useEffect(() => {
@@ -719,8 +725,16 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
     const last = trigOf(userRuns[userRuns.length - 1]);
     runCount.current = userRuns.length;
     const doc = ['document', 'prescription', 'lab_result'].includes(last?.kind);
-    const w = COACH(coachCtx)[coach]?.wait;
-    if ((w === 'doc' && doc) || (w === 'note' && last?.kind === 'observation')) setReplay(coach + 1);
+    const st = COACH(coachCtx)[coach];
+    // a step moves on only with the paper or the note it asks for; anything else is kept, and the bubble says so
+    const norm = (x) => String(x || '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim();
+    if (st?.wait === 'doc' && doc) {
+      const name = last.data.file_name || '';
+      if (!st.expect || !name || st.expect.includes(name)) { setWrong(null); setReplay(coach + 1); } else setWrong('doc');
+    }
+    if (st?.wait === 'note' && last?.kind === 'observation') {
+      if (!st.exact || norm(last.data.text) === norm(st.chip())) { setWrong(null); setReplay(coach + 1); } else setWrong('note');
+    }
   }, [userRuns.length, coach]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowRef = useRef(null);
   const ids = useMemo(() => byId(m), [m]);
@@ -764,7 +778,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
         </div>
-        <button className="ph-how" onClick={() => { runCount.current = userRuns.length; setReplay(0); }}>
+        <button className="ph-how" disabled={busy} onClick={async () => { const ok = await onGuideStart?.(); if (ok === false) return; runCount.current = 0; setWrong(null); setReplay(0); }}>
           <i className="ph-play" aria-hidden="true">▶</i>
           <span><b>{L('Tap here: Quick step-by-step tour of HealthBridge', 'اضغط هنا: جولة سريعة تشرح التطبيق خطوة بخطوة')}</b><small>{L('5 practical steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
           <i className="ph-go" aria-hidden="true">{L('→', '←')}</i>
