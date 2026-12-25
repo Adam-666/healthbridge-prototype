@@ -762,7 +762,9 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
     noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     // typed in front of the user, but a long example never takes more than about two and a half seconds
     const per = Math.max(12, Math.min(45, 2500 / text.length));
-    for (let i = 1; i <= text.length; i += 1) { setNote(text.slice(0, i)); await new Promise((r) => setTimeout(r, per)); }
+    // drawn straight into the box: re-rendering the whole screen for every letter froze the guide on a long note
+    for (let i = 1; i <= text.length; i += 1) { if (noteRef.current) noteRef.current.value = text.slice(0, i); await new Promise((r) => setTimeout(r, per)); }
+    setNote(text);
     await new Promise((r) => setTimeout(r, 700));
     onSendNote(text); setNote(''); setNoteOpen(false);
   }
