@@ -255,20 +255,7 @@ export default function Workspace({ session, onChange, onReset }) {
       setUpload({ preset: file });
     } catch (e) { setError(e.message); }
   }
-  // the whole story in one go: every paper in order, then the doctor screen shows everything found
-  const [storyRun, setStoryRun] = useState(null);
   const [more, setMore] = useState(false); // phones: secondary header buttons live under “More”
-  async function fullStory() {
-    if (busy || storyRun) return;
-    const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
-    const steps = [() => typed('er-discharge-youssef.jpg'), () => typed('peds-visit-youssef.jpg'), () => typed('rx-neuro2-youssef.jpg'), () => G.rx.input, () => G.lab.input];
-    try {
-      await startFresh();
-      for (let i = 0; i < steps.length; i += 1) { setStoryRun(i + 1); await submit(steps[i]()); }
-    } catch (e) { setError(e.message); }
-    finally { setStoryRun(null); }
-    onChange({ ...ref.current, view: 'agent', role: 'clinician' }); // the current session, not the one this click started from
-  }
   // the open-concern story up to the moment the family says he is better (that note is typed in front of the judge)
   async function prepConcern(withGone) {
     const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
@@ -336,7 +323,7 @@ export default function Workspace({ session, onChange, onReset }) {
         {view === 'home' ? (
           <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
-            onGuide={(v) => { tourOn.set(v); setGuideOn(Boolean(v)); if (v) setHelp(null); }} onGuideStart={async () => { if (busy) return false; try { await startFresh(); return true; } catch (e) { setError(e.message); return false; } }} onTrySample={trySample} onTryNote={tryNote} onTryConcern={tryConcern} onTryConcernDoc={tryConcernDoc} onFullStory={fullStory} storyRun={storyRun} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
+            onGuide={(v) => { tourOn.set(v); setGuideOn(Boolean(v)); if (v) setHelp(null); }} onGuideStart={async () => { if (busy) return false; try { await startFresh(); return true; } catch (e) { setError(e.message); return false; } }} onTrySample={trySample} onTryNote={tryNote} onTryConcern={tryConcern} onTryConcernDoc={tryConcernDoc} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by }); }} /></Safe>
         ) : (<>
         <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>

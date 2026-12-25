@@ -340,7 +340,7 @@ function wowOf(lr, m) {
   return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || x[0] === 'w5' || out.findIndex((y) => y[0] === x[0]) === k);
 }
 
-function NowPanel({ live, lastRun, m, error, onRetry, storyRun }) {
+function NowPanel({ live, lastRun, m, error, onRetry }) {
   // a visible clock, so a slow free AI service never looks like a frozen screen
   const [secs, setSecs] = useState(0);
   const running = Boolean(live?.running);
@@ -361,8 +361,7 @@ function NowPanel({ live, lastRun, m, error, onRetry, storyRun }) {
   return (
     <section className={`ph-now${live ? ' working' : ''}`} aria-live="polite">
       <h2>🔍 {live ? L('HealthBridge is thinking…', 'HealthBridge يفكّر الآن…') : L('What HealthBridge just did', 'ماذا فعل HealthBridge')}</h2>
-      {running && storyRun && <div className="ph-wait">📚 {L(`Adding paper ${storyRun} of 5 to Youssef’s file and comparing it with everything before it…`, `يضيف الورقة ${storyRun} من 5 إلى ملف يوسف ويقارنها بكل ما قبلها…`)}</div>}
-      {running && !storyRun && secs >= 6 && <div className="ph-wait">⏱ {secs}s · {secs < 20 ? L('Reading his file and the official sources…', 'يقرأ ملفه والمصادر الرسمية…') : L('The free AI service is busy right now; HealthBridge keeps trying, then falls back to its safety rules (up to about a minute).', 'خدمة الذكاء الاصطناعي المجانية مزدحمة الآن؛ يواصل HealthBridge المحاولة ثم يعتمد قواعد السلامة إن لزم (حتى دقيقة تقريباً).')}</div>}
+      {running && secs >= 6 && <div className="ph-wait">⏱ {secs}s · {secs < 20 ? L('Reading his file and the official sources…', 'يقرأ ملفه والمصادر الرسمية…') : L('The free AI service is busy right now; HealthBridge keeps trying, then falls back to its safety rules (up to about a minute).', 'خدمة الذكاء الاصطناعي المجانية مزدحمة الآن؛ يواصل HealthBridge المحاولة ثم يعتمد قواعد السلامة إن لزم (حتى دقيقة تقريباً).')}</div>}
       <div className="ph-stages">
         {STAGES.map(([en, ar], i) => (
           <span key={i} className={i < st ? 'done' : i === st ? 'on' : ''}>{i < st ? '✓' : i === st ? <span className="ph-dot" /> : '○'} {L(en, ar)}</span>
@@ -568,7 +567,7 @@ const TOUR = () => [
     { k: 'out', a: 'lang', t: L('العربية', 'English'), d: L('The whole app in Arabic', 'التطبيق كله بالإنجليزية') },
   ]],
 ];
-function TryPanel({ busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir, onFullStory, storyRun }) {
+function TryPanel({ busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir }) {
   const [tab, setTab] = useState('1');
   const stages = TOUR();
   const out = { doctor: onShowDoctor, note: onDoctor, card: onEmergency, fhir: onFhir, lang: () => setLang(isAr() ? 'en' : 'ar') };
@@ -578,7 +577,6 @@ function TryPanel({ busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc,
     <section className="ph-card ph-try">
       <h2 style={{ margin: 0 }}>🧭 {L('Judges’ tour: every capability, one tap each', 'جولة المحكّم: كل قدرة بنقرة واحدة')}</h2>
       <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows. Notes are typed in the notes box in front of you.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط. والملاحظات تُكتب أمامك في مربع الملاحظات.')}</p>
-      <button className="ph-try-item story" style={{ width: '100%', marginBottom: 6 }} disabled={busy || Boolean(storyRun)} onClick={onFullStory}><b>▶ {L('Youssef’s whole story', 'قصة يوسف كاملة')}</b><small>{storyRun ? L(`Adding paper ${storyRun} of 5…`, `يضيف الورقة ${storyRun} من 5…`) : L('Adds the 5 papers in order, then opens the doctor screen with everything found', 'يضيف الأوراق الخمس بالترتيب، ثم يفتح شاشة الطبيب بكل ما اكتُشف')}</small></button>
       <div className="ph-try-tabs" role="tablist">
         {stages.map(([id, head]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{id} · {head}</button>)}
       </div>
@@ -618,7 +616,7 @@ function InstallHint() {
 }
 
 // the result panel re-renders only when its own inputs change, not while a note is being typed
-const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error && a.storyRun === b.storyRun);
+const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error);
 
 // Spotlight guide: a light dimming with a lit frame around the button, and a bubble whose arrow points at it.
 // No library: targets carry data-tour; the bubble is placed from getBoundingClientRect on every animation frame
@@ -694,7 +692,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, onFullStory, storyRun, judge, onJudge, onGuide, onGuideStart }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, judge, onJudge, onGuide, onGuideStart }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -792,7 +790,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </button>
       </div>
 
-      {judge && <TryPanel busy={busy} onFullStory={onFullStory} storyRun={storyRun} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
+      {judge && <TryPanel busy={busy} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       <InstallHint />
       {/* 2 · add */}
@@ -812,7 +810,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       {/* 3 · now */}
-      <div ref={nowRef} data-tour="result"><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} storyRun={storyRun} /></Safe></div>
+      <div ref={nowRef} data-tour="result"><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></Safe></div>
 
       {/* open questions from the agent */}
       {tasks.map((n) => (
