@@ -86,8 +86,9 @@ export const SAMPLES = [
   { group: 'story', file: 'rx-neuro2-youssef.jpg', name: 'Second-opinion neurology prescription (7 Dec)', note: 'Another neurologist · synthetic', type: 'prescription' },
   { group: 'story', file: 'er-discharge-youssef.jpg', name: 'Emergency discharge summary (26 Nov)', note: 'Another hospital · synthetic', type: 'other' },
   { group: 'story', file: 'peds-visit-youssef.jpg', name: 'Paediatric clinic visit note (4 Dec)', note: 'Another doctor · synthetic', type: 'other' },
-  { group: 'story', file: 'lab-urine-youssef.jpg', name: 'Youssef’s urine test (3 Dec)', note: 'Raised pus cells · synthetic', type: 'lab_report' },
+  { group: 'story', file: 'lab-urine-youssef.jpg', name: 'Youssef’s urine test (2 Dec)', note: 'Raised pus cells · synthetic', type: 'lab_report' },
+  { group: 'story', file: 'lab-culture-youssef.jpg', name: 'Urine culture & sensitivity (5 Dec)', note: 'E. coli · synthetic', type: 'lab_report' },
   { group: 'story', file: 'rx-ent-youssef.jpg', name: 'ENT prescription for sinusitis (6 Dec)', note: 'Another doctor · synthetic', type: 'prescription' },
-  { group: 'story', file: 'uro-visit-youssef.jpg', name: 'Urology visit about the urine test (9 Dec)', note: 'The family follows up · synthetic', type: 'other' },
+  { group: 'story', file: 'uro-visit-youssef.jpg', name: 'Urologist’s prescription after the culture (9 Dec)', note: 'The family follows up · synthetic', type: 'prescription' },
   { group: 'story', file: 'xray-chest-youssef.jpg', name: 'Youssef’s chest X-ray report', note: 'Fever and cough · synthetic', type: 'imaging_report' },
 ];

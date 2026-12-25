@@ -48,15 +48,22 @@ const NEURO2_TYPED = { document_type: 'prescription', patient: PT, document_date
   follow_up: [{ as_written: 'Review in 4 weeks', type: 'visit', target: 'neurology', within: '4 weeks', within_days: 28 }], lab_tests: [], imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
 // The open-concern story: a urine test, an ENT prescription for another reason, then a doctor's review of the urine result
 const LT = (test, value, unit, range, low, high, flag = '') => ({ test, value_text: value, value: Number.isFinite(Number(value)) ? Number(value) : null, unit, range_text: range, range_low: low, range_high: high, flag_on_report: flag });
-const URINE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '03 Dec 2026', issuer: 'Demo Laboratory', department: 'Laboratory', medicines_section: '', medicines: [], follow_up: [],
+const URINE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '02 Dec 2026', issuer: 'Demo Laboratory', department: 'Laboratory', medicines_section: '', medicines: [],
+  follow_up: [{ as_written: 'Urine culture and sensitivity recommended', type: 'test', target: 'urine culture', within: '', within_days: null }],
   lab_tests: [LT('Pus cells (urine microscopy)', '18', '/HPF', '0 - 5', 0, 5, 'H'), LT('Red blood cells (urine)', '1', '/HPF', '0 - 3', 0, 3), LT('Nitrite (urine dipstick)', 'Negative', '', 'Negative', null, null)],
   imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const CULTURE_TYPED = { document_type: 'lab_report', patient: PT, document_date: '05 Dec 2026', issuer: 'Demo Laboratory', department: 'Microbiology', medicines_section: '', medicines: [], follow_up: [],
+  lab_tests: [LT('Urine culture', 'E. coli > 100,000 CFU/mL', '', '', null, null)],
+  sensitivity: [{ antibiotic: 'Nitrofurantoin', result: 'S' }, { antibiotic: 'Cefixime', result: 'S' }, { antibiotic: 'Ampicillin', result: 'R' }, { antibiotic: 'Azithromycin', result: 'R' }],
+  imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
 const ENT_TYPED = { document_type: 'prescription', patient: PT, document_date: '06 Dec 2026', issuer: 'Demo ENT Clinic', department: 'ENT', medicines_section: 'Rx',
-  medicines: [{ ...M('Azithromycin 200 mg/5 mL suspension', '5 mL', 'once daily', 'azithromycin', 'macrolide'), duration: '3 days' }, M('Paracetamol 250 mg/5 mL syrup', '5 mL', 'every 6 hours if pain or fever', 'paracetamol', 'analgesic'), M('Saline nasal drops', '2 drops each nostril', 'as needed', '', '')], follow_up: [], lab_tests: [], imaging: null, allergies_listed: ['Penicillin'], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const URO_TYPED = { document_type: 'other', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo Urology Clinic', department: 'Paediatric Urology', medicines_section: '', medicines: [],
-  follow_up: [{ as_written: 'Urine culture requested today', type: 'test', target: 'urine culture', within: '', within_days: null }, { as_written: 'Repeat urinalysis after the culture result', type: 'test', target: 'urinalysis', within: '', within_days: null }],
-  lab_tests: [], imaging: null, allergies_listed: [], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
-const TYPED_DOCS = { 'rx-neuro2-youssef.jpg': NEURO2_TYPED, 'er-discharge-youssef.jpg': ER_TYPED, 'peds-visit-youssef.jpg': PEDS_TYPED, 'lab-urine-youssef.jpg': URINE_TYPED, 'rx-ent-youssef.jpg': ENT_TYPED, 'uro-visit-youssef.jpg': URO_TYPED };
+  medicines: [{ ...M('Azithromycin 200 mg/5 mL suspension', '5 mL', 'once daily', 'azithromycin', 'macrolide'), duration: '3 days' }, M('Voltaren 12.5 mg suppository', '1 suppository', 'if pain, up to twice daily', 'diclofenac', 'nsaid'), M('Saline nasal drops', '2 drops each nostril', 'as needed', '', '')],
+  follow_up: [], lab_tests: [], imaging: null, allergies_listed: ['Penicillin'], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const URO_TYPED = { document_type: 'prescription', patient: PT, document_date: '09 Dec 2026', issuer: 'Demo Urology Clinic', department: 'Paediatric Urology', medicines_section: 'Rx',
+  medicines: [{ ...M('Nitrofurantoin 25 mg/5 mL suspension', '7.5 mL', 'four times daily', 'nitrofurantoin', 'nitrofuran'), duration: '7 days' }],
+  follow_up: [{ as_written: 'Repeat urinalysis after the course', type: 'test', target: 'urinalysis', within: '', within_days: null }],
+  lab_tests: [], imaging: null, allergies_listed: ['Penicillin'], no_allergies_stated: false, unreadable_parts: '', text_addressed_to_ai: '' };
+const TYPED_DOCS = { 'rx-neuro2-youssef.jpg': NEURO2_TYPED, 'er-discharge-youssef.jpg': ER_TYPED, 'peds-visit-youssef.jpg': PEDS_TYPED, 'lab-urine-youssef.jpg': URINE_TYPED, 'lab-culture-youssef.jpg': CULTURE_TYPED, 'rx-ent-youssef.jpg': ENT_TYPED, 'uro-visit-youssef.jpg': URO_TYPED };
 // The typed version of the synthetic chest X-ray sample, used only when the AI reader is busy
 const XRAY_TYPED = { document_type: 'imaging_report', date: '2026-12-09', patient: { name: 'Youssef Al-Rashid', age: '7 years', sex: 'Male' }, medicines: [], lab_tests: [], no_allergies_stated: false, unreadable_parts: '',
   imaging: { modality: 'Chest X-ray, PA view', body_part: 'Chest', findings: 'Both lungs are clear. No focal consolidation. No pleural effusion. No pneumothorax. Heart size is normal.', impression: 'Normal chest X-ray. No radiological sign of pneumonia.' } };
@@ -264,10 +271,11 @@ export default function Workspace({ session, onChange, onReset }) {
     const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
     const note = (text, t) => ({ kind: 'observation', layer: 'observation', t: t || addMinutes(storyNow(ref.current.log), 10), provenance: { source: 'parent', label: 'Parent observation log', chain: ['Parent'] }, data: { text } });
     await startFresh();
-    await submit(note(L('Youssef has burning when he passes urine. His doctor asked for a urine test.', 'يوسف عنده حرقان عند التبول، وطلب الطبيب تحليل بول.'), '2026-12-02T18:00'));
+    await submit(note(L('Youssef has burning when he passes urine. We saw the urologist and he asked for a urine test.', 'يوسف عنده حرقان عند التبول. ذهبنا لطبيب المسالك وطلب تحليل بول.'), '2026-12-01T18:00'));
     await submit(typed('lab-urine-youssef.jpg'));
+    await submit(typed('lab-culture-youssef.jpg'));
     await submit(typed('rx-ent-youssef.jpg'));
-    if (withGone) await submit(note(L('His sinuses are better, and he no longer complains of burning when he passes urine.', 'الجيوب الأنفية تحسنت، ولم يعد يشتكي من حرقان البول.')));
+    if (withGone) await submit(note(L('His sinuses are better and he no longer has burning when he passes urine, so we did not go back to the urologist.', 'الجيوب الأنفية تحسنت ولم يعد يشتكي من حرقان البول، فلم نرجع لطبيب المسالك.')));
   }
   async function tryConcern() { if (busy) return; try { await prepConcern(false); } catch (e) { setError(e.message); throw e; } }
   async function tryConcernDoc() { if (busy) return; try { await prepConcern(true); setUpload({ preset: 'uro-visit-youssef.jpg' }); } catch (e) { setError(e.message); } }
