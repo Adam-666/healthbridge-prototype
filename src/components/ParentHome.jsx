@@ -567,11 +567,11 @@ const TOUR = () => [
     { k: 'out', a: 'lang', t: L('العربية', 'English'), d: L('The whole app in Arabic', 'التطبيق كله بالإنجليزية') },
   ]],
 ];
-function TryPanel({ busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir }) {
+function TryPanel({ busy, onAny, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir }) {
   const [tab, setTab] = useState('1');
   const stages = TOUR();
   const out = { doctor: onShowDoctor, note: onDoctor, card: onEmergency, fhir: onFhir, lang: () => setLang(isAr() ? 'en' : 'ar') };
-  const run = (x) => (x.k === 'doc' ? onTrySample?.(x.a) : x.k === 'note' ? onTryNote?.(x.a) : x.k === 'concern' ? onTryConcern?.(x.a) : x.k === 'concernDoc' ? onTryConcernDoc?.() : out[x.a]?.());
+  const run = (x) => (onAny?.(), x.k === 'doc' ? onTrySample?.(x.a) : x.k === 'note' ? onTryNote?.(x.a) : x.k === 'concern' ? onTryConcern?.(x.a) : x.k === 'concernDoc' ? onTryConcernDoc?.() : out[x.a]?.());
   const cur = stages.find((st) => st[0] === tab) || stages[0];
   return (
     <section className="ph-card ph-try">
@@ -712,7 +712,10 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   // a first visit starts the guide only on an untouched file; otherwise it starts from its button, on a fresh file
   const coach = replay != null ? replay : -1;
   // a first visit on an untouched file starts the guide by itself (held as a step, so the first upload does not end it)
-  useEffect(() => { if (replay == null && !tourOff && userRuns.length === 0) setReplay(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // (not in the judges' tour: there the tiles run with the full AI, and a hidden guide would switch them to fast mode)
+  useEffect(() => { if (replay == null && !tourOff && !judge && userRuns.length === 0) setReplay(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // switching to the judges' tour, or tapping one of its tiles, ends the guide, so every tile uses the full AI
+  useEffect(() => { if (judge && replay != null) { setReplay(null); setWrong(null); } }, [judge]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState(null); // the paper or note that arrived is not the one this step asks for
   // what the last uploaded paper was, from its content (a typed fallback carries no file name)
   const lastDoc = useMemo(() => { for (let i = userRuns.length - 1; i >= 0; i -= 1) { const e = evById.get(userRuns[i].data.trigger); if (['document', 'prescription', 'lab_result'].includes(e?.kind)) return JSON.stringify(e.data || {}); } return ''; }, [userRuns, evById]);
@@ -794,7 +797,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         </button>
       </div>
 
-      {judge && <TryPanel busy={busy} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
+      {judge && <TryPanel busy={busy} onAny={() => { onGuide?.(false); if (replay != null) { setReplay(null); setWrong(null); } }} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       <InstallHint />
       {/* 2 · add */}
