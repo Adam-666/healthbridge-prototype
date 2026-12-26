@@ -26,6 +26,7 @@ function briefOf(f, m, ids) {
       bullets: d.lab ? [L(d.statement, `${d.test} = ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''})، ولم نجد نتيجة ${d.test} بعدها في السجلات المتاحة.`), L(d.reason, 'وُثّقت نتيجة غير طبيعية، ولم نجد توثيقاً لتحليل متابعة في السجلات المتاحة لنا؛ وهذا لا يعني أن المتابعة لم تحدث.')]
         : [L(d.statement, `أوصى ${d.where || 'مستند'} في ${dateL(d.rec_from)}: «${d.recommendation}»، ولم نجد ما يطابقها في السجلات المتاحة بعد ذلك (الموعد المتوقع نحو ${dateL(d.rec_due)}).`), L(d.reason, 'لم نجد توثيقاً للمتابعة. هذا لا يعني أنها لم تحدث؛ ربما لم يُرفع تقريرها.')],
       review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
+      extra: d.family_note ? L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”${d.snooze_until ? ` (reminders paused until ${dateL(d.snooze_until)})` : ''}.`, `تحديث الأهل، ${dateL(d.family_t)}: «${d.family_note}»${d.snooze_until ? ` (التذكير متوقف حتى ${dateL(d.snooze_until)})` : ''}.`) : null,
     };
   }
   if (d.type === 'pending_review') {
@@ -36,6 +37,7 @@ function briefOf(f, m, ids) {
         d.first && L(`${d.first.test}: ${d.first.value} ${d.first.unit} · ${dateL(d.first.t)} (report range ${d.first.low ?? ''}–${d.first.high ?? ''}).`, `${d.first.test}: ${d.first.value} ${d.first.unit} · ${dateL(d.first.t)} (مدى التقرير ${d.first.low ?? ''}–${d.first.high ?? ''}).`),
         d.lab && L(`${res(d.lab)}.`, `${res(d.lab)}.`),
         d.resistant?.length && L(`Culture report: resistant to ${d.resistant.join(', ')}, prescribed since.`, `تقرير المزرعة: مقاومة لـ ${d.resistant.join('، ')}، الموصوف بعدها.`),
+d.family_note && L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”${d.snooze_until ? ` (reminders paused until ${dateL(d.snooze_until)})` : ''}.`, `تحديث الأهل، ${dateL(d.family_t)}: «${d.family_note}»${d.snooze_until ? ` (التذكير متوقف حتى ${dateL(d.snooze_until)})` : ''}.`),
         /^Updated/.test(d.status) ? L(d.reason, d.reason) : L('No clinical review of this result was found in the available records yet.', 'لم نجد مراجعة طبية لهذه النتيجة في السجلات المتاحة بعد.'),
       ].filter(Boolean),
       review: L('Whether the result was reviewed and treated, or needs urology review.', 'هل رُوجعت النتيجة وعولجت، أم تحتاج مراجعة المسالك.'),
@@ -51,6 +53,7 @@ function briefOf(f, m, ids) {
         d.resistant?.length && L(`Culture report: resistant to ${d.resistant.join(', ')}, which was prescribed since for another reason (sinusitis).`, `تقرير المزرعة: مقاومة لـ ${d.resistant.join('، ')}، الموصوف بعدها لسبب آخر (الجيوب الأنفية).`),
         d.relievers?.length && L(`Also prescribed since: ${d.relievers.join(', ')} (a pain reliever can mask urinary symptoms).`, `وُصف بعدها أيضاً: ${d.relievers.join('، ')} (المسكّن قد يُخفي أعراض البول).`),
         d.gone_text && L(`Parent note, ${dateL(d.gone_t)}: “${d.gone_text}”.`, `ملاحظة الأهل، ${dateL(d.gone_t)}: «${d.gone_text}».`),
+d.family_note && L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”${d.snooze_until ? ` (reminders paused until ${dateL(d.snooze_until)})` : ''}.`, `تحديث الأهل، ${dateL(d.family_t)}: «${d.family_note}»${d.snooze_until ? ` (التذكير متوقف حتى ${dateL(d.snooze_until)})` : ''}.`),
         /^Updated/.test(d.status) ? L(d.reason, d.reason) : L('No clinical review of this result was found in the available records.', 'لم نجد مراجعة طبية لهذه النتيجة في السجلات المتاحة.'),
       ].filter(Boolean),
       review: L('Whether the result has been treated, or needs urology review and treatment guided by the culture.', 'هل عولجت النتيجة، أم تحتاج مراجعة المسالك وعلاجاً حسب المزرعة.'),
@@ -254,7 +257,7 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
         {(() => { const item = ({ f, st }, i) => { const b = briefOf(f, m, ids); return (
           <div key={f.id} className="bitem">
             <div className="bt">{i + 1}. <span className="ktag ai">{L('Suggestion', 'استنتاج')}</span> {b.title} <span className="dst">{plainStatus(st)}</span>{connectedAcrossTime(f, ids) && <span className="wowtag">✨ {L('Connected across time', 'ربط عبر الزمن')}</span>}</div>
-            <ul>{b.bullets.map((x, k) => <li key={k}>{x}</li>)}<li><b>{L('Review: ', 'للمراجعة: ')}</b>{b.review}</li></ul>
+            <ul>{b.bullets.map((x, k) => <li key={k}>{x}</li>)}{b.extra && <li>{b.extra}</li>}<li><b>{L('Review: ', 'للمراجعة: ')}</b>{b.review}</li></ul>
             {OPEN(st) && <Decide f={f} busy={busy} onReview={onReview} />}
           </div>
         ); };
@@ -310,6 +313,9 @@ export default function DoctorScreen({ s, m, run, live, busy, onReview, onWhy, o
           ))}
           {m.records.filter((e) => e.kind === 'imaging').map((e) => <div key={e.id}><b>{titleOf(e)}</b> · {dateL(e.t)}<div className="evq" dir="auto">{L('Impression:', 'الخلاصة:')} “{e.data.impression || e.data.findings}”</div></div>)}
         </section>
+        {(m.resolvedEpisodes || []).length > 0 && <section className="dcard wide"><div className="dbox">{L('Illnesses closed on recovery (per the family)', 'حالات أُغلقت بعد التعافي (بحسب الأهل)')}</div>
+          {[...m.resolvedEpisodes].reverse().map((e) => <div key={e.id} className="dnote"><span className="muted">{dateL(e.data.since)} → {dateL(e.t)}</span> <span dir="auto">{(e.data.symptoms || []).join(', ')} · {L('a doctor saw him; nothing pending', 'رآه طبيب؛ لا شيء معلّق')} · “{e.data.quote}”</span></div>)}
+        </section>}
         <section className="dcard wide"><div className="dbox">{L('Parent notes', 'ملاحظات الأهل')}</div>
           {[...m.observations].reverse().slice(0, 6).map((o) => <div key={o.id} className="dnote"><span className="muted">{dateL(o.t)}</span> <span dir="auto">“{noteText(o)}”</span></div>)}
         </section>

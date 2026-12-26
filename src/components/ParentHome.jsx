@@ -38,6 +38,16 @@ export function worryChip(status) {
 
 export function byId(m) { return Object.fromEntries(m.events.map((e) => [e.id, e])); }
 
+// “Update” on one open item: the family tells what happened; the model reads it, the code decides (nothing is deleted)
+export function UpdateButton({ onItem, fid, text, light }) {
+  if (!onItem) return null;
+  return (<span className={`ph-upd${light ? ' light' : ''}`}>
+    <button type="button" onClick={() => onItem(fid, text)}>{L('Update', 'تحديث')}</button>
+    <small>{L('Tell us what happened: seen by a doctor, an appointment, or he is better', 'أخبرونا بما حدث: راجعه طبيب، أو عندكم موعد، أو تحسّن')}</small>
+  </span>);
+}
+const famNote = (d) => (d.family_note ? L(`Your last update (${dateL(d.family_t)}): “${d.family_note}”${d.snooze_until ? ` · reminders paused until ${dateL(d.snooze_until)}` : ''}`, `آخر تحديث منكم (${dateL(d.family_t)}): «${d.family_note}»${d.snooze_until ? ` · أوقفنا التذكير حتى ${dateL(d.snooze_until)}` : ''}`) : null);
+
 // The plain card for one open finding: headline, one sentence, and where it came from.
 export function cardFor(f, m, ids) {
   const d = f.latest.data;
@@ -50,24 +60,25 @@ export function cardFor(f, m, ids) {
   const where = allergy ? (fromHospital ? L(`his ${year} hospital report`, `تقرير المستشفى لعام ${year}`) : L('his record', 'سجلّه')) : L('his record', 'سجلّه');
   switch (d.type) {
     case 'follow_up_missing':
+      if (/family says/.test(d.status)) return { kind: 'watch', calm: true, title: d.test ? L(`Recorded what you told us about ${d.test}`, `سجّلنا ما أخبرتمونا به عن تحليل ${d.test}`) : L('Recorded what you told us about the follow-up', 'سجّلنا ما أخبرتمونا به عن المتابعة'), body: L('It left the reminder list and stays on his doctor’s list until the doctor confirms it.', 'خرج من قائمة التذكير، ويبقى في قائمة طبيبه حتى يؤكده.'), note: famNote(d), source: L('Your update · for his doctor to confirm', 'تحديثكم · لتأكيد الطبيب') };
       if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: L('The follow-up arrived: waiting for his doctor to confirm', 'وصلت المتابعة: ننتظر تأكيد الطبيب'), body: L('A newer record is now in his file. The alert stays on his doctor’s list until the doctor confirms it.', 'صار في ملفه سجل أحدث. ويبقى التنبيه في قائمة الطبيب حتى يؤكده.'), source: L('Follow-up check · his file', 'فحص المتابعة · ملفه') };
       return {
         kind: 'watch', calm: true,
         title: d.test ? L(`A test to ask about: ${d.test}`, `تحليل اسألوا عنه: ${d.test}`) : L('A follow-up to ask about', 'متابعة اسألوا عنها'),
         body: d.test ? L(`His last ${d.test} result was outside the normal range, and we did not find a later ${d.test} in his file. Ask his doctor whether it should be repeated. If it was already done, upload the result.`, `آخر نتيجة لتحليل ${d.test} كانت خارج المعدل الطبيعي، ولم نجد تحليلاً بعدها في ملفه. اسألوا طبيبه: هل يحتاج إلى إعادته؟ وإن كنتم أعدتموه فارفعوا النتيجة.`)
           : L(`A report recommended: “${d.recommendation}”. We did not find it done in his file. If it happened, upload the report; if not, ask his doctor.`, `أوصى تقرير سابق بـ: «${d.recommendation}». لم نجد ما يدل على تنفيذها في ملفه. إن تمت فارفعوا التقرير، وإن لم تتم فاسألوا طبيبه.`),
-        source: L('Follow-up check · his file', 'فحص المتابعة · ملفه'),
+        source: L('Follow-up check · his file', 'فحص المتابعة · ملفه'), note: famNote(d),
       };
     case 'pending_review': {
       const what = d.lab?.culture ? L('urine culture', 'مزرعة البول') : L('urine test', 'تحليل البول');
       if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true,
         title: /family says/.test(d.status) ? L(`Reviewed, as you told us: his ${what}`, `راجعها الطبيب كما أخبرتمونا: ${what}`) : L(`A doctor’s record about his ${what} is now in his file`, `أصبح في ملفه سجل طبيب عن ${what}`),
-        body: L('It stays on his doctor’s list until the doctor confirms it.', 'يبقى في قائمة طبيبه حتى يؤكده الطبيب.'), source: L('Still open · for his doctor to confirm', 'مفتوح · لتأكيد الطبيب') };
+        body: L('It stays on his doctor’s list until the doctor confirms it.', 'يبقى في قائمة طبيبه حتى يؤكده الطبيب.'), note: famNote(d), source: L('Still open · for his doctor to confirm', 'مفتوح · لتأكيد الطبيب') };
       return { kind: 'watch', calm: true,
         title: L(`Waiting for a doctor’s review: his ${what}`, `بانتظار مراجعة الطبيب: ${what}`),
         body: L(`${d.lab?.culture ? `His urine culture on ${dateL(d.lab?.t)} grew bacteria` : `His urine test on ${dateL(d.lab?.t)} was outside the range on its report`}${d.first ? `, with raised pus cells (${d.first.value}, normal ${d.first.low ?? 0}–${d.first.high ?? 5})` : ''}. No doctor’s review of it is in his file yet.${d.resistant?.length ? ` The culture report lists the bacteria as resistant to ${d.resistant.join(', ')}, which was prescribed since: tell his doctor.` : ''} When the urologist has seen it, upload his paper or tell us. This is a reminder, not a warning.`,
           `${d.lab?.culture ? `مزرعة البول بتاريخ ${dateL(d.lab?.t)} أظهرت نمو بكتيريا` : `تحليل البول بتاريخ ${dateL(d.lab?.t)} كان خارج المدى المطبوع على تقريره`}${d.first ? `، مع ارتفاع خلايا الصديد إلى ${d.first.value} والطبيعي ${d.first.low ?? 0}–${d.first.high ?? 5}` : ''}. ولا توجد في ملفه مراجعة طبيب لها بعد.${d.resistant?.length ? ` وتقرير المزرعة يذكر أن البكتيريا مقاومة ${d.resistant.map((g) => { const n = DRUG_AR[g] || g; return n.startsWith('ال') ? `ل${n.slice(1)}` : `لـ${n}`; }).join(' و')} الذي وُصف بعدها: أخبروا طبيبه بذلك.` : ''} حين يراها طبيب المسالك، ارفعوا ورقته أو أخبرونا. هذا تذكير، وليس تحذيراً.`),
-        source: L('Still open · urine result', 'ما زال مفتوحاً · نتيجة البول') };
+        source: L('Still open · urine result', 'ما زال مفتوحاً · نتيجة البول'), note: famNote(d) };
     }
     case 'open_concern':
       if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: L('The urine test was followed up: waiting for the doctor to confirm', 'تمت متابعة تحليل البول: ننتظر تأكيد الطبيب'), body: L('A doctor’s record about it is now in his file. The alert stays on his doctor’s list until the doctor confirms it is closed.', 'صار في ملفه سجل طبيب عنه. ويبقى التنبيه في قائمة طبيبه حتى يؤكد إغلاقه.'), source: L('Open concern · his file', 'أمر مفتوح · ملفه') };
@@ -303,7 +314,7 @@ function actionLine(m, lr) {
 }
 
 // The three moments that show an agent at work, detected from what the run actually changed.
-function wowOf(lr, m) {
+function wowOf(lr, m, onItem = null) {
   const out = [];
   for (const fid of lr?.data.findings || []) {
     const f = m.findings[fid]; if (!f) continue;
@@ -345,7 +356,7 @@ function wowOf(lr, m) {
   if (ol && (ol.items.length || ol.closed.length)) out.push(['w6', ol.items.length ? L('Still open in his file', 'ما زال مفتوحاً في ملفه') : L('This paper completed his file', 'هذه الورقة أكملت ملفه'),
     <span className="ph-openlist">
       {ol.closed.map((x, i) => <span key={`c${i}`} className="done">✅ {L(`This paper completed a missing link: ${x.en}.`, `هذه الورقة أكملت حلقة ناقصة: ${x.ar}.`)}</span>)}
-      {ol.items.map((x, i) => <span key={`i${i}`} className="it" dir="auto">• {L(x.en, x.ar)}</span>)}
+      {ol.items.map((x, i) => <span key={`i${i}`} className="it" dir="auto">• {L(x.en, x.ar)}{x.fid && m.findings[x.fid] && !/^(Closed|Updated|Dismissed|Accepted)/.test(m.findings[x.fid].latest.data.status) && <UpdateButton onItem={onItem} fid={x.fid} text={L(x.en, x.ar)} />}</span>)}
       {ol.more > 0 && <span className="it">{L(`…and ${ol.more} more in “What we understood”.`, `…و${ol.more} ${ol.more === 1 ? 'أمر آخر' : 'أمور أخرى'} في «ماذا فهمنا».`)}</span>}
     </span>, L('Follow-up', 'متابعة')]);
   // a diagnosis (or a reason for the visit) printed on an uploaded paper: say clearly what was recorded, and keep apart
@@ -373,7 +384,7 @@ function wowOf(lr, m) {
   return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || x[0] === 'w5' || out.findIndex((y) => y[0] === x[0]) === k).sort((a, b) => ord(a[0]) - ord(b[0]));
 }
 
-function NowPanel({ live, lastRun, m, error, onRetry }) {
+function NowPanel({ live, lastRun, m, error, onRetry, onItem }) {
   // a visible clock, so a slow free AI service never looks like a frozen screen
   const [secs, setSecs] = useState(0);
   const running = Boolean(live?.running);
@@ -424,7 +435,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m, onItem).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.some((fid) => m.findings[fid]?.latest.data.type !== 'pending_review') && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
@@ -469,7 +480,8 @@ function storyPoints(m, ids) {
   if (pat) {
     const val = m.meds.valproate; const ch = val?.changes?.[val.changes.length - 1];
     const since = ch?.t || '0';
-    const notes = m.observations.filter((o) => o.t > since && ((o.data.extracted?.symptoms || []).some((x) => x !== 'other') || (o.data.extracted?.other_symptoms || []).length));
+    const closedIll = new Set((m.resolvedEpisodes || []).flatMap((e) => e.data.notes || [])); // an illness closed on recovery is history, not a change to review
+    const notes = m.observations.filter((o) => o.t > since && !closedIll.has(o.id) && ((o.data.extracted?.symptoms || []).some((x) => x !== 'other') || (o.data.extracted?.other_symptoms || []).length));
     // what the family reported since the dose change, newest first, with the latest state the agent understood (improving / not present)
     const state = {};
     for (const r of m.runs || []) for (const f of r.data.agent?.facts || []) if (f.code !== 'other') state[f.code] = f.status;
@@ -512,7 +524,8 @@ function storyPoints(m, ids) {
     if (['allergy_conflict', 'med_effect_pattern'].includes(f.latest.data.type)) continue;
     if (f.latest.data.type === 'lab_out_of_range' && (f.latest.data.evidence || []).some((id) => inItem.has(id))) continue; // said once, inside the open item
     const c = cardFor(f, m, ids);
-    const card = { fresh: lastCycle != null && f.latest.data.cycle === lastCycle, kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
+    const card = { fresh: lastCycle != null && f.latest.data.cycle === lastCycle, kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix,
+      item: ['pending_review', 'open_concern', 'follow_up_missing'].includes(f.latest.data.type) && !/^(Closed|Updated|Dismissed|Accepted)/.test(f.latest.data.status) ? { fid: f.id, text: `${c.title}. ${typeof c.body === 'string' ? c.body : ''}` } : null };
     if (c.ix) pts.unshift(card); else pts.push(card);
   }
   // what the last upload or note changed comes first, marked “new”, so it is never buried under older alerts
@@ -654,7 +667,7 @@ function InstallHint() {
 }
 
 // the result panel re-renders only when its own inputs change, not while a note is being typed
-const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error);
+const NowPanelM = memo((p) => NowPanel(p), (a, b) => a.live === b.live && a.lastRun === b.lastRun && a.m === b.m && a.error === b.error && a.onItem === b.onItem);
 
 // Spotlight guide: a light dimming with a lit frame around the button, and a bubble whose arrow points at it.
 // No library: targets carry data-tour; the bubble is placed from getBoundingClientRect on every animation frame
@@ -730,7 +743,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, judge, onJudge, onGuide, onGuideStart }) {
+export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onUpdateItem, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, judge, onJudge, onGuide, onGuideStart }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -855,7 +868,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       </section>
 
       {/* 3 · now */}
-      <div ref={nowRef} data-tour="result"><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} /></Safe></div>
+      <div ref={nowRef} data-tour="result"><Safe><NowPanelM live={live} lastRun={lastRun} m={m} error={error} onRetry={onRetry} onItem={onUpdateItem} /></Safe></div>
 
       {/* open questions from the agent */}
       {tasks.map((n) => (
@@ -897,6 +910,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
             ) : <p>{p.body}</p>}
             {!p.bullets && p.note && <p className="note">{p.note}</p>}
             {p.line998 && <div className="ph-998"><span className="ph-reddot" /><span>{L(<>If his lips or face swell, or he struggles to breathe: <b>call 998 now</b>.</>, <>إذا تورّمت شفتاه أو وجهه، أو صعب عليه التنفّس: <b>اتصل بالإسعاف فوراً</b> (998 في الإمارات · 123 في مصر).</>)}</span></div>}
+            {p.item && <UpdateButton onItem={onUpdateItem} fid={p.item.fid} text={p.item.text} light />}
             {p.source && <span className="ph-src">{p.source}{p.link && <> · <a href={p.link} target="_blank" rel="noreferrer">DailyMed</a></>}</span>}
           </div>
         ))}

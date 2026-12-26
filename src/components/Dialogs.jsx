@@ -104,11 +104,11 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
   );
 }
 
-export function ParentAnswerDialog({ question, asker = L('THE DOCTOR ASKED', 'سؤال الطبيب'), preset, choices = [], onSubmit, onUpload, onClose, busy }) {
+export function ParentAnswerDialog({ question, asker = L('THE DOCTOR ASKED', 'سؤال الطبيب'), title = null, preset, choices = [], onSubmit, onUpload, onClose, busy }) {
   const [text, setText] = useState(preset || '');
   const [err, setErr] = useState(null);
   return (
-    <Modal title={L('Answer from the parent', 'إجابة الأهل')} onClose={onClose}>
+    <Modal title={title || L('Answer from the parent', 'إجابة الأهل')} onClose={onClose}>
       <div className="panel" style={{ background: 'var(--teal-l)', borderColor: 'var(--teal-b)' }}><div className="xs b" style={{ color: 'var(--teal-d)' }}>{asker}</div><div className="small" dir="auto">“{question}”</div></div>
       {choices.length > 0 && <div className="field" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{choices.map((c, i) => <button key={i} className="btn sm" disabled={busy} onClick={() => { setText(L(c.en, c.ar)); setErr(null); }}>{L(c.en, c.ar)}</button>)}</div>}
       <div className="field"><label htmlFor="ans">{L('Your answer', 'إجابتك')} <span className="xs muted">{L('· you can edit it', '· يمكنك تعديلها')}</span></label><textarea dir="auto" id="ans" rows="3" value={text} onChange={(e) => { setText(e.target.value); setErr(null); }} /></div>
