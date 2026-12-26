@@ -325,16 +325,24 @@ function wowOf(lr, m) {
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'safety.injection_blocked')) out.push(['w4', L('A hidden instruction in this document was blocked', 'حُجب أمر مخفي داخل هذا المستند'), L(x.text, x.ar || x.text), L('Safety', 'أمان')]);
   // a follow-up that a new paper leaves out is said plainly, not only in the steps
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.still_open')) out.push(['w4', L('A follow-up visit was asked for and is not done yet', 'زيارة متابعة مطلوبة ولم تتم بعد'), L(x.text, x.ar || x.text), L('Follow-up still open', 'متابعة مفتوحة')]);
-  // a diagnosis printed on an uploaded paper: say clearly what was recorded, with the medicines written for it
+  // a diagnosis (or a reason for the visit) printed on an uploaded paper: say clearly what was recorded, and keep apart
+  // the medicines this doctor prescribed now from the ones the paper only lists as his current medicines
   const tg = lr && m.events.find((e) => e.id === lr.data.trigger);
-  const dx = tg?.kind === 'document' && tg.data.document?.document_type !== 'lab_report' ? tg.data.document?.diagnosis : '';
-  if (dx && !out.some((x) => x[0] === 'w1')) {
-    const meds = (tg.data.document.medicines || []).map((x) => x.name).filter(Boolean);
-    const dep = tg.data.document.department;
-    const who = dep ? L(`the ${dep} doctor`, `طبيب ${({ ENT: 'الأنف والأذن', Urology: 'المسالك', 'Paediatric Urology': 'مسالك الأطفال' })[dep] || dep}`) : L('the doctor', 'الطبيب');
-    out.unshift(['w5', L(`Recorded in his file: ${dx}`, `سجّلنا في ملفه: ${dx}`),
-      L(`As written by ${who}${meds.length ? `, who prescribed: ${meds.join(', ')}` : ''}.`, `كما كتب ${who}${meds.length ? `، وكتب له: ${meds.join('، ')}` : ''}.`),
-      L('Diagnosis from the paper', 'تشخيص من الورقة')]);
+  const tdoc = tg?.kind === 'document' && tg.data.document?.document_type !== 'lab_report' ? tg.data.document : null;
+  const mismatch = tg && Object.values(m.infoRequests || {}).some((r) => r.kind === 'doc_mismatch' && r.document === tg.id && !r.answered);
+  if (tdoc && (tdoc.diagnosis || tdoc.reason_for_visit) && !mismatch && !out.some((x) => x[0] === 'w1')) {
+    const sec = String(tdoc.medicines_section || '');
+    const listed = /current|regular|home|usual|existing|الحالية|المنزل|المعتادة/i.test(sec);
+    const discharge = /discharge|الخروج|خروج/i.test(sec);
+    const meds = (tdoc.medicines || []).map((x) => x.name).filter(Boolean);
+    const dep = tdoc.department;
+    const DEP_AR = { ENT: 'الأنف والأذن', Urology: 'المسالك', 'Paediatric Urology': 'مسالك الأطفال', Paediatrics: 'الأطفال', Pediatrics: 'الأطفال', Neurology: 'الأعصاب', 'Paediatric Neurology': 'أعصاب الأطفال', Emergency: 'الطوارئ', Dermatology: 'الجلدية', Ophthalmology: 'العيون' };
+    const who = dep ? L(`the ${dep} doctor`, `طبيب ${DEP_AR[dep] || dep}`) : L('the doctor', 'الطبيب');
+    const medsEn = !meds.length ? '' : listed ? `. The paper lists his current medicines: ${meds.join(', ')}` : discharge ? `. Medicines on discharge: ${meds.join(', ')}` : `, who prescribed: ${meds.join(', ')}`;
+    const medsAr = !meds.length ? '' : listed ? `. وتذكر الورقة أدويته الحالية: ${meds.join('، ')}` : discharge ? `. وأدوية الخروج: ${meds.join('، ')}` : `، وكتب له: ${meds.join('، ')}`;
+    const head = tdoc.diagnosis ? L(`Recorded in his file: ${tdoc.diagnosis}`, `سجّلنا في ملفه: ${tdoc.diagnosis}`) : L(`Reason for the visit: ${tdoc.reason_for_visit}`, `سبب الزيارة: ${tdoc.reason_for_visit}`);
+    out.unshift(['w5', head, L(`As written by ${who}${medsEn}.`, `كما كتب ${who}${medsAr}.`),
+      tdoc.diagnosis ? L('Diagnosis from the paper', 'تشخيص من الورقة') : L('From the paper', 'من الورقة')]);
   }
   // every safety warning is its own banner; the other kinds are shown once
   return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || x[0] === 'w5' || out.findIndex((y) => y[0] === x[0]) === k);

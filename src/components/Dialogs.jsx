@@ -104,13 +104,20 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
   );
 }
 
-export function ParentAnswerDialog({ question, asker = L('THE DOCTOR ASKED', 'سؤال الطبيب'), preset, onSubmit, onClose, busy }) {
+export function ParentAnswerDialog({ question, asker = L('THE DOCTOR ASKED', 'سؤال الطبيب'), preset, onSubmit, onUpload, onClose, busy }) {
   const [text, setText] = useState(preset || '');
   const [err, setErr] = useState(null);
   return (
     <Modal title={L('Answer from the parent', 'إجابة الأهل')} onClose={onClose}>
       <div className="panel" style={{ background: 'var(--teal-l)', borderColor: 'var(--teal-b)' }}><div className="xs b" style={{ color: 'var(--teal-d)' }}>{asker}</div><div className="small" dir="auto">“{question}”</div></div>
       <div className="field"><label htmlFor="ans">{L('Your answer', 'إجابتك')} <span className="xs muted">{L('· you can edit it', '· يمكنك تعديلها')}</span></label><textarea dir="auto" id="ans" rows="3" value={text} onChange={(e) => { setText(e.target.value); setErr(null); }} /></div>
+      {/* a prescription or a report is easier to photograph than to copy: the paper answers the question too */}
+      {onUpload && (
+        <div className="field">
+          <label>{L('Or send a photo of the prescription, the medicine box or a report', 'أو أرسل صورة الروشتة أو علبة الدواء أو التقرير')}</label>
+          <div><button className="btn upload" disabled={busy} onClick={onUpload}>{L('📷 Upload a photo or document', '📷 ارفع صورة أو مستنداً')}</button></div>
+        </div>
+      )}
       {err && <div className="err">{err}</div>}
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <button className="btn" onClick={onClose}>{L('Cancel', 'إلغاء')}</button>
