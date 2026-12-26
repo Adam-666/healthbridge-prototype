@@ -66,7 +66,7 @@ export function cardFor(f, m, ids) {
       return { kind: 'watch', calm: true,
         title: L(`Waiting for a doctor’s review: his ${what}`, `بانتظار مراجعة الطبيب: ${what}`),
         body: L(`${d.lab?.culture ? `His urine culture on ${dateL(d.lab?.t)} grew bacteria` : `His urine test on ${dateL(d.lab?.t)} was outside the range on its report`}${d.first ? `, with raised pus cells (${d.first.value}, normal ${d.first.low ?? 0}–${d.first.high ?? 5})` : ''}. No doctor’s review of it is in his file yet.${d.resistant?.length ? ` The culture report lists the bacteria as resistant to ${d.resistant.join(', ')}, which was prescribed since: tell his doctor.` : ''} When the urologist has seen it, upload his paper or tell us. This is a reminder, not a warning.`,
-          `${d.lab?.culture ? `مزرعة البول بتاريخ ${dateL(d.lab?.t)} أظهرت نمو بكتيريا` : `تحليل البول بتاريخ ${dateL(d.lab?.t)} كان خارج المدى المطبوع على تقريره`}${d.first ? `، مع ارتفاع خلايا الصديد إلى ${d.first.value} والطبيعي ${d.first.low ?? 0}–${d.first.high ?? 5}` : ''}. ولا توجد في ملفه مراجعة طبيب لها بعد.${d.resistant?.length ? ` وتقرير المزرعة يذكر أن البكتيريا مقاومة لـ ${d.resistant.map((g) => DRUG_AR[g] || g).join('، ')} الذي وُصف بعدها: أخبروا طبيبه بذلك.` : ''} حين يراها طبيب المسالك، ارفعوا ورقته أو أخبرونا. هذا تذكير، وليس تحذيراً.`),
+          `${d.lab?.culture ? `مزرعة البول بتاريخ ${dateL(d.lab?.t)} أظهرت نمو بكتيريا` : `تحليل البول بتاريخ ${dateL(d.lab?.t)} كان خارج المدى المطبوع على تقريره`}${d.first ? `، مع ارتفاع خلايا الصديد إلى ${d.first.value} والطبيعي ${d.first.low ?? 0}–${d.first.high ?? 5}` : ''}. ولا توجد في ملفه مراجعة طبيب لها بعد.${d.resistant?.length ? ` وتقرير المزرعة يذكر أن البكتيريا مقاومة ${d.resistant.map((g) => { const n = DRUG_AR[g] || g; return n.startsWith('ال') ? `ل${n.slice(1)}` : `لـ${n}`; }).join(' و')} الذي وُصف بعدها: أخبروا طبيبه بذلك.` : ''} حين يراها طبيب المسالك، ارفعوا ورقته أو أخبرونا. هذا تذكير، وليس تحذيراً.`),
         source: L('Still open · urine result', 'ما زال مفتوحاً · نتيجة البول') };
     }
     case 'open_concern':
@@ -421,7 +421,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
           {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
-            {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
+            {lr.data.findings.some((fid) => m.findings[fid]?.latest.data.type !== 'pending_review') && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
             {act && <div className={`ph-act ${act[0]}`}>⚠️ {act[1]}</div>}
           </div>
           <details className="ph-found" open>
