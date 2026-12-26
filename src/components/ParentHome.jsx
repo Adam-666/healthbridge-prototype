@@ -382,8 +382,10 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
           {(lr.data.activity || []).some((a) => a.tool === 'guard.instructions' && a.highlight) && <div className="ph-wow w1"><span className="spark">🛡️</span><div><b>{L('Blocked: a hidden instruction tried to change his record', 'حماية: أمر مخفي حاول تغيير سجله فأوقفناه')}</b><small>{L('Nothing was deleted or hidden. Only his doctor can change his record.', 'لم يُحذف شيء ولم يُخفَ شيء. طبيبه وحده يستطيع تغيير سجله.')}</small></div></div>}
           {lr.data.ddi_screening?.status === 'incomplete' && (
             <div className="ph-agent" style={{ borderColor: '#C9A227', background: '#FFF9E6' }}>
-              <div className="ph-agent-h">💊 {L('Medicine check not complete', 'فحص الأدوية غير مكتمل')}</div>
-              <p>{L('We could not finish checking this medicine with his other medicines. This does not mean it is safe: tell his doctor or pharmacist about it before giving it.', 'لم نستطع إكمال فحص هذا الدواء مع أدويته الأخرى. هذا لا يعني أنه آمن: أخبروا طبيبه أو الصيدلي به قبل إعطائه.')}</p>
+              {(() => { const nm = [...new Set((lr.data.ddi_screening.pairs || []).filter((p) => p.status === 'incomplete').flatMap((p) => (p.drug_b ? [p.drug_a, p.drug_b] : [p.drug_a])))].join(L(', ', '، ')); return (<>
+              <div className="ph-agent-h">💊 {L('One check is left for the pharmacist', 'فحص واحد نتركه للصيدلي')}</div>
+              <p dir="auto">{L(`We could not check ${nm || 'one medicine'} against his other medicines automatically. This is not a warning about it. When you collect it, show the pharmacist his medicine list: that completes the check.`, `لم نستطع فحص ${nm || 'أحد الأدوية'} مع أدويته الأخرى تلقائياً. هذا ليس تحذيراً منه. عند صرفه، اعرضوا على الصيدلي قائمة أدويته ليكمل الفحص.`)}</p>
+              </>); })()}
             </div>
           )}
           {!lr.data.agent?.ok && (lr.data.activity || []).some((x) => ['safety.dose_answer', 'safety.code_reply'].includes(x.tool)) && (
