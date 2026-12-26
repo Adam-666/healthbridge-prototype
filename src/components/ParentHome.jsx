@@ -276,6 +276,7 @@ function stepsFromRun(lr, m) {
   }
   const lab = (d.external || []).find((r) => r.ok && r.found && Array.isArray(r.matches));
   if (lab) out.push(['🔍', L(`The official label of ${lab.drug} (FDA) lists ${[...new Set(lab.matches.map((q) => q.term))].slice(0, 3).join(', ')} among possible effects. This does not prove the cause.`, `النشرة الرسمية لدواء ${lab.drug} (FDA) تذكر ${[...new Set(lab.matches.map((q) => q.term))].slice(0, 3).join('، ')} ضمن الآثار المحتملة. وهذا لا يثبت السبب.`)]);
+  if (d.same_paper) out.push(['ℹ️', L('This same paper was uploaded before, so its medicines are not counted as new.', 'هذه الورقة نفسها مرفوعة من قبل، فلم نعتبر أدويتها أدوية جديدة.')]);
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
   else if (d.ddi_screening?.pairs?.some((p) => p.status === 'mention_found')) out.push(['⚠️', L('The medicine alert stays on his doctor’s list: check with his doctor or pharmacist before he starts it.', 'تنبيه الدواء باقٍ في قائمة الطبيب: تأكدوا من طبيبه أو الصيدلي قبل أن يبدأه.')]);
   else if (d.ddi_screening?.status === 'incomplete') out.push(['ℹ️', L('Saved in his file. The medicine check is not complete, so tell his doctor or pharmacist about it.', 'حُفظ في ملفه. فحص الدواء غير مكتمل، فأخبروا طبيبه أو الصيدلي به.')]);
