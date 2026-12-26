@@ -28,6 +28,19 @@ function briefOf(f, m, ids) {
       review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
     };
   }
+  if (d.type === 'pending_review') {
+    const res = (q) => (q.culture ? `${q.test}: ${q.value_text} · ${dateL(q.t)}` : `${q.test}: ${q.value} ${q.unit} · ${dateL(q.t)} (report range ${q.low ?? ''}–${q.high ?? ''})`);
+    return {
+      title: L('Awaiting review: abnormal urine result', 'بانتظار المراجعة: نتيجة بول غير طبيعية'),
+      bullets: [
+        d.first && L(`${d.first.test}: ${d.first.value} ${d.first.unit} · ${dateL(d.first.t)} (report range ${d.first.low ?? ''}–${d.first.high ?? ''}).`, `${d.first.test}: ${d.first.value} ${d.first.unit} · ${dateL(d.first.t)} (مدى التقرير ${d.first.low ?? ''}–${d.first.high ?? ''}).`),
+        d.lab && L(`${res(d.lab)}.`, `${res(d.lab)}.`),
+        d.resistant?.length && L(`Culture report: resistant to ${d.resistant.join(', ')}, prescribed since.`, `تقرير المزرعة: مقاومة لـ ${d.resistant.join('، ')}، الموصوف بعدها.`),
+        /^Updated/.test(d.status) ? L(d.reason, d.reason) : L('No clinical review of this result was found in the available records yet.', 'لم نجد مراجعة طبية لهذه النتيجة في السجلات المتاحة بعد.'),
+      ].filter(Boolean),
+      review: L('Whether the result was reviewed and treated, or needs urology review.', 'هل رُوجعت النتيجة وعولجت، أم تحتاج مراجعة المسالك.'),
+    };
+  }
   if (d.type === 'open_concern') {
     const res = (q) => (q.culture ? `${q.test}: ${q.value_text} · ${dateL(q.t)}` : `${q.test}: ${q.value} ${q.unit} · ${dateL(q.t)} (report range ${q.low ?? ''}–${q.high ?? ''})`);
     return {

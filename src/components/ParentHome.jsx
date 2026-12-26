@@ -23,7 +23,7 @@ export function Mascot({ size = 60 }) {
 }
 
 // How worried to be, from the finding's status (set by the code rules).
-const DRUG_AR = { valproate: 'الفالبروات (ديباكين)', levetiracetam: 'الليفيتيراسيتام (كيبرا)', carbamazepine: 'الكاربامازيبين (تيجريتول)', lamotrigine: 'اللاموتريجين (لاميكتال)', topiramate: 'التوبيرامات (توباماكس)', phenytoin: 'الفينيتوين (إبانوتين)', 'amoxicillin-clavulanate': 'أوجمنتين', paracetamol: 'الباراسيتامول (بنادول)' };
+const DRUG_AR = { azithromycin: 'الأزيثرومايسين', nitrofurantoin: 'النيتروفورانتوين', diclofenac: 'الديكلوفيناك (فولتارين)', valproate: 'الفالبروات (ديباكين)', levetiracetam: 'الليفيتيراسيتام (كيبرا)', carbamazepine: 'الكاربامازيبين (تيجريتول)', lamotrigine: 'اللاموتريجين (لاميكتال)', topiramate: 'التوبيرامات (توباماكس)', phenytoin: 'الفينيتوين (إبانوتين)', 'amoxicillin-clavulanate': 'أوجمنتين', paracetamol: 'الباراسيتامول (بنادول)' };
 const SIGN = { drowsiness: ['More sleepiness', 'زيادة النعاس'], reduced_appetite: ['Eating less', 'قلة الأكل'], lethargy: ['Less energy, more tired', 'خمول وتعب'], breathing_difficulty: ['Shortness of breath', 'ضيق في التنفس (نهجان)'],
   mental_status_change: ['A change in alertness or focus', 'تغيّر في انتباهه أو تركيزه'], seizure_like: ['Seizures', 'نوبات'], vomiting: ['Vomiting', 'ترجيع'], rash: ['Rash', 'طفح جلدي'], fever: ['Fever', 'حرارة'], cough: ['Cough', 'كحة'],
   dizziness: ['Dizziness', 'دوخة'], 'weight gain': ['Weight gain', 'زيادة الوزن'], 'nasal congestion': ['Blocked nose', 'انسداد الأنف'] };
@@ -58,6 +58,17 @@ export function cardFor(f, m, ids) {
           : L(`A report recommended: “${d.recommendation}”. We did not find it done in his file. If it happened, upload the report; if not, ask his doctor.`, `أوصى تقرير سابق بـ: «${d.recommendation}». لم نجد ما يدل على تنفيذها في ملفه. إن تمت فارفعوا التقرير، وإن لم تتم فاسألوا طبيبه.`),
         source: L('Follow-up check · his file', 'فحص المتابعة · ملفه'),
       };
+    case 'pending_review': {
+      const what = d.lab?.culture ? L('urine culture', 'مزرعة البول') : L('urine test', 'تحليل البول');
+      if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true,
+        title: /family says/.test(d.status) ? L(`Reviewed, as you told us: his ${what}`, `راجعها الطبيب كما أخبرتمونا: ${what}`) : L(`A doctor’s record about his ${what} is now in his file`, `أصبح في ملفه سجل طبيب عن ${what}`),
+        body: L('It stays on his doctor’s list until the doctor confirms it.', 'يبقى في قائمة طبيبه حتى يؤكده الطبيب.'), source: L('Still open · for his doctor to confirm', 'مفتوح · لتأكيد الطبيب') };
+      return { kind: 'watch', calm: true,
+        title: L(`Waiting for a doctor’s review: his ${what}`, `بانتظار مراجعة الطبيب: ${what}`),
+        body: L(`${d.lab?.culture ? `His urine culture on ${dateL(d.lab?.t)} grew bacteria` : `His urine test on ${dateL(d.lab?.t)} was outside the range on its report`}${d.first ? `, with raised pus cells (${d.first.value}, normal ${d.first.low ?? 0}–${d.first.high ?? 5})` : ''}. No doctor’s review of it is in his file yet.${d.resistant?.length ? ` The culture report lists the bacteria as resistant to ${d.resistant.join(', ')}, which was prescribed since: tell his doctor.` : ''} When the urologist has seen it, upload his paper or tell us. This is a reminder, not a warning.`,
+          `${d.lab?.culture ? `مزرعة البول بتاريخ ${dateL(d.lab?.t)} أظهرت نمو بكتيريا` : `تحليل البول بتاريخ ${dateL(d.lab?.t)} كان خارج المدى المطبوع على تقريره`}${d.first ? `، مع ارتفاع خلايا الصديد إلى ${d.first.value} والطبيعي ${d.first.low ?? 0}–${d.first.high ?? 5}` : ''}. ولا توجد في ملفه مراجعة طبيب لها بعد.${d.resistant?.length ? ` وتقرير المزرعة يذكر أن البكتيريا مقاومة لـ ${d.resistant.map((g) => DRUG_AR[g] || g).join('، ')} الذي وُصف بعدها: أخبروا طبيبه بذلك.` : ''} حين يراها طبيب المسالك، ارفعوا ورقته أو أخبرونا. هذا تذكير، وليس تحذيراً.`),
+        source: L('Still open · urine result', 'ما زال مفتوحاً · نتيجة البول') };
+    }
     case 'open_concern':
       if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: L('The urine test was followed up: waiting for the doctor to confirm', 'تمت متابعة تحليل البول: ننتظر تأكيد الطبيب'), body: L('A doctor’s record about it is now in his file. The alert stays on his doctor’s list until the doctor confirms it is closed.', 'صار في ملفه سجل طبيب عنه. ويبقى التنبيه في قائمة طبيبه حتى يؤكد إغلاقه.'), source: L('Open concern · his file', 'أمر مفتوح · ملفه') };
       return {
@@ -234,7 +245,7 @@ function stepsFromRun(lr, m) {
   for (const fid of d.findings) {
     const f = m.findings[fid]; if (!f) continue;
     const v = f.versions.find((x) => x.data.trigger === d.trigger) || f.latest;
-    const isNew = f.versions[0] === v;
+    const isNew = f.versions[0] === v || (v.data.type === 'open_concern' && f.versions[f.versions.indexOf(v) - 1]?.data.type === 'pending_review');
     const t = v.data.type;
     if (t === 'allergy_conflict' && isNew) {
       out.push(['⚠️', L(`His file has a recorded penicillin allergy (${allergy?.provenance.label || 'record'}, ${dateL(allergy?.t)}).`, `ملف يوسف فيه حساسية مسجّلة من البنسلين (${/hospital/i.test(allergy?.provenance.label || '') ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy?.t)}).`)]);
@@ -245,6 +256,9 @@ function stepsFromRun(lr, m) {
         : L('We linked this to the earlier valproate dose change, your notes and the liver test.', 'ربطنا هذا بتغيير جرعة الفالبروات السابق، وبملاحظاتكم، وبتحليل الكبد.')]);
     } else if (isNew && (['drug_interaction', 'duplicate_medicine', 'med_omission'].includes(v.data.type) || (v.data.type === 'inconsistency' && v.data.med))) continue;
     else if (/^(Closed · follow-up found|Updated · newer)/.test(v.data.status)) out.push(['✅', L('The follow-up we were waiting for is now in his file; the alert stays for his doctor to confirm.', 'المتابعة التي كنا ننتظرها صارت في ملفه، ويبقى التنبيه حتى يؤكده الطبيب.')]);
+    else if (isNew && v.data.type === 'pending_review') out.push(['📌', cardFor(f, m, byId(m)).title]);
+    else if (v.data.type === 'pending_review' && /family says/.test(v.data.status)) out.push(['✅', L('Saved: you told us a doctor reviewed it. It stays for his doctor to confirm.', 'سجّلنا أن طبيباً راجعها كما أخبرتمونا، ويبقى ذلك لتأكيد طبيبه.')]);
+    else if (v.data.type === 'pending_review') continue;
     else if (isNew && v.data.type === 'follow_up_missing') out.push(['📋', v.data.test ? L(`No later ${v.data.test} test found in his file: a question for his doctor.`, `لم نجد إعادة لتحليل ${v.data.test} في ملفه: سؤال لطبيبه.`) : L(`A recommended follow-up (“${v.data.recommendation}”) is not found in his file.`, `متابعة أوصى بها تقرير سابق («${v.data.recommendation}») لم نجد ما يدل على تنفيذها في ملفه.`)]);
     else if (isNew) out.push(['⚠️', cardFor(f, m, byId(m)).title]);
     else out.push(['🔍', L('We re-checked an earlier alert with this new information.', 'أعدنا فحص تنبيه سابق بهذه المعلومة الجديدة.')]);
@@ -254,6 +268,7 @@ function stepsFromRun(lr, m) {
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
   else if (d.ddi_screening?.pairs?.some((p) => p.status === 'mention_found')) out.push(['⚠️', L('The medicine alert stays on his doctor’s list: check with his doctor or pharmacist before he starts it.', 'تنبيه الدواء باقٍ في قائمة الطبيب: تأكدوا من طبيبه أو الصيدلي قبل أن يبدأه.')]);
   else if (d.ddi_screening?.status === 'incomplete') out.push(['ℹ️', L('Saved in his file. The medicine check is not complete, so tell his doctor or pharmacist about it.', 'حُفظ في ملفه. فحص الدواء غير مكتمل، فأخبروا طبيبه أو الصيدلي به.')]);
+  else if ((d.activity || []).some((x) => x.tool === 'continuity.open_review')) out.push(['📌', L('Saved in his file. An earlier result is still waiting for a doctor’s review: see the note above.', 'حُفظ في ملفه. وما زالت نتيجة سابقة بانتظار مراجعة الطبيب: انظروا الملاحظة في الأعلى.')]);
   else if ((d.activity || []).some((x) => x.tool === 'continuity.still_open')) out.push(['ℹ️', L('Saved in his file. Some earlier follow-ups are still open for his doctor.', 'حُفظ في ملفه. وما زالت هناك متابعات سابقة مفتوحة أمام طبيبه.')]);
   else if (!d.stats?.degraded) out.push(['✅', L('Nothing worrying. It is saved in his file.', 'لا شيء مقلق. حُفظ في ملفه.')]);
   if (d.findings.length) out.push(['💚', L('See “What we understood”, and talk it over with his doctor.', 'التفاصيل في «ماذا فهمنا»، ويمكنك مناقشتها مع الطبيب.')]);
@@ -296,7 +311,7 @@ function wowOf(lr, m) {
     const v = f.versions[i].data; const prev = f.versions[i - 1]?.data;
     // each safety warning gets its own banner and its own plain heading, so two different risks are never merged
     const A = (g) => DRUG_AR[g] || g;
-    if (v.type === 'open_concern' && !prev) out.push(['w4', L('Feeling better, but one thing is still open', 'تحسّن، لكن أمراً واحداً ما زال مفتوحاً'),
+    if (v.type === 'open_concern' && (!prev || prev.type !== 'open_concern')) out.push(['w4', L('Feeling better, but one thing is still open', 'تحسّن، لكن أمراً واحداً ما زال مفتوحاً'),
       L('His urine result is still open and no doctor’s review of it is in his file. The burning going away does not mean the problem is over: please follow up with a urologist, to avoid any possible harm.', 'نتيجة البول ما زالت مفتوحة، ولا توجد في ملفه مراجعة طبيب لها. زوال الحرقان لا يعني أن المشكلة انتهت: تابعوا مع طبيب المسالك البولية لتجنب أي ضرر محتمل.'),
       L('Open concern', 'أمر مفتوح')]);
     else if (v.type === 'med_omission' && !prev) out.push(['w1', L(`${v.drug} is not on the new medicine list`, `${A(v.drug)} غير مكتوب في قائمة الأدوية الجديدة`),
@@ -323,6 +338,8 @@ function wowOf(lr, m) {
   }
   // a hidden instruction inside a document: blocked, and shown to the family
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'safety.injection_blocked')) out.push(['w4', L('A hidden instruction in this document was blocked', 'حُجب أمر مخفي داخل هذا المستند'), L(x.text, x.ar || x.text), L('Safety', 'أمان')]);
+  // an earlier result still waiting for a doctor's review: a calm reminder when a new paper comes (R-FU-04)
+  for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.open_review')) out.push(['w6', L('Still open in his file', 'ما زال مفتوحاً في ملفه'), L(x.text, x.ar || x.text), L('Reminder', 'تذكير')]);
   // a follow-up that a new paper leaves out is said plainly, not only in the steps
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.still_open')) out.push(['w4', L('A follow-up visit was asked for and is not done yet', 'زيارة متابعة مطلوبة ولم تتم بعد'), L(x.text, x.ar || x.text), L('Follow-up still open', 'متابعة مفتوحة')]);
   // a diagnosis (or a reason for the visit) printed on an uploaded paper: say clearly what was recorded, and keep apart
@@ -345,7 +362,9 @@ function wowOf(lr, m) {
       tdoc.diagnosis ? L('Diagnosis from the paper', 'تشخيص من الورقة') : L('From the paper', 'من الورقة')]);
   }
   // every safety warning is its own banner; the other kinds are shown once
-  return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || x[0] === 'w5' || out.findIndex((y) => y[0] === x[0]) === k);
+  // the calm reminder comes after the diagnosis banner of the same paper
+  const ord = (k) => (k === 'w6' ? 1 : 0);
+  return out.filter((x, k) => x[0] === 'w1' || x[0] === 'w4' || x[0] === 'w5' || out.findIndex((y) => y[0] === x[0]) === k).sort((a, b) => ord(a[0]) - ord(b[0]));
 }
 
 function NowPanel({ live, lastRun, m, error, onRetry }) {
@@ -399,7 +418,7 @@ function NowPanel({ live, lastRun, m, error, onRetry }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.length > 0 && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
@@ -482,8 +501,10 @@ function storyPoints(m, ids) {
   for (const im of m.records.filter((e) => e.kind === 'imaging').slice(-2)) {
     pts.push({ kind: 'info', title: L(`Imaging report · ${im.data.modality || 'imaging'} · ${dateL(im.t)}`, `تقرير أشعة · ${im.data.modality || 'أشعة'} · ${dateL(im.t)}`), body: L(`Conclusion as written: “${im.data.impression || im.data.findings}”. His doctor explains what it means for him.`, `الخلاصة كما كُتبت: «${im.data.impression || im.data.findings}». ويشرح طبيبه ما تعنيه بالنسبة له.`), source: L(`Source: ${im.provenance.label}, ${dateL(im.t)}`, `المصدر: تقرير الأشعة المرفوع، ${dateL(im.t)}`) });
   }
+  const inItem = new Set(open.filter((f) => ['pending_review', 'open_concern'].includes(f.latest.data.type)).flatMap((f) => f.latest.data.evidence || []));
   for (const f of open) {
     if (['allergy_conflict', 'med_effect_pattern'].includes(f.latest.data.type)) continue;
+    if (f.latest.data.type === 'lab_out_of_range' && (f.latest.data.evidence || []).some((id) => inItem.has(id))) continue; // said once, inside the open item
     const c = cardFor(f, m, ids);
     const card = { fresh: lastCycle != null && f.latest.data.cycle === lastCycle, kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix };
     if (c.ix) pts.unshift(card); else pts.push(card);
@@ -509,6 +530,7 @@ function visitQuestions(m) {
   for (const f of open) {
     const d = f.latest.data;
     if (d.type === 'follow_up_missing' && d.recommendation && !/^Updated/.test(d.status)) q.push(L(`The earlier report recommended “${d.recommendation}”. Is it still needed, and when?`, `أوصى تقرير سابق بـ«${d.recommendation}». هل ما زالت مطلوبة؟ ومتى؟`));
+    if (d.type === 'pending_review' && !/^Updated/.test(d.status)) q.push(L(`What does his urine ${d.lab?.culture ? 'culture' : 'test'} of ${dateL(d.lab?.t)} mean for him, and does he need treatment or a repeat test?`, `ماذا تعني نتيجة ${d.lab?.culture ? 'مزرعة البول' : 'تحليل البول'} بتاريخ ${dateL(d.lab?.t)}، وهل يحتاج علاجاً أو إعادة التحليل؟`));
     if (d.type === 'open_concern' && !/^Updated/.test(d.status)) q.push(L(`His urine ${d.lab?.culture ? 'culture' : 'test'} on ${dateL(d.lab?.t)} was abnormal and the burning has since gone: has it been treated, and is a repeat test needed?`, `${d.lab?.culture ? 'مزرعة البول' : 'تحليل البول'} بتاريخ ${dateL(d.lab?.t)} كانت غير طبيعية ثم زال الحرقان: هل عولج الأمر فعلاً، وهل يلزم إعادة التحليل؟`));
     if (d.type === 'med_omission') q.push(L(`${d.drug} is not on the new medicine list: was it stopped on purpose?`, `${DRUG_AR[d.drug] || d.drug} غير موجود في قائمة الأدوية الجديدة: هل أُوقف عمداً؟`));
     if (d.type === 'inconsistency' && d.med) q.push(L(`Which instruction for ${d.med} applies now: “${d.sides?.a?.text}” or “${d.sides?.b?.text}”?`, `أي تعليمات ${DRUG_AR[d.med] || d.med} هي المعمول بها الآن: «${d.sides?.a?.text}» أم «${d.sides?.b?.text}»؟`));

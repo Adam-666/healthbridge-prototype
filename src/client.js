@@ -102,9 +102,9 @@ export function factStatus(e) {
   return e.data.status || (isAr() ? 'موثّق' : 'Documented');
 }
 
-export const PLAIN_STATUS_EXTRA = { 'Needs clinician review': 'needs the doctor’s review', 'Corrected by parent': 'corrected by the family · waiting for the doctor', 'Improving per parent': 'improving per the family · contact the doctor today' };
+export const PLAIN_STATUS_EXTRA = { 'Needs clinician review': 'needs the doctor’s review', 'Awaiting a doctor’s review': 'waiting for a doctor’s review · a reminder', 'Updated · the family says a doctor reviewed it, for the doctor to confirm': 'the family says a doctor reviewed it · for the doctor to confirm', 'Corrected by parent': 'corrected by the family · waiting for the doctor', 'Improving per parent': 'improving per the family · contact the doctor today' };
 const PLAIN_STATUS = { Strengthened: 'strong evidence', Potential: 'possible', 'Needs clinician': 'needs a doctor', Accepted: 'accepted', Dismissed: 'rejected', 'Review later': 'for later review', 'Awaiting information': 'waiting for an answer', 'Potential inconsistency': 'possible inconsistency', 'Closed · allergy removed by the doctor': 'closed: allergy removed by the doctor', 'Needs clinician review now': 'needs a doctor now', Weakened: 'weaker evidence' };
-const PLAIN_STATUS_AR = { 'Updated · newer result found, for the doctor to confirm': 'تحدّث: وصلت نتيجة أحدث · ينتظر تأكيد الطبيب', 'Updated · newer record found, for the doctor to confirm': 'تحدّث: وصل سجل أحدث · ينتظر تأكيد الطبيب', 'Needs clinician review': 'يحتاج مراجعة الطبيب', 'Corrected by parent': 'صحّحه الأهل · ينتظر الطبيب', 'Improving per parent': 'يتحسن حسب الأهل · تواصلوا مع الطبيب اليوم', Strengthened: 'أدلة قوية', Potential: 'محتمل', 'Needs clinician': 'يحتاج الطبيب', Accepted: 'قبله الطبيب', Dismissed: 'رفضه الطبيب', 'Review later': 'للمراجعة لاحقاً', 'Awaiting information': 'في انتظار إجابة', 'Potential inconsistency': 'تعارض محتمل', 'Closed · allergy removed by the doctor': 'أُغلق: أزال الطبيب الحساسية', 'Needs clinician review now': 'يحتاج الطبيب الآن', Weakened: 'أدلة أضعف', 'Resolved – causality unconfirmed': 'انتهى · السبب غير مؤكد' };
+const PLAIN_STATUS_AR = { 'Awaiting a doctor’s review': 'بانتظار مراجعة الطبيب · تذكير', 'Updated · the family says a doctor reviewed it, for the doctor to confirm': 'الأهل يقولون إن طبيباً راجعها · ينتظر تأكيد الطبيب', 'Updated · newer result found, for the doctor to confirm': 'تحدّث: وصلت نتيجة أحدث · ينتظر تأكيد الطبيب', 'Updated · newer record found, for the doctor to confirm': 'تحدّث: وصل سجل أحدث · ينتظر تأكيد الطبيب', 'Needs clinician review': 'يحتاج مراجعة الطبيب', 'Corrected by parent': 'صحّحه الأهل · ينتظر الطبيب', 'Improving per parent': 'يتحسن حسب الأهل · تواصلوا مع الطبيب اليوم', Strengthened: 'أدلة قوية', Potential: 'محتمل', 'Needs clinician': 'يحتاج الطبيب', Accepted: 'قبله الطبيب', Dismissed: 'رفضه الطبيب', 'Review later': 'للمراجعة لاحقاً', 'Awaiting information': 'في انتظار إجابة', 'Potential inconsistency': 'تعارض محتمل', 'Closed · allergy removed by the doctor': 'أُغلق: أزال الطبيب الحساسية', 'Needs clinician review now': 'يحتاج الطبيب الآن', Weakened: 'أدلة أضعف', 'Resolved – causality unconfirmed': 'انتهى · السبب غير مؤكد' };
 export const plainStatus = (s) => (isAr() ? PLAIN_STATUS_AR[s] : null) || PLAIN_STATUS_EXTRA[s] || PLAIN_STATUS[s] || s;
 export function displayStatus(m, fid) {
   const f = m.findings[fid];
@@ -114,6 +114,7 @@ export function displayStatus(m, fid) {
 }
 
 export function statusClass(s) {
+  if (/^Awaiting a doctor/.test(s)) return 'potential'; // a calm reminder, still open
   if (/Strengthened|Needs clinician/.test(s)) return 'strong';
   if (/Weakened|Resolved|Accepted/.test(s)) return 'weak';
   if (/Dismissed|Review later|Awaiting|Closed/.test(s)) return 'done';
