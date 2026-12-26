@@ -268,7 +268,7 @@ function stepsFromRun(lr, m) {
   if (d.findings.length) out.push(['✅', L('We added it to the doctor’s review list.', 'أضفنا ذلك إلى قائمة مراجعة الطبيب.')]);
   else if (d.ddi_screening?.pairs?.some((p) => p.status === 'mention_found')) out.push(['⚠️', L('The medicine alert stays on his doctor’s list: check with his doctor or pharmacist before he starts it.', 'تنبيه الدواء باقٍ في قائمة الطبيب: تأكدوا من طبيبه أو الصيدلي قبل أن يبدأه.')]);
   else if (d.ddi_screening?.status === 'incomplete') out.push(['ℹ️', L('Saved in his file. The medicine check is not complete, so tell his doctor or pharmacist about it.', 'حُفظ في ملفه. فحص الدواء غير مكتمل، فأخبروا طبيبه أو الصيدلي به.')]);
-  else if ((d.activity || []).some((x) => x.tool === 'continuity.open_review')) out.push(['📌', L('Saved in his file. An earlier result is still waiting for a doctor’s review: see the note above.', 'حُفظ في ملفه. وما زالت نتيجة سابقة بانتظار مراجعة الطبيب: انظروا الملاحظة في الأعلى.')]);
+  else if (d.open_list?.items?.length) out.push(['📌', L('Saved in his file. Some things are still open: see the list above, with the paper that completes each one.', 'حُفظ في ملفه. وما زالت بعض الأمور مفتوحة: انظروا القائمة في الأعلى، وأمام كل بند الورقة التي تكمله.')]);
   else if ((d.activity || []).some((x) => x.tool === 'continuity.still_open')) out.push(['ℹ️', L('Saved in his file. Some earlier follow-ups are still open for his doctor.', 'حُفظ في ملفه. وما زالت هناك متابعات سابقة مفتوحة أمام طبيبه.')]);
   else if (!d.stats?.degraded) out.push(['✅', L('Nothing worrying. It is saved in his file.', 'لا شيء مقلق. حُفظ في ملفه.')]);
   if (d.findings.length) out.push(['💚', L('See “What we understood”, and talk it over with his doctor.', 'التفاصيل في «ماذا فهمنا»، ويمكنك مناقشتها مع الطبيب.')]);
@@ -339,9 +339,15 @@ function wowOf(lr, m) {
   // a hidden instruction inside a document: blocked, and shown to the family
   for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'safety.injection_blocked')) out.push(['w4', L('A hidden instruction in this document was blocked', 'حُجب أمر مخفي داخل هذا المستند'), L(x.text, x.ar || x.text), L('Safety', 'أمان')]);
   // an earlier result still waiting for a doctor's review: a calm reminder when a new paper comes (R-FU-04)
-  for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.open_review')) out.push(['w6', L('Still open in his file', 'ما زال مفتوحاً في ملفه'), L(x.text, x.ar || x.text), L('Reminder', 'تذكير')]);
-  // a follow-up that a new paper leaves out is said plainly, not only in the steps
-  for (const x of (lr?.data.activity || []).filter((y) => y.tool === 'continuity.still_open')) out.push(['w4', L('A follow-up visit was asked for and is not done yet', 'زيارة متابعة مطلوبة ولم تتم بعد'), L(x.text, x.ar || x.text), L('Follow-up still open', 'متابعة مفتوحة')]);
+  // after every uploaded paper: one calm list of what is still open in his file, each with the paper that would complete it,
+  // and the missing link this paper just completed (it also holds the follow-up visits a new paper leaves out)
+  const ol = lr?.data.open_list;
+  if (ol && (ol.items.length || ol.closed.length)) out.push(['w6', ol.items.length ? L('Still open in his file', 'ما زال مفتوحاً في ملفه') : L('This paper completed his file', 'هذه الورقة أكملت ملفه'),
+    <span className="ph-openlist">
+      {ol.closed.map((x, i) => <span key={`c${i}`} className="done">✅ {L(`This paper completed a missing link: ${x.en}.`, `هذه الورقة أكملت حلقة ناقصة: ${x.ar}.`)}</span>)}
+      {ol.items.map((x, i) => <span key={`i${i}`} className="it" dir="auto">• {L(x.en, x.ar)}</span>)}
+      {ol.more > 0 && <span className="it">{L(`…and ${ol.more} more in “What we understood”.`, `…و${ol.more} ${ol.more === 1 ? 'أمر آخر' : 'أمور أخرى'} في «ماذا فهمنا».`)}</span>}
+    </span>, L('Follow-up', 'متابعة')]);
   // a diagnosis (or a reason for the visit) printed on an uploaded paper: say clearly what was recorded, and keep apart
   // the medicines this doctor prescribed now from the ones the paper only lists as his current medicines
   const tg = lr && m.events.find((e) => e.id === lr.data.trigger);
