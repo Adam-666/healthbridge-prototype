@@ -36,7 +36,7 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
           </label>
         )}
         <label className="ph-agree"><input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} /> <span>{L('I understand: this is a competition prototype with a made-up child and made-up data. It is not medical advice and does not replace a doctor; please do not enter real patient information.', 'أفهم أن هذا نموذج تجريبي لمسابقة، بطفل وبيانات تجريبية. لا يقدّم استشارة طبية ولا يغني عن الطبيب، ولن أُدخل بيانات مريض حقيقي.')}</span></label>
-        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Open Youssef’s health file', 'افتحوا ملف يوسف الصحي')}<small>{L('A complete health journey with test medical records', 'رحلة صحية كاملة بسجلات طبية تجريبية')}</small></>}</button>
+        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Open Youssef’s health file', 'افتحوا ملف يوسف الصحي')}<small>{L('A complete health journey with synthetic medical records', 'رحلة صحية كاملة بسجلات طبية تجريبية')}</small></>}</button>
         {hasSession && <button type="button" className="ph-linkbtn" style={{ alignSelf: 'center' }} onClick={onContinue} disabled={!agreed || busy}>↺ {L('Resume previous session', 'أكمل الجلسة السابقة')}</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
