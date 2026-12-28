@@ -310,7 +310,7 @@ export default function Workspace({ session, onChange, onReset }) {
               ['log', '🧾', L('Agent log', 'سجل الوكيل'), () => { setNavMore(false); setLogOpen(true); }, false],
               ['sos', '🆘', L('Emergency', 'الطوارئ'), () => { setNavMore(false); setEmergency(true); }, false],
             ];
-            return (
+            return (<>
               <nav className="navbar" aria-label={L('Main menu', 'القائمة الرئيسية')}>
                 {items.map(([k, ic, label, act, on, dis, badge]) => (
                   <button key={k} className={`nav-it${on ? ' on' : ''}${k === 'sos' ? ' sos' : ''}`} aria-current={on ? 'page' : undefined} onClick={act} disabled={Boolean(dis)} {...(k === 'doctor' ? { 'data-tour': 'doctor' } : {})}>
@@ -319,6 +319,9 @@ export default function Workspace({ session, onChange, onReset }) {
                 ))}
                 <div className="nav-morewrap">
                   <button className={`nav-it${navMore ? ' on' : ''}`} aria-expanded={navMore} onClick={() => { setNavMore((v) => !v); setConfirmReset(false); }}><span className="nav-ic" aria-hidden="true">⋯</span><span className="nav-l">{L('More', 'المزيد')}</span></button>
+                </div>
+              </nav>
+              <div className="nav-anchor">
                   {navMore && (
                     <div className="nav-menu" role="menu">
                       <button role="menuitem" onClick={() => go('today')}>😊 {L('How he is today', 'حالته اليوم')}</button>
@@ -329,8 +332,8 @@ export default function Workspace({ session, onChange, onReset }) {
                         : <button role="menuitem" onClick={() => setConfirmReset(true)}>↺ {L('Start again', 'البدء من جديد')}</button>}
                     </div>
                   )}
-                </div>
-              </nav>
+              </div>
+              </>
             );
           })()}
         </header>
