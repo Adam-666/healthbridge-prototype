@@ -1030,7 +1030,7 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
           if (!ps.length) return null;
           if (g === 'follow') return (
             <div key={g} className="ph-grp">
-              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة (${ps.length})\u200F`)}</div>
+              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة · ${ps.length}`)}</div>
               <div className="ph-follow">
                 {ps.map((p, i) => (
                   <div key={i} className="ph-frow">
