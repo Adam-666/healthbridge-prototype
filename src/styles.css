@@ -795,3 +795,47 @@ details.bmore > summary { cursor: pointer; font-weight: 700; margin: 6px 0; colo
 .ph-btn.primary.sm { background: #2C6E63; color: #fff; border-color: #2C6E63; padding: 0 16px; }
 .ph-hero .ph-how > span { color: inherit; font-size: inherit; }
 .fam .ph-install > div { flex-wrap: wrap; } .fam .ph-install .ph-btn { white-space: nowrap; }
+
+/* ---- one icon bar like the phone's (top of every screen) ---- */
+.navbar { display: flex; gap: 4px; align-items: stretch; background: #fff; border: 1px solid #DCE7E4; border-radius: 16px; padding: 6px; margin: 8px 0 4px; overflow-x: auto; scrollbar-width: thin; }
+.nav-it { position: relative; flex: 1 0 auto; min-width: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 8px; border: 0; border-radius: 12px; background: transparent; font: inherit; font-size: 12.5px; font-weight: 700; color: #1F4A43; cursor: pointer; }
+.nav-it:hover:not(:disabled) { background: #EEF7F4; }
+.nav-it.on { background: #E1F3EE; color: #0E5246; box-shadow: inset 0 -3px 0 #2F7468; }
+.nav-it:disabled { opacity: .5; cursor: default; }
+.nav-ic { font-size: 20px; line-height: 1; }
+.nav-l { white-space: nowrap; }
+.nav-it.sos { color: #A32D2D; } .nav-it.sos:hover { background: #FCEBEB; }
+.nav-bd { position: absolute; top: 2px; inset-inline-end: 10px; background: #D85A30; color: #fff; border-radius: 999px; font-size: 11px; line-height: 16px; min-width: 16px; padding: 0 5px; }
+.nav-morewrap { position: relative; display: flex; flex: 1 0 auto; }
+.nav-morewrap > .nav-it { width: 100%; }
+.nav-menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 60; background: #fff; border: 1px solid #DCE7E4; border-radius: 14px; box-shadow: 0 10px 28px rgba(20,60,55,.16); padding: 6px; min-width: 250px; display: flex; flex-direction: column; }
+.nav-menu > button { text-align: start; border: 0; background: transparent; font: inherit; font-size: 14px; padding: 9px 10px; border-radius: 10px; cursor: pointer; color: #1F4A43; }
+.nav-menu > button:hover { background: #EEF7F4; }
+.nav-confirm { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.navbar { position: relative; }
+@media (max-width: 760px) { .nav-it { min-width: 64px; font-size: 11.5px; } }
+/* ---- the file page ---- */
+.ph-addrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ph-addrow > .ph-big { margin: 0; width: 100%; }
+@media (max-width: 420px) { .ph-addrow { grid-template-columns: 1fr; } }
+.ph-grp { display: flex; flex-direction: column; gap: 8px; }
+.ph-grp-h { font-size: 13px; font-weight: 800; color: #5B6B68; margin: 6px 4px 0; letter-spacing: .01em; }
+.ph-follow { background: #fff; border: 1.5px solid #CFE6E0; border-radius: 18px; padding: 4px 12px; }
+.ph-frow { padding: 10px 0; border-bottom: 1px solid #EEF2F1; display: flex; flex-direction: column; gap: 3px; }
+.ph-frow:last-child { border-bottom: 0; }
+.ph-frow-t b { color: #1F4A43; }
+.ph-why { font-size: 12.5px; color: #4E6B65; }
+.ph-changed { border: 1.5px dashed #9FCFC2; background: #F4FBF9; border-radius: 16px; padding: 10px 12px; margin: 8px 0; }
+.ph-changed-h { font-weight: 800; color: #1F4A43; margin-bottom: 4px; }
+.ph-changed ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.ph-chg { display: inline-block; font-size: 11.5px; font-weight: 800; border-radius: 999px; padding: 0 8px; margin-inline-end: 4px; }
+.ph-chg.new { background: #FFF1E6; color: #8A4A12; } .ph-chg.up { background: #E7F0FB; color: #1E4E8C; } .ph-chg.done { background: #E3F4EA; color: #1F6B3F; }
+.ph-linkbtn { border: 0; background: transparent; color: #2F7468; font: inherit; font-weight: 700; cursor: pointer; padding: 4px 0 0; }
+.ph-back { border: 0; background: transparent; color: #2F7468; font: inherit; font-weight: 800; cursor: pointer; padding: 4px 2px 8px; }
+@media (min-width: 1180px) { .fam.fam-page { display: block; max-width: 780px; } }
+
+.ph-three { list-style: none; margin: 8px 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ph-three li { background: #F4FBF9; border: 1px solid #D7EDE7; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.ph-three b { color: #1F4A43; font-size: 15px; } .ph-three span { font-size: 12.5px; color: #4E6B65; }
+@media (max-width: 460px) { .ph-three { grid-template-columns: 1fr; } }
+.ph-big small { display: block; font-size: 12.5px; font-weight: 500; opacity: .9; margin-top: 2px; }

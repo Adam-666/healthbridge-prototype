@@ -20,32 +20,27 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
   return (
     <div className="fam" style={{ marginTop: 24, paddingBottom: 32 }}>
       <div className="ph-top"><span className="ph-brand">HealthBridge AI</span><button className="ph-lang" onClick={() => setLang(isAr() ? 'en' : 'ar')}>{isAr() ? 'English' : 'العربية'}</button></div>
-      <div className="ph-hero"><Mascot size={72} /><div><h1>{L('Welcome to HealthBridge AI 💚', 'مرحباً بك في HealthBridge AI 💚')}</h1></div></div>
+      <div className="ph-hero"><Mascot size={72} /><div><h1>{L('Welcome to HealthBridge AI 💚', 'مرحباً بكم في HealthBridge AI 💚')}</h1></div></div>
       <section className="ph-card">
-        <p className="ph-intro">{L('Lost between photos of prescriptions and scattered test results? Upload the paper or write a note: HealthBridge links it to your child’s history and warns you before a conflict. The doctor always decides.', 'تتوهين بين صور الروشتات والتحاليل المتفرقة؟ ارفعي الورقة أو اكتبي ملاحظة، فيربطها HealthBridge بتاريخ طفلك وينبّهك قبل أي تعارض. والقرار دائماً للطبيب.')}</p>
-        <h2>{L('We help you:', 'نساعدك على:')}</h2>
-        <ul className="ph-qs">
-          <li>{L('Keep your child’s medical information in one place.', 'الاحتفاظ بمعلومات طفلك الطبية في مكان واحد.')}</li>
-          <li>{L('Understand prescriptions, tests and reports easily.', 'فهم الوصفات والتحاليل والتقارير بسهولة.')}</li>
-          <li>{L('Spot what is worth asking the doctor about.', 'اكتشاف الملاحظات التي تستحق مراجعة الطبيب.')}</li>
-          <li>{L('Get ready for the next doctor visit.', 'الاستعداد لزيارة الطبيب القادمة.')}</li>
+        <p className="ph-intro">{L('HealthBridge flags duplicate, interacting or unsuitable medicines, and what has not been followed up yet. The doctor always decides.', 'ينبّه إلى الأدوية المكررة أو المتداخلة أو غير المناسبة لحالته، وإلى ما لم يُتابَع بعد، والقرار دائماً للطبيب.')}</p>
+        <ul className="ph-three">
+          <li><b>{L('Remember', 'تذكّر')}</b><span>{L('His health history, connected', 'تاريخه الصحي متصلاً')}</span></li>
+          <li><b>{L('Discover', 'اكتشف')}</b><span>{L('Important changes and concerns', 'التغيّرات المهمة وما يقلق')}</span></li>
+          <li><b>{L('Review', 'راجع')}</b><span>{L('Clear questions for the doctor', 'أسئلة واضحة للطبيب')}</span></li>
         </ul>
-        <p className="ph-mute" style={{ fontSize: 13.5 }}>{L('This is a demo with Youssef, a made-up 7-year-old. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you exactly.', 'هذه نسخة تجريبية مع يوسف، طفل افتراضي عمره 7 سنوات. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط.')}</p>
-        <p className="ph-mute" style={{ fontSize: 12.5 }}>{L('Privacy: the record stays in this browser and our server stores nothing. To run the assistant, your message and a summary of the file are sent to external AI services, so please use the demo data only, not a real child’s data.', 'الخصوصية: يبقى السجل في هذا المتصفح، والخادم لا يخزّن شيئاً. لتشغيل المساعد تُرسل رسالتكم وملخص الملف إلى خدمات ذكاء اصطناعي خارجية، لذلك استخدموا بيانات التجربة فقط، لا بيانات طفل حقيقي.')}</p>
+        <p className="ph-mute ph-privacy" style={{ fontSize: 12.5 }}>{L('Privacy: the record stays in this browser and our server stores nothing. To run the assistant, your message and a summary of the file are sent to external AI services, so please use the demo data only, not a real child’s data.', 'الخصوصية: يبقى السجل في هذا المتصفح، والخادم لا يخزّن شيئاً. لتشغيل المساعد تُرسل رسالتكم وملخص الملف إلى خدمات ذكاء اصطناعي خارجية، لذلك استخدموا بيانات التجربة فقط، لا بيانات طفل حقيقي.')}</p>
         {needCode && (
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <b>{L('Access code', 'رمز الدخول')}</b>
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} aria-label={L('Access code', 'رمز الدخول')} style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
           </label>
         )}
-        <label className="ph-agree"><input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} /> <span>{L('I understand: this is a competition prototype with a made-up child and made-up data. It is not medical advice and does not replace a doctor; please do not enter real patient information.', 'أفهم أن هذا نموذج تجريبي لمسابقة، بطفل وبيانات وهمية. لا يقدّم استشارة طبية ولا يغني عن الطبيب، ولن أُدخل بيانات مريض حقيقي.')}</span></label>
-        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Try it as a parent, with Youssef (a made-up child)', 'جرّبي كأم أو أب، مع يوسف (طفل تجريبي)')}<small>{L('One click: a complete sample scenario, then you add papers and notes yourself', 'بضغطة واحدة: حالة تجريبية كاملة، ثم تضيف أنت الأوراق والملاحظات')}</small></>}</button>
-        <button className="ph-btn ph-big" onClick={() => onStart(false, true)} disabled={!agreed || busy || (needCode && !code.trim())}>🧭 {L('Judges’ tour: every capability, one tap each', 'جولة المحكّم: كل قدرة بنقرة واحدة')}</button>
-        <p className="ph-fine" style={{ textAlign: 'start' }}>{L('A file for your own child (with a made-up name) comes in the next version. For now, try everything with Youssef.', 'ملف لطفلك أنت (باسم مستعار) يأتي في النسخة القادمة. حالياً جرّبي كل شيء مع يوسف.')}</p>
-        {hasSession && <button className="ph-btn sm" onClick={onContinue} disabled={!agreed || busy}>{L('Continue where you left off', 'أكمل من حيث توقفت')}</button>}
+        <label className="ph-agree"><input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} /> <span>{L('I understand: this is a competition prototype with a made-up child and made-up data. It is not medical advice and does not replace a doctor; please do not enter real patient information.', 'أفهم أن هذا نموذج تجريبي لمسابقة، بطفل وبيانات تجريبية. لا يقدّم استشارة طبية ولا يغني عن الطبيب، ولن أُدخل بيانات مريض حقيقي.')}</span></label>
+        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Open Youssef’s health file', 'افتحوا ملف يوسف الصحي')}<small>{L('A complete health journey with test medical records', 'رحلة صحية كاملة بسجلات طبية تجريبية')}</small></>}</button>
+        {hasSession && <button type="button" className="ph-linkbtn" style={{ alignSelf: 'center' }} onClick={onContinue} disabled={!agreed || busy}>↺ {L('Resume previous session', 'أكمل الجلسة السابقة')}</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
-      <p className="ph-fine">{L('Synthetic data only. A prototype for a competition; its rules are not clinically validated yet. The doctor always decides. The record stays in this browser.', 'كل البيانات وهمية. نموذج تجريبي لمسابقة، وقواعده لم تُعتمد طبياً بعد. القرار دائماً للطبيب. السجل يبقى في هذا المتصفح.')}</p>
+      <p className="ph-fine">{L('Synthetic data only. A prototype for a competition; its rules are not clinically validated yet. The doctor always decides. The record stays in this browser.', 'كل البيانات تجريبية. نموذج تجريبي لمسابقة، وقواعده لم تُعتمد طبياً بعد. القرار دائماً للطبيب. السجل يبقى في هذا المتصفح.')}</p>
     </div>
   );
 }

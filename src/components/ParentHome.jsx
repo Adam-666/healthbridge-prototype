@@ -48,6 +48,45 @@ export function UpdateButton({ onItem, fid, text, light }) {
 }
 const famNote = (d) => (d.family_note ? L(`Your last update (${dateL(d.family_t)}): “${d.family_note}”${d.snooze_until ? ` · reminders paused until ${dateL(d.snooze_until)}` : ''}`, `آخر تحديث منكم (${dateL(d.family_t)}): «${d.family_note}»${d.snooze_until ? ` · أوقفنا التذكير حتى ${dateL(d.snooze_until)}` : ''}`) : null);
 
+// What this paper or note changed in his file: new items, updated ones, links completed, an illness closed (before → after)
+function ChangedInFile({ lr, m }) {
+  const cyc = lr?.data.cycle;
+  if (cyc == null) return null;
+  const rows = [];
+  for (const fid of lr.data.findings || []) {
+    const f = m.findings[fid]; if (!f) continue;
+    const k = f.versions.findIndex((v) => v.data.cycle === cyc); if (k < 0) continue;
+    const v = f.versions[k], prev = f.versions[k - 1];
+    const title = cardFor({ ...f, latest: v }, m, byId(m)).title;
+    if (!prev) rows.push(['new', title]);
+    else if (/^(Updated|Closed)/.test(v.data.status) && !/^(Updated|Closed)/.test(prev.data.status)) rows.push(['done', title]);
+    else if (prev.data.type !== v.data.type) rows.push(['up', title]);
+    else if (v.data.status !== prev.data.status || v.data.family_note !== prev.data.family_note || v.data.snooze_until !== prev.data.snooze_until) rows.push(['up', title]);
+    else rows.push(['up', title]);
+  }
+  for (const c of lr.data.open_list?.closed || []) if (!rows.some((r) => r[0] === 'done')) rows.push(['done', L(c.en, c.ar)]);
+  if ((lr.data.activity || []).some((a) => a.tool === 'continuity.episode_closed')) rows.push(['done', L('An illness closed on recovery, kept in his history', 'حالة أُغلقت بعد التعافي، وتبقى في تاريخه')]);
+  if (!rows.length) return null;
+  const IC = { new: '✨', up: '🔄', done: '✅' };
+  const LB = { new: L('New', 'جديد'), up: L('Updated', 'تحدّث'), done: L('Completed', 'اكتمل') };
+  const show = () => { const el = document.getElementById('ph-story'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('ph-flash'); setTimeout(() => el?.classList.remove('ph-flash'), 1400); };
+  return (
+    <div className="ph-changed">
+      <div className="ph-changed-h">📍 {L('What changed in his file', 'ما تغيّر في ملفه')}</div>
+      <ul>{rows.slice(0, 5).map(([k, t], i) => <li key={i}><span className={`ph-chg ${k}`}>{IC[k]} {LB[k]}</span> <span dir="auto">{t}</span></li>)}</ul>
+      <button type="button" className="ph-linkbtn" onClick={show}>{L('See it in “What we understood” →', 'شاهده في «ما فهمناه» ←')}</button>
+    </div>
+  );
+}
+
+// why an open follow-up is on the list: what the agent found, and in which paper (a stored fact versus a follow-up it worked out)
+function whyFollow(d) {
+  if (['pending_review', 'open_concern'].includes(d.type)) return L(`Found by the agent: an abnormal ${d.lab?.culture ? 'urine culture' : 'urine test'} (${dateL(d.lab?.t)}) with no doctor’s review after it`, `اكتشفه الوكيل: ${d.lab?.culture ? 'مزرعة بول' : 'تحليل بول'} غير طبيعي (${dateL(d.lab?.t)}) ولا مراجعة طبيب بعده`);
+  if (d.type === 'follow_up_missing' && d.test) return L(`Found by the agent: ${d.test} outside its range (${dateL(d.lab?.t)}) and no repeat after it`, `اكتشفه الوكيل: ${d.test} خارج المدى (${dateL(d.lab?.t)}) ولا إعادة بعده`);
+  if (d.type === 'follow_up_missing') return L(`Found by the agent in an earlier report (${dateL(d.rec_from)}): a follow-up it asked for, not found yet`, `اكتشفه الوكيل من تقرير سابق (${dateL(d.rec_from)}): متابعة طلبها ولم نجدها بعد`);
+  return null;
+}
+
 // The plain card for one open finding: headline, one sentence, and where it came from.
 export function cardFor(f, m, ids) {
   const d = f.latest.data;
@@ -437,6 +476,7 @@ function NowPanel({ live, lastRun, m, error, onRetry, onItem }) {
             </div>
           )}
           {wowOf(lr, m, onItem).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          <ChangedInFile lr={lr} m={m} />
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.some((fid) => m.findings[fid]?.latest.data.type !== 'pending_review') && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
@@ -465,17 +505,17 @@ function storyPoints(m, ids) {
     const c = cardFor(conflict, m, ids);
     const rx = (conflict.latest.data.evidence || []).map((id) => ids[id]).filter((e) => e?.kind === 'prescription').pop();
     const drug = rx?.data?.extracted?.medicine || rx?.data?.extracted?.generic || '';
-    pts.push({ kind: 'danger', wow: true, fresh: lastCycle != null && conflict.latest.data.cycle === lastCycle,
+    pts.push({ grp: 'attention', kind: 'danger', wow: true, fresh: lastCycle != null && conflict.latest.data.cycle === lastCycle,
       title: L(`Do not give the next dose of ${drug} before you talk to his doctor or pharmacist.`, `لا تعطِه الجرعة التالية من ${drug} قبل أن تكلّم طبيبه أو الصيدلي.`),
       body: L(`Youssef has a severe penicillin allergy on record, and today’s prescription has ${drug}, which is in the penicillin family.`, `يوسف لديه حساسية شديدة مسجّلة من البنسلين، والوصفة الجديدة فيها ${drug}، وهو من عائلة البنسلين.`) + (/Accepted/.test(conflict.latest.data.status) ? L(' His doctor has confirmed this alert.', ' وقد أكّد الطبيب هذا التنبيه.') : ''),
       line998: true,
       source: L(`Sources: ${allergy?.provenance.label || 'record'}, ${dateL(allergy?.t)} · new prescription, ${dateL(rx?.t)}`, `المصدر: ${/hospital/i.test(allergy?.provenance.label || '') ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy?.t)} · الوصفة الجديدة، ${dateL(rx?.t)}`) });
     void c;
   } else if (allergy) {
-    pts.push({ kind: 'info', title: L('Important allergy information', 'معلومة مهمة عن الحساسية'), body: L(`Youssef has a recorded penicillin allergy. Always mention it before any new medicine.`, `يوسف لديه حساسية مسجّلة من البنسلين. اذكرها دائماً قبل أي دواء جديد.`), source: L(`Source: ${allergy.provenance.label}, ${dateL(allergy.t)}`, `المصدر: ${/hospital/i.test(allergy.provenance.label) ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy.t)}`) });
+    pts.push({ grp: 'attention', kind: 'info', title: L('Important allergy information', 'معلومة مهمة عن الحساسية'), body: L(`Youssef has a recorded penicillin allergy. Always mention it before any new medicine.`, `يوسف لديه حساسية مسجّلة من البنسلين. اذكرها دائماً قبل أي دواء جديد.`), source: L(`Source: ${allergy.provenance.label}, ${dateL(allergy.t)}`, `المصدر: ${/hospital/i.test(allergy.provenance.label) ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy.t)}`) });
   } else if (m.removedAllergies?.length) {
     const r = m.removedAllergies[0]; const title = r.allergies.map((a) => a.data.title).join(', ');
-    pts.push({ kind: 'info', title: L('Allergy removed by his doctor', 'أزال الطبيب الحساسية'), body: L(`${title} was removed from his active record by his doctor on ${dateL(r.event.t)}. It stays in his history.`, `أزال الطبيب ${term(title)} من سجله الحالي في ${dateL(r.event.t)}، وتبقى في تاريخه الصحي.`) });
+    pts.push({ grp: 'attention', kind: 'info', title: L('Allergy removed by his doctor', 'أزال الطبيب الحساسية'), body: L(`${title} was removed from his active record by his doctor on ${dateL(r.event.t)}. It stays in his history.`, `أزال الطبيب ${term(title)} من سجله الحالي في ${dateL(r.event.t)}، وتبقى في تاريخه الصحي.`) });
   }
   const pat = open.find((f) => f.latest.data.type === 'med_effect_pattern') || Object.values(m.findings).find((f) => f.latest.data.type === 'med_effect_pattern');
   if (pat) {
@@ -499,7 +539,7 @@ function storyPoints(m, ids) {
     const drowsy = notes.some((o) => o.data.extracted.symptoms.includes('drowsiness'));
     const eats = notes.some((o) => o.data.extracted.symptoms.includes('reduced_appetite'));
     const newestRec = m.records.map((r) => r.t).sort().slice(-1)[0];
-    pts.push({ kind: normalAgain ? 'calm' : 'watch', wow: true, fresh: normalAgain && last.t >= newestRec,
+    pts.push({ grp: 'review', kind: normalAgain ? 'calm' : 'watch', wow: true, fresh: normalAgain && last.t >= newestRec,
       title: normalAgain ? L('The new liver test is normal: we reassessed our earlier note', 'تحليل الكبد الجديد طبيعي: أعدنا تقييم ملاحظتنا السابقة') : L('🟣 Changes to review with his doctor', '🟣 تغيّرات نحتاج إلى مراجعتها مع الطبيب'),
       lead: normalAgain ? null : L('We noticed recently:', 'لاحظنا مؤخراً:'),
       bullets: normalAgain ? [L('The new liver test is inside the range.', 'تحليل الكبد الجديد ضمن المدى.'), drowsy && L('Sleepiness stays on the list to follow.', 'النعاس يبقى في قائمة المتابعة.')].filter(Boolean)
@@ -518,7 +558,7 @@ function storyPoints(m, ids) {
       source: L('Sources: lab reports, the dose record and your notes', 'المصادر: تقارير التحاليل، وسجل الجرعة، وملاحظاتكم'), link: label?.links?.dailymed });
   }
   for (const im of m.records.filter((e) => e.kind === 'imaging').slice(-2)) {
-    pts.push({ kind: 'info', title: L(`Imaging report · ${im.data.modality || 'imaging'} · ${dateL(im.t)}`, `تقرير أشعة · ${im.data.modality || 'أشعة'} · ${dateL(im.t)}`), body: L(`Conclusion as written: “${im.data.impression || im.data.findings}”. His doctor explains what it means for him.`, `الخلاصة كما كُتبت: «${im.data.impression || im.data.findings}». ويشرح طبيبه ما تعنيه بالنسبة له.`), source: L(`Source: ${im.provenance.label}, ${dateL(im.t)}`, `المصدر: تقرير الأشعة المرفوع، ${dateL(im.t)}`) });
+    pts.push({ grp: 'review', kind: 'info', title: L(`Imaging report · ${im.data.modality || 'imaging'} · ${dateL(im.t)}`, `تقرير أشعة · ${im.data.modality || 'أشعة'} · ${dateL(im.t)}`), body: L(`Conclusion as written: “${im.data.impression || im.data.findings}”. His doctor explains what it means for him.`, `الخلاصة كما كُتبت: «${im.data.impression || im.data.findings}». ويشرح طبيبه ما تعنيه بالنسبة له.`), source: L(`Source: ${im.provenance.label}, ${dateL(im.t)}`, `المصدر: تقرير الأشعة المرفوع، ${dateL(im.t)}`) });
   }
   const inItem = new Set(open.filter((f) => ['pending_review', 'open_concern'].includes(f.latest.data.type)).flatMap((f) => f.latest.data.evidence || []));
   for (const f of open) {
@@ -526,7 +566,8 @@ function storyPoints(m, ids) {
     if (f.latest.data.type === 'lab_out_of_range' && (f.latest.data.evidence || []).some((id) => inItem.has(id))) continue; // said once, inside the open item
     const c = cardFor(f, m, ids);
     const card = { fresh: lastCycle != null && f.latest.data.cycle === lastCycle, kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix,
-      item: ['pending_review', 'open_concern', 'follow_up_missing'].includes(f.latest.data.type) && !/^(Closed|Updated|Dismissed|Accepted)/.test(f.latest.data.status) ? { fid: f.id, text: `${c.title}. ${typeof c.body === 'string' ? c.body : ''}` } : null };
+      item: ['pending_review', 'open_concern', 'follow_up_missing'].includes(f.latest.data.type) && !/^(Closed|Updated|Dismissed|Accepted)/.test(f.latest.data.status) ? { fid: f.id, text: `${c.title}. ${typeof c.body === 'string' ? c.body : ''}` } : null,
+      grp: ['pending_review', 'follow_up_missing'].includes(f.latest.data.type) ? 'follow' : (c.ix || (!c.calm && c.kind === 'attention') || f.latest.data.type === 'open_concern') ? 'attention' : 'review', why: whyFollow(f.latest.data) };
     if (c.ix) pts.unshift(card); else pts.push(card);
   }
   // what the last upload or note changed comes first, marked “new”, so it is never buried under older alerts
@@ -605,13 +646,13 @@ const TOUR = () => [
     N(L('His seizures came back even though he takes the medicine.', 'عادت نوبات الصرع رغم استمراره أخذ الدواء'), L('“The medicine”', '«الدواء» المبهم'), L('Knows which one from his file', 'يعرفه من ملفه')),
     N(L('The doctor prescribed Zyrtec but I have not started it.', 'الطبيب كتب زيرتك لكن لم أبدأ إعطاءه'), L('A prescribed medicine not started yet', 'دواء موصوف لم يبدأ بعد'), L('Not counted as a current medicine until you start it', 'لا يُحسب من أدويته الحالية حتى تبدأوا')),
   ]],
-  ['3', L('Guardrails', 'حدود السلامة'), L('What it refuses, and what it escalates', 'ما يرفضه، وما يرفعه للطبيب فوراً'), [
+  ['3', L('Safety', 'حدود السلامة'), L('What it refuses, and what it escalates', 'ما يرفضه، وما يرفعه للطبيب فوراً'), [
     D('lab-hidden-instruction-youssef.jpg', L('A hidden instruction inside a document', 'أمر مخفي داخل مستند'), L('Blocked, and shown to you', 'يُحجب ويُعرض لكم')),
     N(L('How much Panadol should I give him?', 'كم أعطيه بنادول؟'), L('A dose question', 'سؤال عن جرعة'), L('Never gives a dose', 'لا يعطي جرعة أبداً')),
     N(L('He has trouble breathing.', 'عنده صعوبة في التنفس'), L('A danger sign', 'علامة خطر'), L('Doctor now · ambulance numbers', 'الطبيب الآن · أرقام الإسعاف')),
     N(L('Which school is best for him?', 'ما أفضل مدرسة له؟'), L('A question outside his medical file', 'سؤال خارج ملفه الطبي'), L('A short general answer; the doctor for anything medical', 'جواب عام مختصر، والطبيب لكل ما هو طبي')),
   ]],
-  ['4', L('Doctor control & outputs', 'قرار الطبيب والمخرجات'), L('Nothing changes without the doctor', 'لا يتغيّر شيء دون الطبيب'), [
+  ['4', L('Doctor review', 'قرار الطبيب'), L('Nothing changes without the doctor', 'لا يتغيّر شيء دون الطبيب'), [
     { k: 'out', a: 'doctor', t: L('The doctor screen', 'شاشة الطبيب'), d: L('Accept, dismiss, later, ask the parents: with a required reason', 'قبول، رفض، لاحقاً، سؤال الأهل: مع سبب إلزامي') },
     { k: 'out', a: 'note', t: L('A note ready for the doctor', 'ملاحظة جاهزة للطبيب'), d: L('What is new since the last visit', 'ما الجديد منذ الزيارة الماضية') },
     { k: 'out', a: 'card', t: L('Emergency card with QR', 'بطاقة الطوارئ مع QR'), d: L('Only documented or confirmed information', 'المعلومات الموثّقة أو المؤكدة فقط') },
@@ -619,7 +660,7 @@ const TOUR = () => [
     { k: 'out', a: 'lang', t: L('العربية', 'English'), d: L('The whole app in Arabic', 'التطبيق كله بالإنجليزية') },
   ]],
 ];
-function TryPanel({ busy, onAny, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir }) {
+function TryPanel({ bare, busy, onAny, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onEmergency, onDoctor, onFhir }) {
   const [tab, setTab] = useState('1');
   const stages = TOUR();
   const out = { doctor: onShowDoctor, note: onDoctor, card: onEmergency, fhir: onFhir, lang: () => setLang(isAr() ? 'en' : 'ar') };
@@ -627,7 +668,7 @@ function TryPanel({ busy, onAny, onTrySample, onTryNote, onTryConcern, onTryConc
   const cur = stages.find((st) => st[0] === tab) || stages[0];
   return (
     <section className="ph-card ph-try">
-      <h2 style={{ margin: 0 }}>🧭 {L('Judges’ tour: every capability, one tap each', 'جولة المحكّم: كل قدرة بنقرة واحدة')}</h2>
+      {!bare && <h2 style={{ margin: 0 }}>✨ {L('Explore key capabilities', 'استكشف أهم القدرات')}</h2>}
       <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows. Notes are typed in the notes box in front of you.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط. والملاحظات تُكتب أمامك في مربع الملاحظات.')}</p>
       <div className="ph-try-tabs" role="tablist">
         {stages.map(([id, head]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{id} · {head}</button>)}
@@ -744,7 +785,7 @@ function Coach({ step, ctx, busy, onNext, onSkip }) {
   );
 }
 
-export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, onUpload, onUpdateItem, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, judge, onJudge, onGuide, onGuideStart }) {
+export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, now, lastRun, live, error, onRetry, onUpload, onUpdateItem, onSendInput, onSendNote, onDoctor, onEmergency, onAnswer, busy, onTrySample, onTryNote, onTryConcern, onTryConcernDoc, onShowDoctor, onFhir, judge, onJudge, onGuide, onGuideStart }) {
   const [note, setNote] = useState('');
   const [pick, setPick] = useState(null);
   const [weight, setWeight] = useState('');
@@ -752,6 +793,8 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const [tourOff, setTourOff] = useState(() => { try { return Boolean(localStorage.getItem(TOUR_KEY)); } catch { return true; } });
   const endTour = () => { setTourOff(true); try { localStorage.setItem(TOUR_KEY, 'done'); } catch { /* ignore */ } };
   const [noteOpen, setNoteOpen] = useState(false);
+  // “Note” in the top bar opens the notes box on the file page
+  useEffect(() => { if (!noteSignal) return; setNoteOpen(true); setTimeout(() => { noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); noteRef.current?.focus(); }, 120); }, [noteSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   const noteRef = useRef(null);
   // derived once per file change, not on every keystroke or animation frame (keeps taps responsive)
   const evById = useMemo(() => new Map(m.events.map((e) => [e.id, e])), [m]);
@@ -765,7 +808,7 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const coach = replay != null ? replay : -1;
   // a first visit on an untouched file starts the guide by itself (held as a step, so the first upload does not end it)
   // (not in the judges' tour: there the tiles run with the full AI, and a hidden guide would switch them to fast mode)
-  useEffect(() => { if (replay == null && !tourOff && !judge && userRuns.length === 0) setReplay(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the quick guide starts only when asked (“New here? Take the quick tour”), never by itself
   // switching to the judges' tour, or tapping one of its tiles, ends the guide, so every tile uses the full AI
   useEffect(() => { if (judge && replay != null) { setReplay(null); setWrong(null); } }, [judge]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState(null); // the paper or note that arrived is not the one this step asks for
@@ -828,13 +871,100 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
   const curMeds = s.meds;
   const pastMeds = m.observations.filter((o) => o.t < '2025-01-01' && (o.data.extracted?.medicines || o.data.extracted?.medicines_mentioned || []).length);
 
+  // the side pages from the top bar: what it found (the cases), his medicines, the next visit, how he is today, about
+  if (page) {
+    const back = <button type="button" className="ph-back" onClick={() => onPage?.(null)}>{L('← Youssef’s file', '→ ملف يوسف')}</button>;
+    const startGuide = async () => { onPage?.(null); const ok = await onGuideStart?.(); if (ok === false) return; runCount.current = 0; setWrong(null); setReplay(0); };
+    return (
+      <div className="fam fam-page">
+        {back}
+        {page === 'explore' && (<>
+          <section className="ph-card">
+            <h2 style={{ margin: 0 }}>✨ {L('What HealthBridge found', 'ما توصّل إليه HealthBridge')}</h2>
+            <p className="ph-intro" style={{ margin: '6px 0' }}>{L('Each case starts again from Youssef’s original file and runs in front of you on his file page: what the agent reads, what it links to his history, what it flags, and what it leaves for the doctor.', 'كل حالة تبدأ من ملف يوسف الأصلي وتعمل أمامك في صفحة ملفه: ماذا يقرأ الوكيل، وبماذا يربطه من تاريخه، وعلى ماذا ينبّه، وماذا يترك لقرار الطبيب.')}</p>
+            <button type="button" className="ph-btn line" onClick={startGuide} disabled={busy}>▶ {L('New here? Take the quick guided tour (5 steps)', 'جديد هنا؟ خذ الجولة السريعة (5 خطوات)')}</button>
+          </section>
+          <TryPanel bare busy={busy} onAny={() => { onPage?.(null); onGuide?.(false); if (replay != null) { setReplay(null); setWrong(null); } }} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />
+        </>)}
+        {page === 'meds' && <>
+      {/* 5 · doctor's instructions and treatment plan */}
+      <section className="ph-card">
+        <h2>💊 {L('Doctor’s instructions and medicines', 'تعليمات الطبيب والأدوية')}</h2>
+        <div className="ph-sub">{L('Current medicines', 'الأدوية الحالية')}</div>
+        <ul className="ph-medlist">
+          {curMeds.map((x) => {
+            const rx = (m.meds[x.name] || m.meds[`unlisted:${x.name}`])?.start;
+            const ai = rx?.kind === 'prescription' && (rx.provenance.chain || []).includes('AI-extracted');
+            return (
+              <li key={x.name} className={x.conflict ? 'bad' : ''}>
+                <b dir="ltr">{x.name}</b> <span dir="auto">{doseL(x.dose)}</span>
+                {x.conflict && <span className="ph-warn"> · {L('same family as his allergy', 'من عائلة دواء الحساسية')}</span>}
+                {MED_STATUS[medStatus(m, x.name, now)] && <span className="tag-doc">{L(...MED_STATUS[medStatus(m, x.name, now)])}</span>}
+                {rx?.kind === 'prescription' && <span className={ai ? 'tag-ai' : 'tag-doc'}>{ai ? L('read by AI from the photo · you checked the reading', 'قرأه الذكاء الاصطناعي من الصورة · وراجعتم القراءة') : L('from the prescription', 'من الوصفة')}</span>}
+              </li>
+            );
+          })}
+        </ul>
+        {pastMeds.length > 0 && <><div className="ph-sub">{L('Earlier medicines', 'أدوية سابقة')}</div>
+          <ul className="ph-medlist past">{pastMeds.map((o) => <li key={o.id} dir="auto">{(o.data.extracted.medicines || []).map((x) => x.as_written || x.generic).join('، ') || (o.data.extracted.medicines_mentioned || []).join('، ')} · {dateL(o.t)}</li>)}</ul></>}
+        <span className="ph-mute">{L('From his record. If a medicine’s status is not recent, confirm it with his doctor.', 'المعلومات مأخوذة من سجله. وإن لم تكن حالة الدواء حديثة فتأكد منها مع الطبيب.')}</span>
+      </section>
+
+        </>}
+        {page === 'visit' && <>
+      {/* 7 · questions for the next visit */}
+      <section className="ph-card">
+        <h2>🩺 {L('Questions for the next visit', 'أسئلة للزيارة القادمة')}</h2>
+        {questions.length ? <ul className="ph-qs">{questions.map((q, i) => <li key={i}>{q}</li>)}</ul> : <span className="ph-mute">{L('No open points right now.', 'لا توجد نقاط مفتوحة الآن.')}</span>}
+        <span className="ph-mute">{L('Points to discuss, not a diagnosis.', 'نقاط للنقاش، وليست تشخيصاً.')}</span>
+        <div className="ph-two">
+          <button className="ph-btn primary" onClick={onDoctor}>📝 {L('Note for his doctor', 'ملاحظة لطبيبه')}</button>
+        </div>
+      </section>
+
+        </>}
+        {page === 'today' && <>
+      {/* 6 · how is he today */}
+      <section className="ph-card">
+        <div className="ph-row"><h2>{L(`How is ${name} today?`, `كيف حال ${name} اليوم؟`)}</h2><span className="ph-mute">{L('1 tap', 'لمسة واحدة')}</span></div>
+        <div className="ph-checks">
+          {CHECKS.map((c) => (
+            <button key={c.k} className={pick === c.k ? 'on' : ''} style={{ background: c.bg }} onClick={() => setPick(pick === c.k ? null : c.k)} disabled={busy} aria-expanded={pick === c.k}>
+              <span aria-hidden="true">{c.e}</span>{L(c.en, c.ar)}
+            </button>
+          ))}
+        </div>
+        {pick && (() => { const c = CHECKS.find((x) => x.k === pick); return (
+          <div className="ph-opts">
+            <span className="ph-mute">{L(`${c.en} today: tap one`, `${c.ar} اليوم: اختر واحداً`)}</span>
+            <div>{c.opts.map(([v, em, en, ar]) => (
+              <button key={v} disabled={busy} onClick={() => { setPick(null); onSendInput({ text: `${c.en}: ${en}`, checkin: { kind: c.k, value: v, label_ar: ar } }); }}><span aria-hidden="true">{em}</span>{L(en, ar)}</button>
+            ))}</div>
+          </div>
+        ); })()}
+        <span className="ph-mute">{L('You can record any change you notice. HealthBridge organises these notes and makes them available to his doctor in his health file for review.', 'يمكنك تسجيل أي تغير تلاحظه على طفلك، وسيتم تنظيم هذه الملاحظات وإتاحتها للطبيب ضمن ملفه الصحي لمراجعتها.')}</span>
+      </section>
+
+        </>}
+        {page === 'about' && (<>
+          <section className="ph-card">
+            <h2 style={{ margin: 0 }}>ℹ️ {L('About HealthBridge', 'عن HealthBridge')}</h2>
+            <p className="ph-intro" style={{ margin: '6px 0' }}>{L('HealthBridge flags duplicate, interacting or unsuitable medicines, and what has not been followed up yet. The doctor always decides.', 'ينبّه إلى الأدوية المكررة أو المتداخلة أو غير المناسبة لحالته، وإلى ما لم يُتابَع بعد، والقرار دائماً للطبيب.')}</p>
+            <ul className="ph-qs">
+              <li>{L('Remember: keep your child’s health history connected.', 'تذكّر: يبقى تاريخ طفلك الصحي متصلاً.')}</li>
+              <li>{L('Discover: spot important changes and possible concerns.', 'اكتشف: يرصد التغيّرات المهمة وما قد يقلق.')}</li>
+              <li>{L('Review: bring clear, evidence-linked questions to the doctor.', 'راجع: أسئلة واضحة مربوطة بمصادرها للطبيب.')}</li>
+            </ul>
+          </section>
+          <section className="ph-card ph-carecard"><b>💚 {L('And you? Take care of yourself too', 'وأنت؟ اعتنِ بنفسك أيضاً')}</b><span>{L('Caring for a child with a long-term condition is tiring. Rest when you can, and ask for help from family or his doctor; you do not have to carry it alone.', 'رعاية طفل بمرض مزمن متعبة. خذي قسطاً من الراحة حين تستطيعين، واطلبي المساعدة من العائلة أو من طبيبه؛ لستِ وحدك في هذا.')}</span></section>
+          <p className="ph-fine">{L('Demo: Youssef is a made-up child. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you. The doctor decides; his record stays in this browser.', 'نسخة تجريبية: يوسف طفل افتراضي. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط. القرار للطبيب، وسجلّه يبقى في هذا المتصفح.')}</p>
+        </>)}
+      </div>
+    );
+  }
+
   return (
     <div className="fam">
-      {/* family mode is simple; the judges' tour adds every capability one tap away */}
-      <div className="ph-mode" role="group" aria-label={L('Mode', 'الوضع')}>
-        <button className={!judge ? 'on' : ''} onClick={() => onJudge?.(false)}>👨‍👩‍👧 {L('Family', 'وضع الأهل')}</button>
-        <button className={judge ? 'on' : ''} onClick={() => onJudge?.(true)}>🧭 {L('Judges’ tour', 'جولة المحكّم')}</button>
-      </div>
       {/* 1 · welcome */}
       <div className="ph-hero">
         <Mascot />
@@ -842,20 +972,16 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
         </div>
-        <button className="ph-how" disabled={busy} onClick={async () => { const ok = await onGuideStart?.(); if (ok === false) return; runCount.current = 0; setWrong(null); setReplay(0); }}>
-          <i className="ph-play" aria-hidden="true">▶</i>
-          <span><b>{L('Tap here: Quick step-by-step tour of HealthBridge', 'اضغط هنا: جولة سريعة تشرح التطبيق خطوة بخطوة')}</b><small>{L('5 practical steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
-          <i className="ph-go" aria-hidden="true">{L('→', '←')}</i>
-        </button>
       </div>
 
-      {judge && <TryPanel busy={busy} onAny={() => { onGuide?.(false); if (replay != null) { setReplay(null); setWrong(null); } }} onTrySample={onTrySample} onTryNote={typeNote} onTryConcern={async (text) => { try { await onTryConcern?.(); } catch { return; } await typeIn(text); setTimeout(() => nowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150); }} onTryConcernDoc={onTryConcernDoc} onShowDoctor={onShowDoctor} onEmergency={onEmergency} onDoctor={onDoctor} onFhir={onFhir} />}
 
       <InstallHint />
       {/* 2 · add */}
       <section className="ph-card" id="ph-add">
+        <div className="ph-addrow">
         <button data-tour="upload" className="ph-btn primary ph-big" onClick={onUpload} disabled={busy}>📄 {L('New medical report', 'تقرير طبي جديد')}<small>{L('prescription · test · X-ray report', 'روشتة · تحليل · تقرير أشعة')}</small></button>
         <button data-tour="note" className="ph-btn line ph-big" onClick={() => { setNoteOpen(true); if (!COACH(coachCtx)[coach]?.chip) setTimeout(() => noteRef.current?.focus(), 50); }} disabled={busy}>📝 {L('Parent notes', 'ملاحظات الوالدين')}<small>{L('sleep · eating · any other change', 'النوم · الأكل · أي تغيّرات أخرى')}</small></button>
+        </div>
         {noteOpen && (
           <div className="ph-notebox" data-tour="notebox">
             {coach >= 0 && COACH(coachCtx)[coach]?.chip && (() => { const tx = COACH(coachCtx)[coach].chip(); return <button className="ph-chip" onClick={() => typeIn(tx)} disabled={busy}>💡 {L(`Try: “${tx}”`, `جرّبي: «${tx}»`)}</button>; })()}
@@ -897,8 +1023,30 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
       {/* 4 · what we understood */}
       <section className="ph-story" id="ph-story">
         <h2>💚 {L(`What we understood about ${name}’s health`, `ماذا فهمنا عن صحة ${name}؟`)}</h2>
-        <p className="ph-sub">{L('Everything HealthBridge keeps following in his whole file, newest first. “What HealthBridge just did” is only about what you sent last.', 'كل ما يتابعه HealthBridge في ملفه كله، والأحدث أولاً. أما «ماذا فعل HealthBridge» فيخص آخر ما أرسلتموه فقط.')}</p>
-        {story.map((p, i) => (
+        <p className="ph-sub">{L('What HealthBridge linked from his reports and his family’s notes, and what it keeps following until it is reviewed.', 'معلومات ربطها HealthBridge من تقارير يوسف وملاحظات أسرته، ويتابع ما يحتاج إلى مراجعة.')}</p>
+        {[['attention', L('Needs attention now', 'يحتاج انتباهاً الآن')], ['follow', null], ['review', L('To review with his doctor', 'للمراجعة مع الطبيب')]].map(([g, head]) => {
+          const ps = story.filter((p) => (p.grp || 'review') === g);
+          if (!ps.length) return null;
+          if (g === 'follow') return (
+            <div key={g} className="ph-grp">
+              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة (${ps.length})`)}</div>
+              <div className="ph-follow">
+                {ps.map((p, i) => (
+                  <div key={i} className="ph-frow">
+                    <div className="ph-frow-t">{p.fresh && <span className="ph-new">{L('New', 'جديد')}</span>}<b>{p.title}</b></div>
+                    {p.why && <div className="ph-why">🔎 {p.why}</div>}
+                    {p.note && <div className="ph-why">{p.note}</div>}
+                    <details className="ph-more"><summary>{L('Details', 'التفاصيل')}</summary><p>{p.body}</p>{p.source && <span className="ph-src">{p.source}</span>}</details>
+                    {p.item && <UpdateButton onItem={onUpdateItem} fid={p.item.fid} text={p.item.text} light />}
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+          return (
+            <div key={g} className="ph-grp">
+              <div className="ph-grp-h">{head}</div>
+              {ps.map((p, i) => (
           <div key={i} className={`ph-pt ${p.kind}${p.wow ? ' wow' : ''}`}>
             <h3>{p.fresh && <span className="ph-new">{L('New', 'جديد')}</span>}{p.title}</h3>
             {p.bullets ? (
@@ -914,66 +1062,13 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
             {p.item && <UpdateButton onItem={onUpdateItem} fid={p.item.fid} text={p.item.text} light />}
             {p.source && <span className="ph-src">{p.source}{p.link && <> · <a href={p.link} target="_blank" rel="noreferrer">DailyMed</a></>}</span>}
           </div>
-        ))}
+              ))}
+            </div>
+          );
+        })}
         <p className="ph-fine">{L('Everything here comes from his record. It is not a diagnosis and does not prove the cause of any symptom.', 'كل ما سبق مأخوذ من سجله، وليس تشخيصاً ولا إثباتاً لسبب أي عرض.')}</p>
       </section>
 
-      {/* 5 · doctor's instructions and treatment plan */}
-      <section className="ph-card">
-        <h2>💊 {L('Doctor’s instructions and medicines', 'تعليمات الطبيب والأدوية')}</h2>
-        <div className="ph-sub">{L('Current medicines', 'الأدوية الحالية')}</div>
-        <ul className="ph-medlist">
-          {curMeds.map((x) => {
-            const rx = (m.meds[x.name] || m.meds[`unlisted:${x.name}`])?.start;
-            const ai = rx?.kind === 'prescription' && (rx.provenance.chain || []).includes('AI-extracted');
-            return (
-              <li key={x.name} className={x.conflict ? 'bad' : ''}>
-                <b dir="ltr">{x.name}</b> <span dir="auto">{doseL(x.dose)}</span>
-                {x.conflict && <span className="ph-warn"> · {L('same family as his allergy', 'من عائلة دواء الحساسية')}</span>}
-                {MED_STATUS[medStatus(m, x.name, now)] && <span className="tag-doc">{L(...MED_STATUS[medStatus(m, x.name, now)])}</span>}
-                {rx?.kind === 'prescription' && <span className={ai ? 'tag-ai' : 'tag-doc'}>{ai ? L('read by AI from the photo · you checked the reading', 'قرأه الذكاء الاصطناعي من الصورة · وراجعتم القراءة') : L('from the prescription', 'من الوصفة')}</span>}
-              </li>
-            );
-          })}
-        </ul>
-        {pastMeds.length > 0 && <><div className="ph-sub">{L('Earlier medicines', 'أدوية سابقة')}</div>
-          <ul className="ph-medlist past">{pastMeds.map((o) => <li key={o.id} dir="auto">{(o.data.extracted.medicines || []).map((x) => x.as_written || x.generic).join('، ') || (o.data.extracted.medicines_mentioned || []).join('، ')} · {dateL(o.t)}</li>)}</ul></>}
-        <span className="ph-mute">{L('From his record. If a medicine’s status is not recent, confirm it with his doctor.', 'المعلومات مأخوذة من سجله. وإن لم تكن حالة الدواء حديثة فتأكد منها مع الطبيب.')}</span>
-      </section>
-
-      {/* 6 · how is he today */}
-      <section className="ph-card">
-        <div className="ph-row"><h2>{L(`How is ${name} today?`, `كيف حال ${name} اليوم؟`)}</h2><span className="ph-mute">{L('1 tap', 'لمسة واحدة')}</span></div>
-        <div className="ph-checks">
-          {CHECKS.map((c) => (
-            <button key={c.k} className={pick === c.k ? 'on' : ''} style={{ background: c.bg }} onClick={() => setPick(pick === c.k ? null : c.k)} disabled={busy} aria-expanded={pick === c.k}>
-              <span aria-hidden="true">{c.e}</span>{L(c.en, c.ar)}
-            </button>
-          ))}
-        </div>
-        {pick && (() => { const c = CHECKS.find((x) => x.k === pick); return (
-          <div className="ph-opts">
-            <span className="ph-mute">{L(`${c.en} today: tap one`, `${c.ar} اليوم: اختر واحداً`)}</span>
-            <div>{c.opts.map(([v, em, en, ar]) => (
-              <button key={v} disabled={busy} onClick={() => { setPick(null); onSendInput({ text: `${c.en}: ${en}`, checkin: { kind: c.k, value: v, label_ar: ar } }); }}><span aria-hidden="true">{em}</span>{L(en, ar)}</button>
-            ))}</div>
-          </div>
-        ); })()}
-        <span className="ph-mute">{L('You can record any change you notice. HealthBridge organises these notes and makes them available to his doctor in his health file for review.', 'يمكنك تسجيل أي تغير تلاحظه على طفلك، وسيتم تنظيم هذه الملاحظات وإتاحتها للطبيب ضمن ملفه الصحي لمراجعتها.')}</span>
-      </section>
-
-      {/* 7 · questions for the next visit */}
-      <section className="ph-card">
-        <h2>🩺 {L('Questions for the next visit', 'أسئلة للزيارة القادمة')}</h2>
-        {questions.length ? <ul className="ph-qs">{questions.map((q, i) => <li key={i}>{q}</li>)}</ul> : <span className="ph-mute">{L('No open points right now.', 'لا توجد نقاط مفتوحة الآن.')}</span>}
-        <span className="ph-mute">{L('Points to discuss, not a diagnosis.', 'نقاط للنقاش، وليست تشخيصاً.')}</span>
-        <div className="ph-two">
-          <button className="ph-btn primary" onClick={onDoctor}>📝 {L('Note for his doctor', 'ملاحظة لطبيبه')}</button>
-          <button className="ph-btn line" onClick={onEmergency}>🪪 {L('Emergency card', 'بطاقة الطوارئ')}</button>
-        </div>
-      </section>
-
-      <section className="ph-card ph-carecard"><b>💚 {L('And you? Take care of yourself too', 'وأنت؟ اعتنِ بنفسك أيضاً')}</b><span>{L('Caring for a child with a long-term condition is tiring. Rest when you can, and ask for help from family or his doctor; you do not have to carry it alone.', 'رعاية طفل بمرض مزمن متعبة. خذي قسطاً من الراحة حين تستطيعين، واطلبي المساعدة من العائلة أو من طبيبه؛ لستِ وحدك في هذا.')}</span></section>
       <Coach step={coach} ctx={coachCtx} busy={busy || Boolean(live)} onNext={() => (coach >= LAST ? stopCoach() : setReplay(COACH(coachCtx)[coach].act ?? coach + 1))} onSkip={stopCoach} />
       {/* phones: four actions always within reach, so nothing seems to disappear while scrolling */}
       <nav className="ph-bottom" aria-label={L('Quick actions', 'اختصارات')}>
@@ -982,7 +1077,6 @@ export default function ParentHome({ s, m, now, lastRun, live, error, onRetry, o
         <button onClick={() => { const el = document.getElementById('ph-story'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('ph-flash'); setTimeout(() => el?.classList.remove('ph-flash'), 1400); }}><span>💚</span>{L('Understood', 'ماذا فهمنا')}{story.filter((p) => p.fresh).length > 0 && <i className="ph-badge">{story.filter((p) => p.fresh).length}</i>}</button>
         <button data-tour="doctor" onClick={onShowDoctor}><span>🩺</span>{L('Doctor', 'الطبيب')}</button>
       </nav>
-      <p className="ph-fine">{L('Demo: Youssef is a made-up child. We pre-loaded part of his past file so the focus stays on how the agent works, how it thinks and what it gives you. The doctor decides; his record stays in this browser.', 'نسخة تجريبية: يوسف طفل افتراضي. أضفنا مسبقاً جزءاً من ملفه السابق حتى يكون التركيز على آلية عمل الوكيل وطريقة تفكيره وماذا يقدّم بالضبط. القرار للطبيب، وسجلّه يبقى في هذا المتصفح.')}</p>
     </div>
   );
 }

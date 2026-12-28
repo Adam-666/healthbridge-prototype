@@ -1,7 +1,7 @@
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
 import { CONCERN_NOTE_A, CONCERN_NOTE_D, tourOn } from '../tour.js';
 import Safe from './Safe.jsx';
-import { project, openWatch, runCycle, storyNow, addMinutes, fetchCase } from '../client.js';
+import { project, openWatch, runCycle, storyNow, addMinutes, fetchCase, displayStatus } from '../client.js';
 import { GUIDED, OPTIONAL_RECOVERY, DEMO_TODAY } from '../../lib/agent/case.js';
 import { fmtMonth, gapText } from '../../lib/agent/memory.js';
 import Timeline from './Timeline.jsx';
@@ -113,6 +113,10 @@ export default function Workspace({ session, onChange, onReset }) {
   const s = useMemo(() => summary(m, now), [m, now]);
   const [recap, setRecap] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  // the work page and its side pages (explore what it found, his medicines, the next visit, how he is today, about)
+  const [page, setPage] = useState(() => (new URLSearchParams(window.location.search).get('tour') === '1' ? 'explore' : null));
+  const [noteSignal, setNoteSignal] = useState(0);
+  const [navMore, setNavMore] = useState(false);
   const busy = Boolean(live?.running);
 
   const runs = log.filter((e) => e.kind === 'run');
@@ -186,7 +190,7 @@ export default function Workspace({ session, onChange, onReset }) {
       if (re && cur.view === 'agent') setChanged(re.id); // the doctor screen opens What changed; the parent screen explains in plain steps
     } catch (e) {
       setLive({ ...state, running: false });
-      setError(e.name === 'AccessError' || /access code/i.test(e.message || '') ? `${e.message} Reload the page, enter the judge access code, then choose “continue where you left off”.` : `${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
+      setError(e.name === 'AccessError' || /access code/i.test(e.message || '') ? `${e.message} Reload the page, enter the access code, then choose “Resume previous session”.` : `${e.message || 'The agent run failed'}. Nothing was saved, so you can retry safely.`);
     } finally {
       inFlight.current = false;
     }
@@ -257,7 +261,6 @@ export default function Workspace({ session, onChange, onReset }) {
       setUpload({ preset: file });
     } catch (e) { setError(e.message); }
   }
-  const [more, setMore] = useState(false); // phones: secondary header buttons live under “More”
   // the open-concern story up to the moment the family says he is better (that note is typed in front of the judge)
   async function prepConcern(withGone) {
     const typed = (file) => ({ kind: 'document', layer: 'record', t: addMinutes(storyNow(ref.current.log), 5), provenance: { source: 'document', label: 'Uploaded document', chain: ['Document', 'AI-extracted', 'Parent-confirmed'] }, data: { document: TYPED_DOCS[file], file_name: file, edited: false, reader: { model: 'typed version', ms: 0, pages: 1 } } });
@@ -285,30 +288,51 @@ export default function Workspace({ session, onChange, onReset }) {
       <div className="shell">
         {(
         <header className="hdr">
-          <div className={`hdr1${more ? ' moreopen' : ''}`}>
-            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div><div className="xs muted">{L('Beyond records — an agent that understands, connects & reassesses', 'أكثر من سجل: مساعد يفهم ويربط ويعيد التقييم')}</div></div></div>
-            <span className="pchip">{L(<><b>Youssef, {s.age}y</b> — Epilepsy &amp; medication allergy<span className="xs muted"> · ID HB-PED-2026-0148 · synthetic</span></>, <><b>يوسف، {s.age} سنوات</b> · صرع وحساسية من دواء<span className="xs muted"> · طفل وهمي للتجربة</span></>)}</span>
-            <div style={{ flex: 1 }} />
-            <button className="hbtn" onClick={() => setLang(isAr() ? 'en' : 'ar')} title={L('Switch to Arabic', 'التبديل إلى الإنجليزية')}><b>{isAr() ? 'English' : 'العربية'}</b><span className="xs">{isAr() ? 'الإنجليزية' : 'Arabic'}</span></button>
-            <button className="hbtn more" onClick={() => setMore((v) => !v)} aria-expanded={more}><b>⋯ {L('More', 'المزيد')}</b></button>
-            <button className="hbtn fhir extra" onClick={() => { setMore(false); setFhir(true); }} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file."><b>{L('Health-record export', 'تصدير السجل')}</b><span className="xs">{L('for another system', 'لنظام آخر')}</span></button>
-            <button className="hbtn extra" onClick={() => { setMore(false); setLogOpen(true); }}><b>{L('What the agent did', 'ماذا فعل المساعد')}</b><span className="xs">{L('full record', 'السجل الكامل')}</span></button>
-            <button className="hbtn sos" onClick={() => setEmergency(true)}><b>{L('Emergency card', 'بطاقة الطوارئ')}</b><span className="xs">{L('& QR', 'مع رمز QR')}</span></button>
-            {confirmReset
-              ? <span className="resetq"><span className="xs">{L('Clear the memory in this browser?', 'مسح الذاكرة من هذا المتصفح؟')}</span><button className="btn sm primary" onClick={onReset}>{L('Yes, reset', 'نعم، ابدأ من جديد')}</button><button className="btn sm" onClick={() => setConfirmReset(false)}>{L('Cancel', 'إلغاء')}</button></span>
-              : <button className="hbtn extra" onClick={() => setConfirmReset(true)}><b>{L('Reset demo', 'إعادة التجربة')}</b><span className="xs">{L('start again', 'من البداية')}</span></button>}
-          </div>
-          <div className="mission">{L('Medical information is scattered across reports, prescriptions, visits and what parents notice at home. HealthBridge unifies it into one continuously updated picture of the child — and prepares the family and the doctor for every visit.', 'المعلومات الطبية متفرقة بين التقارير والوصفات والزيارات وما يلاحظه الأهل في البيت. يجمعها HealthBridge في صورة واحدة محدّثة للطفل، ويجهّز الأسرة والطبيب لكل زيارة.')}</div>
-          <div className="disclaimer">⚠ {L(<><b>AI medical assistant</b> — for clinical decision support only. Not a substitute for professional medical advice. Synthetic patient.</>, <><b>مساعد طبي بالذكاء الاصطناعي</b> · لدعم قرار الطبيب فقط، ولا يغني عن استشارة الطبيب. المريض وهمي.</>)}</div>
-          <div className="topbar">
-            <div className="seg screensw" role="tablist">
-              <button role="tab" aria-selected={view === 'home'} className={view === 'home' ? 'on' : ''} onClick={() => set({ view: 'home', role: 'parent' })}>👪 {L('Parent screen', 'شاشة الأهل')}</button>
-              <button role="tab" aria-selected={view === 'agent'} className={view === 'agent' ? 'on' : ''} data-tour="doctor" onClick={() => set({ view: 'agent', role: 'clinician' })}>🩺 {L('Doctor screen', 'شاشة الطبيب')}</button>
-            </div>
-
+          <div className="hdr1">
+            <div className="logo"><img src="/icon-192.png" alt="" /><div><div className="brand" style={{ fontSize: 18 }}>HealthBridge <span>AI</span></div></div></div>
+            <span className="pchip">{L(<><b>Youssef, {s.age}y</b> · Epilepsy &amp; medication allergy<span className="xs muted"> · synthetic</span></>, <><b>يوسف، {s.age} سنوات</b> · صرع وحساسية من دواء<span className="xs muted"> · طفل تجريبي</span></>)}</span>
             <span className="mono xs muted">{L('Demo date', 'تاريخ التجربة')} · {now.slice(0, 10) === DEMO_TODAY ? L('Wed 9 Dec 2026', 'الأربعاء 9 ديسمبر 2026') : now.slice(0, 10)} · {now.slice(11, 16)}</span>
             <div style={{ flex: 1 }} />
+            <button className="hbtn" onClick={() => setLang(isAr() ? 'en' : 'ar')} title={L('Switch to Arabic', 'التبديل إلى الإنجليزية')}><b>{isAr() ? 'English' : 'العربية'}</b></button>
           </div>
+          {/* one icon bar, like the phone's: the main places always visible, the emergency card always in reach, the rest under “More” */}
+          {(() => {
+            const toReview = m.findingOrder.filter((fid) => !/^(Closed|Dismissed|Accepted|Resolved|Updated)/.test(displayStatus(m, fid) || '')).length;
+            const go = (pg) => { setNavMore(false); setPage(pg); set({ view: 'home', role: 'parent' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+            const items = [
+              ['home', '🏠', L('Youssef’s file', 'ملف يوسف'), () => go(null), view === 'home' && !page],
+              ['report', '📄', L('Report', 'تقرير'), () => { setNavMore(false); setUpload({}); }, false, busy],
+              ['note', '✍️', L('Note', 'ملاحظة'), () => { go(null); setNoteSignal((n) => n + 1); }, false, busy],
+              ['explore', '✨', L('What it found', 'ما توصّل إليه'), () => go('explore'), view === 'home' && page === 'explore'],
+              ['meds', '💊', L('His medicines', 'أدويته'), () => go('meds'), view === 'home' && page === 'meds'],
+              ['visit', '📋', L('Next visit', 'الزيارة القادمة'), () => go('visit'), view === 'home' && page === 'visit'],
+              ['doctor', '🩺', L('Doctor', 'الطبيب'), () => { setNavMore(false); setPage(null); set({ view: 'agent', role: 'clinician' }); }, view === 'agent', false, toReview],
+              ['log', '🧾', L('Agent log', 'سجل الوكيل'), () => { setNavMore(false); setLogOpen(true); }, false],
+              ['sos', '🆘', L('Emergency', 'الطوارئ'), () => { setNavMore(false); setEmergency(true); }, false],
+            ];
+            return (
+              <nav className="navbar" aria-label={L('Main menu', 'القائمة الرئيسية')}>
+                {items.map(([k, ic, label, act, on, dis, badge]) => (
+                  <button key={k} className={`nav-it${on ? ' on' : ''}${k === 'sos' ? ' sos' : ''}`} aria-current={on ? 'page' : undefined} onClick={act} disabled={Boolean(dis)} {...(k === 'doctor' ? { 'data-tour': 'doctor' } : {})}>
+                    <span className="nav-ic" aria-hidden="true">{ic}</span><span className="nav-l">{label}</span>{badge > 0 && <span className="nav-bd" aria-label={L(`${badge} to review`, `${badge} للمراجعة`)}>{badge}</span>}
+                  </button>
+                ))}
+                <div className="nav-morewrap">
+                  <button className={`nav-it${navMore ? ' on' : ''}`} aria-expanded={navMore} onClick={() => { setNavMore((v) => !v); setConfirmReset(false); }}><span className="nav-ic" aria-hidden="true">⋯</span><span className="nav-l">{L('More', 'المزيد')}</span></button>
+                  {navMore && (
+                    <div className="nav-menu" role="menu">
+                      <button role="menuitem" onClick={() => go('today')}>😊 {L('How he is today', 'حالته اليوم')}</button>
+                      <button role="menuitem" onClick={() => { setNavMore(false); setFhir(true); }} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file.">📤 {L('Health-record export (FHIR)', 'تصدير السجل الصحي (FHIR)')}</button>
+                      <button role="menuitem" onClick={() => go('about')}>ℹ️ {L('About HealthBridge', 'عن HealthBridge')}</button>
+                      {confirmReset
+                        ? <div className="nav-confirm"><span className="xs">{L('Clear the memory in this browser and start again?', 'مسح الذاكرة من هذا المتصفح والبدء من جديد؟')}</span><div style={{ display: 'flex', gap: 6 }}><button className="btn sm primary" onClick={onReset}>{L('Yes, start again', 'نعم، ابدأ من جديد')}</button><button className="btn sm" onClick={() => setConfirmReset(false)}>{L('Cancel', 'إلغاء')}</button></div></div>
+                        : <button role="menuitem" onClick={() => setConfirmReset(true)}>↺ {L('Start again', 'البدء من جديد')}</button>}
+                    </div>
+                  )}
+                </div>
+              </nav>
+            );
+          })()}
         </header>
         )}
 
@@ -323,13 +347,13 @@ export default function Workspace({ session, onChange, onReset }) {
         )}
 
         {view === 'home' ? (
-          <Safe><ParentHome s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
+          <Safe><ParentHome page={page} onPage={(pg) => { setPage(pg); window.scrollTo({ top: 0, behavior: 'smooth' }); }} noteSignal={noteSignal} s={s} m={m} now={now} lastRun={lastRun} live={live} error={error} busy={busy} onRetry={() => retryInput && submit(retryInput.input, retryInput.after)}
             onUpload={() => setUpload({})}
             onGuide={(v) => { tourOn.set(v); setGuideOn(Boolean(v)); if (v) setHelp(null); }} onGuideStart={async () => { if (busy) return false; try { await startFresh(); return true; } catch (e) { setError(e.message); return false; } }} onTrySample={trySample} onTryNote={tryNote} onTryConcern={tryConcern} onTryConcernDoc={tryConcernDoc} judge={session.tour ?? /[?&]tour/.test(window.location.search)} onJudge={(v) => set({ tour: v })} onShowDoctor={() => set({ view: 'agent', role: 'clinician' })} onFhir={() => setFhir(true)} onSendNote={(text) => addEvent('observation', { text })} onSendInput={(data) => addEvent('observation', data)} onDoctor={() => setDoctor(true)} onEmergency={() => setEmergency(true)}
             onUpdateItem={(fid, text) => setAnswer({ itemId: fid, question: text, preset: '', by: 'ai', title: L('Update', 'تحديث'), asker: L('YOUR UPDATE ON', 'تحديثكم على'), choices: ITEM_CHOICES })}
             onAnswer={(id) => { const r = m.infoRequests[id] || openQuestion; if (!r) return; if (r.kind === 'identify' || r.kind === 'unclear') setHelp(r); else setAnswer({ id: r.id, question: qText(r), preset: '', finding: r.finding, by: r.by, choices: r.choices || [] }); }} /></Safe>
         ) : (<>
-        <button className="backfam" onClick={() => set({ view: 'home', role: 'parent' })}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>
+        <button className="backfam" onClick={() => { setPage(null); set({ view: 'home', role: 'parent' }); }}>{isAr() ? '→' : '←'} {L('Back to the family screen', 'العودة إلى شاشة الأسرة')}</button>
         <Safe><DoctorScreen s={s} m={m} run={shown} live={live} busy={busy} onReview={(fid, preset) => openReview(fid, preset)} onWhy={setDrawer} onExplain={setWhy} onChanged={(fid) => { const f = m.findings[fid]; if (f?.versions.length > 1) setChanged(f.latest.id); }}>
         <div className="backhome"><span>{L('How the agent works on the same memory: timeline, plan before acting, real execution events, evidence and what changed.', 'كيف يعمل المساعد على الذاكرة نفسها: الخط الزمني، والخطة قبل التنفيذ، وخطوات التنفيذ الفعلية، والأدلة، وما الذي تغيّر.')}</span></div>
         <div className="body" dir="ltr">
@@ -356,7 +380,7 @@ export default function Workspace({ session, onChange, onReset }) {
         </DoctorScreen></Safe>
         </>)}
       </div>
-      <div className="footer foot2"><span>{L('HealthBridge AI · demo environment · synthetic data · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser', 'HealthBridge AI · نسخة تجريبية · بيانات وهمية · ليست للاستخدام الطبي الحقيقي · القواعد لم تُعتمد طبياً بعد · الذاكرة تبقى في هذا المتصفح')}</span><span>{L('Built with pediatric medication-safety and human-oversight principles', 'مبني على مبادئ سلامة أدوية الأطفال وإشراف الطبيب')}</span></div>
+      <div className="footer foot2"><span>{L('HealthBridge AI · demo environment · synthetic data · not a substitute for a doctor, who decides · not for real clinical use · prototype rules are not clinically validated · memory stays in this browser', 'HealthBridge AI · نسخة تجريبية · بيانات تجريبية · لا تغني عن الطبيب، والقرار له · ليست للاستخدام الطبي الحقيقي · القواعد لم تُعتمد طبياً بعد · الذاكرة تبقى في هذا المتصفح')}</span><span>{L('Built with pediatric medication-safety and human-oversight principles', 'مبني على مبادئ سلامة أدوية الأطفال وإشراف الطبيب')}</span></div>
 
       {drawer && <FindingDrawer m={m} fid={drawer} now={now} role={role} onClose={() => setDrawer(null)} onReview={(fid) => openReview(fid)} onWhatChanged={(id) => { setDrawer(null); setChanged(id); }} />}
       {changed && <WhatChanged log={log} versionId={changed} today={DEMO_TODAY} onSelect={setChanged} onClose={() => { setChanged(null); advance('whatchanged1'); }} onReview={(fid) => openReview(fid)} />}
