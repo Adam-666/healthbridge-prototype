@@ -14,9 +14,7 @@ const CONCEPTS = [
 
 // One welcome card for everyone (families and judges), in both languages.
 function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode, code, setCode }) {
-  // an explicit agreement before anything runs: a prototype, made-up data, not medical advice
-  const [agreed, setAgreed] = useState(() => { try { return localStorage.getItem('healthbridge.agreed.v1') === '1'; } catch { return false; } });
-  const agree = (v) => { setAgreed(v); try { localStorage.setItem('healthbridge.agreed.v1', v ? '1' : '0'); } catch { /* storage may be blocked */ } };
+  // a short notice instead of a checkbox: the button opens the file directly
   return (
     <div className="fam fam-welcome" style={{ marginTop: 24, paddingBottom: 32 }}>
       <div className="ph-top"><span className="ph-brand">HealthBridge AI</span><button className="ph-lang" onClick={() => setLang(isAr() ? 'en' : 'ar')}>{isAr() ? 'English' : 'العربية'}</button></div>
@@ -35,9 +33,9 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
             <input value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" spellCheck={false} aria-label={L('Access code', 'رمز الدخول')} style={{ minHeight: 44, borderRadius: 14, border: '1.5px solid #CFE6E0', padding: '0 12px', font: 'inherit' }} />
           </label>
         )}
-        <label className="ph-agree"><input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} /> <span>{L('I understand: this is a competition prototype with a made-up child and made-up data. It is not medical advice and does not replace a doctor; please do not enter real patient information.', 'أفهم أن هذا نموذج تجريبي لمسابقة، بطفل وبيانات تجريبية. لا يقدّم استشارة طبية ولا يغني عن الطبيب، ولن أُدخل بيانات مريض حقيقي.')}</span></label>
-        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={!agreed || busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Open Youssef’s health file', 'افتحوا ملف يوسف الصحي')}<small>{L('A complete health journey with synthetic medical records', 'رحلة صحية كاملة بسجلات طبية تجريبية')}</small></>}</button>
-        {hasSession && <button type="button" className="ph-linkbtn" style={{ alignSelf: 'center' }} onClick={onContinue} disabled={!agreed || busy}>↺ {L('Resume previous session', 'أكمل الجلسة السابقة')}</button>}
+        <p className="ph-notice" role="note">{L('Competition demo · Synthetic data only · Not medical advice. Do not enter real patient information.', 'نسخة تجريبية لمسابقة · بيانات تجريبية فقط · ليست استشارة طبية. لا تُدخلوا بيانات مريض حقيقي.')}</p>
+        <button className="ph-btn primary ph-big" onClick={() => onStart(false)} disabled={busy || (needCode && !code.trim())}>{busy ? L('One moment, preparing Youssef’s file…', 'لحظة، نجهّز ملف يوسف…') : <>▶ {L('Open Youssef’s health file', 'افتحوا ملف يوسف الصحي')}<small>{L('A complete health journey with synthetic medical records', 'رحلة صحية كاملة بسجلات طبية تجريبية')}</small></>}</button>
+        {hasSession && <button type="button" className="ph-linkbtn" style={{ alignSelf: 'center' }} onClick={onContinue} disabled={busy}>↺ {L('Resume previous session', 'أكمل الجلسة السابقة')}</button>}
         {error && <div className="ph-err">{error}</div>}
       </section>
       <p className="ph-fine">{L('Synthetic data only. A prototype for a competition; its rules are not clinically validated yet. The doctor always decides. The record stays in this browser.', 'كل البيانات تجريبية. نموذج تجريبي لمسابقة، وقواعده لم تُعتمد طبياً بعد. القرار دائماً للطبيب. السجل يبقى في هذا المتصفح.')}</p>

@@ -9,6 +9,19 @@ const MS_DAY = 864e5;
 const ms = (t) => new Date(t.length <= 16 ? t + ':00Z' : t).getTime();
 export const ageAt = (t) => Math.floor((ms(t) - ms(PATIENT.born + 'T00:00')) / (365.25 * MS_DAY));
 
+// What is known about an allergy whose report gives no reaction details: a family note about the same medicine family,
+// quoted with its date and source. The treatment is said to be unknown; nothing is added that no record says.
+const CLASS_WORDS = { penicillin: /augmentin|amoxi|penicillin|أوجمنتين|اوجمنتين|أوغمنتين|بنسلين|أموكس|اموكس/i };
+export function allergyNote(m, a) {
+  const re = CLASS_WORDS[a?.data?.cls]; if (!re) return null;
+  return (m.observations || []).find((o) => o.t <= a.t && re.test(o.data?.text || '')) || null;
+}
+export function allergyDetail(m, a) {
+  const o = allergyNote(m, a);
+  if (!o) return 'no reaction described in this report';
+  return `no reaction described in this report · family note, ${fmtDate(o.t)}: “${o.data.text}” · treatment details unknown`;
+}
+
 export function labState(d) {
   if (d.value != null && (d.range_low != null || d.range_high != null)) {
     if (d.range_high != null && d.value > d.range_high) return 'above range';
@@ -27,7 +40,7 @@ export function summary(m, now) {
   const acute = m.acute ? { title: m.acute.title, since: m.acute.since, resolved: m.acute.resolved } : null;
   const allergies = m.allergies.map((a) => ({
     id: a.id, title: a.data.title, confirmed: a.kind === 'clinical_fact', source: a.provenance?.label, t: a.t,
-    detail: a.kind === 'clinical_fact' ? `${a.data.severity || ''}`.trim() : (a.data.reaction_details || 'reaction details not recorded'),
+    detail: a.kind === 'clinical_fact' ? `${a.data.severity || ''}`.trim() : (a.data.reaction_details || allergyDetail(m, a)),
   }));
   const removedAllergies = m.removedAllergies.map((r) => ({ id: r.event.id, title: r.allergies.map((a) => a.data.title).join(', '), t: r.event.t, by: r.event.data.reviewer, evidence: r.event.data.evidence }));
   const allergyCls = new Set(m.allergies.map((a) => a.data.cls).filter(Boolean));

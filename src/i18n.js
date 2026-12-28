@@ -32,7 +32,11 @@ export function setLang(next) {
 // In Arabic text, a run of Latin letters and numbers (a medicine name, “250 mg”, “ALT 48 U/L”) is wrapped in
 // invisible direction marks so it keeps its left-to-right order inside the right-to-left sentence.
 const LATIN_RUN = /[A-Za-z0-9][A-Za-z0-9 .,:/%+\-–→×()'’·&_]*[A-Za-z0-9)%]|[A-Za-z0-9]/g;
-export const isolate = (t) => (typeof t === 'string' && /[\u0600-\u06FF]/.test(t) ? t.replace(LATIN_RUN, (x) => `\u2066${x}\u2069`) : t);
+// a closing bracket whose opening one lies outside the run (“(FHIR)”, “(1)”) stays outside the isolate too,
+// so the pair is drawn together by the right-to-left text and never shows as “((FHIR”
+const unbalanced = (x) => (x.match(/\)/g) || []).length > (x.match(/\(/g) || []).length;
+const wrap = (x) => { let tail = ''; while (x.endsWith(')') && unbalanced(x)) { tail = `)${tail}`; x = x.slice(0, -1); } return `\u2066${x}\u2069${tail}`; };
+export const isolate = (t) => (typeof t === 'string' && /[\u0600-\u06FF]/.test(t) ? t.replace(LATIN_RUN, wrap) : t);
 export const stripIsolates = (t) => (typeof t === 'string' ? t.replace(/[\u2066-\u2069]/g, '') : t);
 export const L = (en, ar) => (lang === 'ar' && ar != null ? isolate(ar) : en);
 

@@ -2,10 +2,11 @@
 // Every card is built from the agent's memory by fixed code (the level of worry comes from the code rules, never
 // from the AI). Nothing here adds a fact: drug names, dates and statuses come from the records.
 import { tourPick, CONCERN_NOTE_A, CONCERN_NOTE_D } from '../tour.js';
+import { allergyNote } from '../outputs.js';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import Safe from './Safe.jsx';
 import { fmtDate, medStatus, MED_STATUS } from '../client.js';
-import { L, dateL, isAr, setLang, term, doseL } from '../i18n.js';
+import { L, dateL, isAr, setLang, term, doseL, noteText } from '../i18n.js';
 
 const ATTENTION = new Set(['allergy_conflict', 'allergy_exposure', 'warning']);
 const OPEN = (st) => !/^(Accepted|Dismissed|Closed)/.test(st);
@@ -79,8 +80,12 @@ function ChangedInFile({ lr, m }) {
   );
 }
 
+// a medicine only on a recent prescription is “prescribed to him”, not “one he takes”, until the family says they started it
+const freshRx = (m, g) => ['unconfirmed', 'not_started'].includes(medStatus(m, g, m.events[m.events.length - 1]?.t || ''));
+
 // why an open follow-up is on the list: what the agent found, and in which paper (a stored fact versus a follow-up it worked out)
 function whyFollow(d) {
+  if (/^Updated/.test(d.status || '') && !/family says/.test(d.status)) return d.test ? L(`Found by the agent: a newer ${d.test} result is in his file; his doctor has not confirmed it yet`, `اكتشفه الوكيل: وصلت نتيجة ${d.test} أحدث إلى ملفه، ولم يؤكدها الطبيب بعد`) : L('Found by the agent: a newer record is in his file; his doctor has not confirmed it yet', 'اكتشفه الوكيل: صار في ملفه سجل أحدث، ولم يؤكده الطبيب بعد');
   if (['pending_review', 'open_concern'].includes(d.type)) return L(`Found by the agent: an abnormal ${d.lab?.culture ? 'urine culture' : 'urine test'} (${dateL(d.lab?.t)}) with no doctor’s review after it`, `اكتشفه الوكيل: ${d.lab?.culture ? 'مزرعة بول' : 'تحليل بول'} غير طبيعي (${dateL(d.lab?.t)}) ولا مراجعة طبيب بعده`);
   if (d.type === 'follow_up_missing' && d.test) return L(`Found by the agent: ${d.test} outside its range (${dateL(d.lab?.t)}) and no repeat after it`, `اكتشفه الوكيل: ${d.test} خارج المدى (${dateL(d.lab?.t)}) ولا إعادة بعده`);
   if (d.type === 'follow_up_missing') return L(`Found by the agent in an earlier report (${dateL(d.rec_from)}): a follow-up it asked for, not found yet`, `اكتشفه الوكيل من تقرير سابق (${dateL(d.rec_from)}): متابعة طلبها ولم نجدها بعد`);
@@ -100,7 +105,7 @@ export function cardFor(f, m, ids) {
   switch (d.type) {
     case 'follow_up_missing':
       if (/family says/.test(d.status)) return { kind: 'watch', calm: true, title: d.test ? L(`Recorded what you told us about ${d.test}`, `سجّلنا ما أخبرتمونا به عن تحليل ${d.test}`) : L('Recorded what you told us about the follow-up', 'سجّلنا ما أخبرتمونا به عن المتابعة'), body: L('It left the reminder list and stays on his doctor’s list until the doctor confirms it.', 'خرج من قائمة التذكير، ويبقى في قائمة طبيبه حتى يؤكده.'), note: famNote(d), source: L('Your update · for his doctor to confirm', 'تحديثكم · لتأكيد الطبيب') };
-      if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: L('The follow-up arrived: waiting for his doctor to confirm', 'وصلت المتابعة: ننتظر تأكيد الطبيب'), body: L('A newer record is now in his file. The alert stays on his doctor’s list until the doctor confirms it.', 'صار في ملفه سجل أحدث. ويبقى التنبيه في قائمة الطبيب حتى يؤكده.'), source: L('Follow-up check · his file', 'فحص المتابعة · ملفه') };
+      if (/^Updated/.test(d.status)) return { kind: 'watch', calm: true, title: d.test ? L(`${d.test} follow-up received · awaiting his doctor’s confirmation`, `وصلت متابعة ${d.test} · بانتظار تأكيد الطبيب`) : L('Follow-up received · awaiting his doctor’s confirmation', 'وصلت المتابعة · بانتظار تأكيد الطبيب'), body: L('A newer record is now in his file. The alert stays on his doctor’s list until the doctor confirms it.', 'صار في ملفه سجل أحدث. ويبقى التنبيه في قائمة الطبيب حتى يؤكده.'), source: L('Follow-up check · his file', 'فحص المتابعة · ملفه') };
       return {
         kind: 'watch', calm: true,
         title: d.test ? L(`A test to ask about: ${d.test}`, `تحليل اسألوا عنه: ${d.test}`) : L('A follow-up to ask about', 'متابعة اسألوا عنها'),
@@ -147,13 +152,13 @@ export function cardFor(f, m, ids) {
       const g = DRUG_AR[d.drug] || d.drug;
       if (d.same_class) return {
         kind: 'attention', ix: true,
-        title: L(`⚠️ Warning: ${d.drug} is in the same family as ${d.other}, which he takes`, `⚠️ تحذير: ${g} من نفس عائلة ${DRUG_AR[d.other] || d.other} الذي يأخذه`),
+        title: freshRx(m, d.other) ? L(`⚠️ Warning: ${d.drug} is in the same family as ${d.other}, which was prescribed to him`, `⚠️ تحذير: ${g} من نفس عائلة ${DRUG_AR[d.other] || d.other} الموصوف له`) : L(`⚠️ Warning: ${d.drug} is in the same family as ${d.other}, which he takes`, `⚠️ تحذير: ${g} من نفس عائلة ${DRUG_AR[d.other] || d.other} الذي يأخذه`),
         body: L('Two medicines of the same family together is rarely intended. Do not give the new one before asking his doctor or pharmacist whether it replaces the current one.', 'إعطاء دواءين من نفس العائلة معاً نادراً ما يكون مقصوداً. لا تعطوه الجديد قبل أن تسألوا الطبيب أو الصيدلي: هل هو بدل الحالي أم إضافة؟'),
         source: L('Duplicate check · his medicine list', 'فحص التكرار · قائمة أدويته'),
       };
       return {
         kind: 'attention', ix: true,
-        title: L(`⚠️ Warning: “${d.as_written}” is the same medicine he already takes (${d.drug})`, `⚠️ تحذير: «${d.as_written}» هو نفس دواء ${g} الذي يأخذه`),
+        title: freshRx(m, d.drug) ? L(`⚠️ Warning: “${d.as_written}” is the same medicine already prescribed to him (${d.drug})`, `⚠️ تحذير: «${d.as_written}» هو نفس دواء ${g} الموصوف له`) : L(`⚠️ Warning: “${d.as_written}” is the same medicine he already takes (${d.drug})`, `⚠️ تحذير: «${d.as_written}» هو نفس دواء ${g} الذي يأخذه`),
         body: L(`Same active ingredient${String(d.as_written).toLowerCase() === d.drug ? '' : ' under another brand name'}. Giving both means more than the intended dose. Do not give the new one before asking his doctor or pharmacist: does it replace the current one, or is it in addition?`,
           `نفس المادة الفعالة${String(d.as_written).toLowerCase() === d.drug ? '' : ' باسم تجاري مختلف'}. إعطاء الاثنين معاً يعني جرعة أكبر من المقصودة. لا تعطوه الدواء الجديد قبل أن تسألوا الطبيب أو الصيدلي: هل هو بدل الدواء الحالي أم إضافة إليه؟`),
         source: L('Duplicate check · his medicine list', 'فحص التكرار · قائمة أدويته'),
@@ -222,7 +227,7 @@ export function cardFor(f, m, ids) {
         body: L(`${d.test} was outside the range printed on its report. His doctor will read it with the rest of his story.`, `نتيجة ${d.test} خارج المدى المطبوع على التقرير. سيقرؤها طبيبه مع بقية قصته.`),
       };
     case 'warning':
-      if ((d.rules || []).includes('R-WARN-04')) return { kind: 'attention', allergyLine: false, emergency: true, title: L('Trouble breathing: contact his doctor now', 'صعوبة في التنفس: تواصل مع طبيبه الآن'), body: L('Trouble breathing is a danger sign in a child. If it is severe, or his lips turn blue, call an ambulance (998 in the UAE).', 'صعوبة التنفس علامة خطر عند الأطفال. وإن كانت شديدة، أو ازرقّت شفتاه، فاتصل بالإسعاف فوراً (998 في الإمارات · 123 في مصر).'), source: L('Safety rule · your note', 'قاعدة سلامة · ملاحظتك') };
+      if ((d.rules || []).includes('R-WARN-04')) return { kind: 'attention', allergyLine: false, emergency: true, title: L('Trouble breathing: contact his doctor now', 'صعوبة في التنفس: تواصل مع طبيبه الآن'), body: L('Trouble breathing is a danger sign in a child. If it is severe, or his lips turn blue, call your local emergency number (998 in the UAE).', 'صعوبة التنفس علامة خطر عند الأطفال. وإن كانت شديدة، أو ازرقّت شفتاه، فاتصل بالإسعاف فوراً (998 في الإمارات · 123 في مصر).'), source: L('Safety rule · your note', 'قاعدة سلامة · ملاحظتك') };
       return { kind: 'attention', title: L('Something to check with his doctor now', 'أمر يحتاج طبيبه الآن'), body: L('Your note describes a danger sign. Contact his doctor now.', 'ملاحظتك تصف علامة خطر. تواصل مع طبيبه الآن.'), source: L('Safety rule · your note', 'قاعدة سلامة · ملاحظتك') };
     default:
       return { kind: 'attention', title: L('Something to check with his doctor', 'أمر يحتاج مراجعته مع طبيبه'), body: d.statement };
@@ -244,7 +249,7 @@ const PLAN_PLAIN = {
   allergies: ['Comparing it with his recorded allergies', 'نقارنه بالحساسية المسجّلة في ملفه'],
   meds: ['Comparing it with his current medicines', 'نقارنه بأدويته الحالية'],
   obs_meds: ['Looking through your earlier notes', 'نبحث في ملاحظاتكم السابقة'],
-  dose: ['Checking the dose', 'نتحقق من الجرعة'],
+  dose: ['Checking that his weight is on file (we never calculate doses)', 'نتأكد أن وزنه مسجّل (لا نحسب الجرعات)'],
   consistency: ['Making sure his records agree', 'نتأكد أن سجلاته لا تتعارض'],
   lab_range: ['Comparing the result with the range on the report', 'نقارن النتيجة بالمدى المطبوع على التقرير'],
   link_awaiting: ['Linking it to an alert that was waiting for this test', 'نربطها بتنبيه كان ينتظر هذا التحليل'],
@@ -339,8 +344,8 @@ function stageOf(live) {
 // What the family should do now: only from the open alert levels set by the code rules.
 function actionLine(m, lr) {
   const touched = (lr?.data.findings || []).map((id) => m.findings[id]).filter(Boolean);
-  if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call an ambulance (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
-  if (touched.some((f) => /Improving per parent/.test(f.latest.data.status))) return ['today', L('Contact his doctor today. If breathing gets hard again, or his lips or face swell, call an ambulance (998 in the UAE · 123 in Egypt).', 'تواصلوا مع طبيبه اليوم. وإن عادت صعوبة التنفس أو تورّمت شفتاه أو وجهه فاتصلوا بالإسعاف (998 في الإمارات · 123 في مصر).')];
+  if (touched.some((f) => /Needs clinician review now/.test(f.latest.data.status))) return ['now', L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call your local emergency number (998 in the UAE).', 'اتصل بطبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).')];
+  if (touched.some((f) => /Improving per parent/.test(f.latest.data.status))) return ['today', L('Contact his doctor today. If breathing gets hard again, or his lips or face swell, call your local emergency number (998 in the UAE · 123 in Egypt).', 'تواصلوا مع طبيبه اليوم. وإن عادت صعوبة التنفس أو تورّمت شفتاه أو وجهه فاتصلوا بالإسعاف (998 في الإمارات · 123 في مصر).')];
   const ixRun = lr?.data.ddi_screening?.pairs?.some((p) => p.status === 'mention_found');
   const dupF = touched.find((f) => f.latest.data.type === 'duplicate_medicine' && !/^(Dismissed|Closed|Accepted)/.test(f.latest.data.status));
   if (dupF) return null; // the red banner already gives the instruction
@@ -485,7 +490,14 @@ function NowPanel({ live, lastRun, m, error, onRetry, onItem }) {
           </div>
           <details className="ph-found" open>
             <summary>{lr.data.agent?.ok ? L('What the agent did, step by step', 'ماذا فعل المساعد، خطوة بخطوة') : L('What it found, step by step', 'ماذا وجد، خطوة بخطوة')}</summary>
-            <ol>{stepsFromRun(lr, m).map(([ic, tx], i) => <li key={i} style={{ animationDelay: `${i * 0.2}s` }}><span className="ic">{ic}</span><span>{tx}</span></li>)}</ol>
+            <ol>{(() => {
+              // the interaction-screening lines can be long: shown folded under one line, so the main steps stay readable
+              const all = stepsFromRun(lr, m), ix = all.filter(([ic]) => ic === '💊');
+              const rows = ix.length > 1 ? all.filter(([ic], i) => ic !== '💊' || i === all.findIndex(([c]) => c === '💊')) : all;
+              return rows.map(([ic, tx], i) => (ix.length > 1 && ic === '💊'
+                ? <li key={i} style={{ animationDelay: `${i * 0.2}s` }}><span className="ic">💊</span><details className="ph-ixd"><summary>{L(`Medicine interaction screening · ${ix.length} checks (tap to see)`, `فحص التداخلات الدوائية · ${ix.length} فحوص (اضغط للعرض)`)}</summary><ul>{ix.map(([, t], k) => <li key={k}>{t}</li>)}</ul></details></li>
+                : <li key={i} style={{ animationDelay: `${i * 0.2}s` }}><span className="ic">{ic}</span><span>{tx}</span></li>));
+            })()}</ol>
           </details>
         </>
       )}
@@ -507,13 +519,14 @@ function storyPoints(m, ids) {
     const rx = (conflict.latest.data.evidence || []).map((id) => ids[id]).filter((e) => e?.kind === 'prescription').pop();
     const drug = rx?.data?.extracted?.medicine || rx?.data?.extracted?.generic || '';
     pts.push({ grp: 'attention', kind: 'danger', wow: true, fresh: lastCycle != null && conflict.latest.data.cycle === lastCycle,
-      title: L(`Do not give the next dose of ${drug} before you talk to his doctor or pharmacist.`, `لا تعطِه الجرعة التالية من ${drug} قبل أن تكلّم طبيبه أو الصيدلي.`),
+      title: L(`The new prescription conflicts with his recorded penicillin allergy: do not give ${drug} before you talk to his doctor or pharmacist.`, `الوصفة الجديدة تتعارض مع حساسيته المسجّلة من البنسلين: لا تعطوه ${drug} قبل أن تكلّموا طبيبه أو الصيدلي.`),
       body: L(`Youssef has a severe penicillin allergy on record, and today’s prescription has ${drug}, which is in the penicillin family.`, `يوسف لديه حساسية شديدة مسجّلة من البنسلين، والوصفة الجديدة فيها ${drug}، وهو من عائلة البنسلين.`) + (/Accepted/.test(conflict.latest.data.status) ? L(' His doctor has confirmed this alert.', ' وقد أكّد الطبيب هذا التنبيه.') : ''),
       line998: true,
       source: L(`Sources: ${allergy?.provenance.label || 'record'}, ${dateL(allergy?.t)} · new prescription, ${dateL(rx?.t)}`, `المصدر: ${/hospital/i.test(allergy?.provenance.label || '') ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy?.t)} · الوصفة الجديدة، ${dateL(rx?.t)}`) });
     void c;
   } else if (allergy) {
-    pts.push({ grp: 'attention', kind: 'info', title: L('Important allergy information', 'معلومة مهمة عن الحساسية'), body: L(`Youssef has a recorded penicillin allergy. Always mention it before any new medicine.`, `يوسف لديه حساسية مسجّلة من البنسلين. اذكرها دائماً قبل أي دواء جديد.`), source: L(`Source: ${allergy.provenance.label}, ${dateL(allergy.t)}`, `المصدر: ${/hospital/i.test(allergy.provenance.label) ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy.t)}`) });
+    const fn = allergyNote(m, allergy);
+    pts.push({ grp: 'attention', kind: 'info', title: L('Important allergy information', 'معلومة مهمة عن الحساسية'), body: L(`Youssef has a recorded penicillin allergy. Always mention it before any new medicine.`, `يوسف لديه حساسية مسجّلة من البنسلين. اذكرها دائماً قبل أي دواء جديد.`) + (fn ? L(` A family note (${dateL(fn.t)}) says: “${fn.data.text}” The treatment given then is unknown.`, ` ملاحظة الأسرة (${dateL(fn.t)}): «${noteText(fn)}» والعلاج الذي أُعطي حينها غير معروف.`) : ''), source: L(`Source: ${allergy.provenance.label}, ${dateL(allergy.t)}`, `المصدر: ${/hospital/i.test(allergy.provenance.label) ? 'تقرير المستشفى' : 'سجله'}، ${dateL(allergy.t)}`) });
   } else if (m.removedAllergies?.length) {
     const r = m.removedAllergies[0]; const title = r.allergies.map((a) => a.data.title).join(', ');
     pts.push({ grp: 'attention', kind: 'info', title: L('Allergy removed by his doctor', 'أزال الطبيب الحساسية'), body: L(`${title} was removed from his active record by his doctor on ${dateL(r.event.t)}. It stays in his history.`, `أزال الطبيب ${term(title)} من سجله الحالي في ${dateL(r.event.t)}، وتبقى في تاريخه الصحي.`) });
@@ -568,7 +581,7 @@ function storyPoints(m, ids) {
     const c = cardFor(f, m, ids);
     const card = { fresh: lastCycle != null && f.latest.data.cycle === lastCycle, kind: c.calm ? 'watch' : c.kind === 'attention' ? 'danger' : 'watch', title: c.title, body: c.body, source: c.source, line998: c.allergyLine, note: c.note || null, link: c.link || null, ix: c.ix,
       item: ['pending_review', 'open_concern', 'follow_up_missing'].includes(f.latest.data.type) && !/^(Closed|Updated|Dismissed|Accepted)/.test(f.latest.data.status) ? { fid: f.id, text: `${c.title}. ${typeof c.body === 'string' ? c.body : ''}` } : null,
-      grp: ['pending_review', 'follow_up_missing'].includes(f.latest.data.type) ? 'follow' : (c.ix || (!c.calm && c.kind === 'attention') || f.latest.data.type === 'open_concern') ? 'attention' : 'review', why: whyFollow(f.latest.data) };
+      grp: ['pending_review', 'follow_up_missing'].includes(f.latest.data.type) && !/^Updated/.test(f.latest.data.status) ? 'follow' : (c.ix || (!c.calm && c.kind === 'attention') || f.latest.data.type === 'open_concern') ? 'attention' : 'review', why: whyFollow(f.latest.data) };
     if (c.ix) pts.unshift(card); else pts.push(card);
   }
   // what the last upload or note changed comes first, marked “new”, so it is never buried under older alerts
@@ -809,7 +822,8 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
   const coach = replay != null ? replay : -1;
   // a first visit on an untouched file starts the guide by itself (held as a step, so the first upload does not end it)
   // (not in the judges' tour: there the tiles run with the full AI, and a hidden guide would switch them to fast mode)
-  // the quick guide starts only when asked (“New here? Take the quick tour”), never by itself
+  // restored as before: an untouched file on a first visit starts the guide by itself (not when the link opens the cases page, ?tour=1)
+  useEffect(() => { const q = new URLSearchParams(window.location.search).get('tour') === '1'; if (replay == null && !tourOff && !judge && !q && !page && userRuns.length === 0) setReplay(0); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // switching to the judges' tour, or tapping one of its tiles, ends the guide, so every tile uses the full AI
   useEffect(() => { if (judge && replay != null) { setReplay(null); setWrong(null); } }, [judge]); // eslint-disable-line react-hooks/exhaustive-deps
   const [wrong, setWrong] = useState(null); // the paper or note that arrived is not the one this step asks for
@@ -891,7 +905,7 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
       {/* 5 · doctor's instructions and treatment plan */}
       <section className="ph-card">
         <h2>💊 {L('Doctor’s instructions and medicines', 'تعليمات الطبيب والأدوية')}</h2>
-        <div className="ph-sub">{L('Current medicines', 'الأدوية الحالية')}</div>
+        <div className="ph-sub">{L('Current and newly prescribed medicines', 'الأدوية الحالية والموصوفة حديثاً')}</div>
         <ul className="ph-medlist">
           {curMeds.map((x) => {
             const rx = (m.meds[x.name] || m.meds[`unlisted:${x.name}`])?.start;
@@ -907,7 +921,7 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
           })}
         </ul>
         {pastMeds.length > 0 && <><div className="ph-sub">{L('Earlier medicines', 'أدوية سابقة')}</div>
-          <ul className="ph-medlist past">{pastMeds.map((o) => <li key={o.id} dir="auto">{(o.data.extracted.medicines || []).map((x) => x.as_written || x.generic).join('، ') || (o.data.extracted.medicines_mentioned || []).join('، ')} · {dateL(o.t)}</li>)}</ul></>}
+          <ul className="ph-medlist past">{pastMeds.map((o) => <li key={o.id} dir="auto">{(o.data.extracted.medicines || []).map((x) => x.as_written || x.generic).join('، ') || (o.data.extracted.medicines_mentioned || []).join('، ')} · {dateL(o.t)}<span className="ph-mute" style={{ display: 'block' }}>{L('Family note: ', 'ملاحظة الأسرة: ')}«{noteText(o)}»</span></li>)}</ul></>}
         <span className="ph-mute">{L('From his record. If a medicine’s status is not recent, confirm it with his doctor.', 'المعلومات مأخوذة من سجله. وإن لم تكن حالة الدواء حديثة فتأكد منها مع الطبيب.')}</span>
       </section>
 
@@ -973,6 +987,11 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
           <h1>{hour < 12 ? L(`Good morning, ${name}’s family`, `صباح الخير يا عائلة ${name}`) : L(`Good evening, ${name}’s family`, `مساء الخير يا عائلة ${name}`)} ☀️</h1>
           <span>{name} · {s.age} {L('years', 'سنوات')} · {s.conditions.map((c) => term(c.title)).join(' · ')}</span>
         </div>
+        <button className="ph-how" disabled={busy} onClick={async () => { const ok = await onGuideStart?.(); if (ok === false) return; runCount.current = 0; setWrong(null); setReplay(0); }}>
+          <i className="ph-play" aria-hidden="true">▶</i>
+          <span><b>{L('Tap here: Quick step-by-step tour of HealthBridge', 'اضغط هنا: جولة سريعة تشرح التطبيق خطوة بخطوة')}</b><small>{L('5 practical steps · ~1 min', '5 خطوات تطبيقية · حوالي دقيقة')}</small></span>
+          <i className="ph-go" aria-hidden="true">{L('→', '←')}</i>
+        </button>
       </div>
 
 
@@ -1028,9 +1047,11 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
         {[['attention', L('Needs attention now', 'يحتاج انتباهاً الآن')], ['follow', null], ['review', L('To review with his doctor', 'للمراجعة مع الطبيب')]].map(([g, head]) => {
           const ps = story.filter((p) => (p.grp || 'review') === g);
           if (!ps.length) return null;
+          // only stored safety facts (no active conflict, nothing new to act on): a calmer heading
+          if (g === 'attention' && ps.every((p) => p.kind === 'info')) head = L('Important safety information', 'معلومات سلامة مهمة');
           if (g === 'follow') return (
             <div key={g} className="ph-grp">
-              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة · ${ps.length}`)}</div>
+              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة (${ps.length})`)}</div>
               <div className="ph-follow">
                 {ps.map((p, i) => (
                   <div key={i} className="ph-frow">
@@ -1059,7 +1080,7 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
               </>
             ) : <p>{p.body}</p>}
             {!p.bullets && p.note && <p className="note">{p.note}</p>}
-            {p.line998 && <div className="ph-998"><span className="ph-reddot" /><span>{L(<>If his lips or face swell, or he struggles to breathe: <b>call 998 now</b>.</>, <>إذا تورّمت شفتاه أو وجهه، أو صعب عليه التنفّس: <b>اتصل بالإسعاف فوراً</b> (998 في الإمارات · 123 في مصر).</>)}</span></div>}
+            {p.line998 && <div className="ph-998"><span className="ph-reddot" /><span>{L(<>If his lips or face swell, or he struggles to breathe: <b>call your local emergency number now</b> (998 in the UAE).</>, <>إذا تورّمت شفتاه أو وجهه، أو صعب عليه التنفّس: <b>اتصل بالإسعاف فوراً</b> (998 في الإمارات · 123 في مصر).</>)}</span></div>}
             {p.item && <UpdateButton onItem={onUpdateItem} fid={p.item.fid} text={p.item.text} light />}
             {p.source && <span className="ph-src">{p.source}{p.link && <> · <a href={p.link} target="_blank" rel="noreferrer">DailyMed</a></>}</span>}
           </div>
@@ -1071,13 +1092,7 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
       </section>
 
       <Coach step={coach} ctx={coachCtx} busy={busy || Boolean(live)} onNext={() => (coach >= LAST ? stopCoach() : setReplay(COACH(coachCtx)[coach].act ?? coach + 1))} onSkip={stopCoach} />
-      {/* phones: four actions always within reach, so nothing seems to disappear while scrolling */}
-      <nav className="ph-bottom" aria-label={L('Quick actions', 'اختصارات')}>
-        <button onClick={onUpload} disabled={busy}><span>📄</span>{L('Report', 'تقرير')}</button>
-        <button onClick={() => { setNoteOpen(true); setTimeout(() => noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80); }} disabled={busy}><span>✍️</span>{L('Note', 'ملاحظة')}</button>
-        <button onClick={() => { const el = document.getElementById('ph-story'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('ph-flash'); setTimeout(() => el?.classList.remove('ph-flash'), 1400); }}><span>💚</span>{L('Understood', 'ماذا فهمنا')}{story.filter((p) => p.fresh).length > 0 && <i className="ph-badge">{story.filter((p) => p.fresh).length}</i>}</button>
-        <button data-tour="doctor" onClick={onShowDoctor}><span>🩺</span>{L('Doctor', 'الطبيب')}</button>
-      </nav>
+      {/* phones: the bottom bar (five actions and “More”) is drawn by the workspace, on every screen */}
     </div>
   );
 }

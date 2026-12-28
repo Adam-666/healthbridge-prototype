@@ -1,7 +1,8 @@
 import { L } from '../i18n.js';
 import { fmtDate, relTime, titleOf, provText, factStatus, displayStatus, statusClass, plainStatus } from '../client.js';
+import { allergyNote } from '../outputs.js';
 
-function FactCard({ e, now, hit }) {
+function FactCard({ e, now, hit, m }) {
   const obs = e.kind === 'observation';
   return (
     <div className={`fcard${hit ? ' hit' : ''}${obs ? ' obs' : ''}`}>
@@ -10,7 +11,7 @@ function FactCard({ e, now, hit }) {
         <span className={`prov ${e.provenance?.source}`}>{provText(e)}</span>
       </div>
       <div className="title">{titleOf(e)}</div>
-      <div className="meta">{e.provenance?.label} · {fmtDate(e.t)} · {relTime(e.t, now)}<br />Status: <b style={{ color: 'var(--ink)' }}>{factStatus(e)}</b>{e.kind === 'allergy' && !e.data.reaction_details ? ' · reaction details not recorded' : ''}</div>
+      <div className="meta">{e.provenance?.label} · {fmtDate(e.t)} · {relTime(e.t, now)}<br />Status: <b style={{ color: 'var(--ink)' }}>{factStatus(e)}</b>{e.kind === 'allergy' && !e.data.reaction_details ? (() => { const o = m && allergyNote(m, e); return o ? L(` · family note, ${fmtDate(o.t)}: “${o.data.text}”`, ` · ملاحظة الأهل، ${fmtDate(o.t)}: «${o.data.text}»`) : L(' · no reaction described in this report', ' · لم يصف هذا التقرير التفاعل'); })() : ''}</div>
     </div>
   );
 }
@@ -46,7 +47,7 @@ export default function Focus({ m, now, ids, hit, findingIds, onOpen }) {
       {cols.map((col) => (
         <div key={col.k}>
           <div className="fcol-h" style={{ color: col.c, borderColor: col.b }}><span>{col.k}</span><span>{col.items.length ? `${col.items.length} in focus` : ''}</span></div>
-          {col.items.slice(0, 2).map((e) => <FactCard key={e.id} e={e} now={now} hit={hit.has(e.id)} />)}
+          {col.items.slice(0, 2).map((e) => <FactCard key={e.id} e={e} now={now} m={m} hit={hit.has(e.id)} />)}
           {col.items.length > 2 && <div className="xs muted">+{col.items.length - 2} more on the timeline</div>}
           {!col.items.length && <div className="xs muted">{L('Nothing in focus.', 'لا شيء هنا.')}</div>}
         </div>

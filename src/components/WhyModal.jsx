@@ -16,7 +16,7 @@ export default function WhyModal({ m, s, fid, onClose, onEvidence }) {
     [L('Age', 'العمر'), `${s.age} ${L('years', 'سنوات')}`],
     [L('Weight', 'الوزن'), m.weight ? `${m.weight.data.value} kg` : L('not recorded', 'غير مسجّل')],
     [L('Allergies', 'الحساسية'), s.allergies.map((a) => term(a.title)).join(' · ') || L('none active', 'لا توجد')],
-    [L('Current medicines', 'الأدوية الحالية'), s.meds.map((x) => `${x.name} ${doseL(x.dose) || ''}`).join(' · ')],
+    [L('Current and newly prescribed medicines', 'الأدوية الحالية والموصوفة حديثاً'), s.meds.map((x) => `${x.name} ${doseL(x.dose) || ''}`).join(' · ')],
     ...(alt ? [[L('Latest ALT', 'آخر ALT'), `${alt.data.value} ${alt.data.unit} · ${dateL(alt.t)} (${alt.data.range_low}–${alt.data.range_high})`]] : []),
   ];
   return (

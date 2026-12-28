@@ -29,7 +29,9 @@ export function ReviewDialog({ m, fid, preset = {}, onSubmit, onClose, busy }) {
   const v = f.latest.data;
   const [action, setAction] = useState(preset.action || 'accept');
   const [reason, setReason] = useState(preset.reason || '');
-  const [question, setQuestion] = useState(preset.question || '');
+  // a ready, plain question the doctor can edit: for a missing repeat test, ask whether it was done and for the report
+  const [question, setQuestion] = useState(preset.question || (v.type === 'follow_up_missing' && v.test
+    ? L(`Has Youssef had a new ${v.test} test? If yes, please upload the report.`, `هل أجرى يوسف تحليل ${v.test} جديداً؟ إن كان نعم، فارفعوا التقرير من فضلكم.`) : ''));
   const [ask, setAsk] = useState('parent');
   const [fact, setFact] = useState(preset.record_fact ?? false);
   const [err, setErr] = useState(null);

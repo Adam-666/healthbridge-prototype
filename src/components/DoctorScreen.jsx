@@ -7,6 +7,8 @@ import { L, dateL, term, doseL, noteText } from '../i18n.js';
 import { weightPlausible } from '../outputs.js';
 import { docDate } from '../../lib/agent/consistency.js';
 
+// a medicine only on a recent prescription is “prescribed”, not “taken”, until the family says they started it
+const freshRx = (m, g) => ['unconfirmed', 'not_started'].includes(medStatus(m, g, m.events[m.events.length - 1]?.t || ''));
 const OPEN = (st) => !/^(Accepted|Dismissed|Closed)/.test(st);
 const KIND_LABEL = () => ({
   observation: L('Parent observation', 'ملاحظة من الأهل'), lab_result: L('Laboratory record', 'سجل تحليل'), prescription: L('Prescription', 'وصفة'),
@@ -21,11 +23,15 @@ function briefOf(f, m, ids) {
   const ev = (d.evidence || []).map((id) => ids[id]).filter(Boolean);
   if (d.type === 'follow_up_missing') {
     return {
-      title: d.test ? L(`Follow-up not found: ${d.test}`, `لم نجد متابعة: ${d.test}`)
+      title: d.test ? (/^Updated/.test(d.status) && !/family says/.test(d.status) ? L(`${d.test} follow-up received · awaiting clinician confirmation`, `وصلت متابعة ${d.test} · بانتظار تأكيد الطبيب`) : /family says/.test(d.status) ? L(`${d.test} follow-up: family update · for the doctor to confirm`, `متابعة ${d.test}: تحديث من الأهل · لتأكيد الطبيب`) : L(`Follow-up not found: ${d.test}`, `لم نجد متابعة: ${d.test}`))
         : L(`Follow-up ${d.rec_target ? `with ${d.rec_target} ` : ''}asked for on ${dateL(d.rec_from)}: no record of it yet`, `متابعة ${d.rec_target ? `عند ${DEPT_AR[String(d.rec_target).toLowerCase().replace(/^paediatric |^pediatric /, '')] || d.rec_target} ` : ''}طُلبت في ${dateL(d.rec_from)}: لم نجد توثيقاً لها`) + (d.rec_target ? '' : ` · “${String(d.recommendation || '').slice(0, 70)}”`),
-      bullets: d.lab ? [L(d.statement, `${d.test} = ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''})، ولم نجد نتيجة ${d.test} بعدها في السجلات المتاحة.`), L(d.reason, 'وُثّقت نتيجة غير طبيعية، ولم نجد توثيقاً لتحليل متابعة في السجلات المتاحة لنا؛ وهذا لا يعني أن المتابعة لم تحدث.')]
+      bullets: d.lab && d.newer && !/family says/.test(d.status) ? [
+        L(`Earlier ${d.test}: ${d.lab.value} ${d.lab.unit} on ${dateL(d.lab.t)} (outside the report range ${d.lab.low ?? ''}–${d.lab.high ?? ''}).`, `${d.test} السابق: ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''}).`),
+        L(`Follow-up ${d.test} received: ${d.newer.value} ${d.newer.unit} on ${dateL(d.newer.t)}.`, `وصلت متابعة ${d.test}: ${d.newer.value} ${d.newer.unit} في ${dateL(d.newer.t)}.`),
+        L('The result has arrived; it has not been confirmed by a clinician yet.', 'وصلت النتيجة، ولم يؤكدها الطبيب بعد.')]
+      : d.lab ? [L(d.statement, `${d.test} = ${d.lab.value} ${d.lab.unit} في ${dateL(d.lab.t)} (خارج مدى التقرير ${d.lab.low ?? ''}–${d.lab.high ?? ''})، ولم نجد نتيجة ${d.test} بعدها في السجلات المتاحة.`), L(d.reason, 'وُثّقت نتيجة غير طبيعية، ولم نجد توثيقاً لتحليل متابعة في السجلات المتاحة لنا؛ وهذا لا يعني أن المتابعة لم تحدث.')]
         : [L(d.statement, `أوصى ${d.where || 'مستند'} في ${dateL(d.rec_from)}: «${d.recommendation}»، ولم نجد ما يطابقها في السجلات المتاحة بعد ذلك (الموعد المتوقع نحو ${dateL(d.rec_due)}).`), L(d.reason, 'لم نجد توثيقاً للمتابعة. هذا لا يعني أنها لم تحدث؛ ربما لم يُرفع تقريرها.')],
-      review: L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
+      review: d.newer && !/family says/.test(d.status) ? L('Confirm the follow-up result, and whether anything else is needed.', 'تأكيد نتيجة المتابعة، وهل يلزم شيء آخر.') : L('Whether a repeat or visit is needed, or was done elsewhere.', 'هل تلزم إعادة أو زيارة، أم تمت في مكان آخر.'),
       extra: d.family_note ? L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”${d.snooze_until ? ` (reminders paused until ${dateL(d.snooze_until)})` : ''}.`, `تحديث الأهل، ${dateL(d.family_t)}: «${d.family_note}»${d.snooze_until ? ` (التذكير متوقف حتى ${dateL(d.snooze_until)})` : ''}.`) : null,
     };
   }
@@ -66,7 +72,9 @@ d.family_note && L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”$
       title: L(`New sign after starting ${d.drug}: timing link only`, `عرض جديد بعد بدء ${d.drug}: ارتباط زمني فقط`),
       bullets: [
         note && L(`Parent note, ${dateL(note.t)}: “${note.data.text}”.`, `ملاحظة الأهل، ${dateL(note.t)}: «${noteText(note)}».`),
-        start && L(`${d.drug} started ${dateL(start.t)}. No allergy to its class is on record.`, `بدأ ${d.drug} في ${dateL(start.t)}، ولا توجد حساسية مسجّلة لفئته.`),
+        start && (start.kind === 'prescription' && freshRx(m, d.drug)
+          ? L(`${d.drug} prescribed ${dateL(start.t)} (start not confirmed by the family). No allergy to its class is on record.`, `وُصف ${d.drug} في ${dateL(start.t)} (لم يؤكد الأهل بدءه). ولا توجد حساسية مسجّلة لفئته.`)
+          : L(`${d.drug} started ${dateL(start.t)}. No allergy to its class is on record.`, `بدأ ${d.drug} في ${dateL(start.t)}، ولا توجد حساسية مسجّلة لفئته.`)),
         L('The timing alone makes a reaction possible; it does not show the medicine caused it.', 'التوقيت وحده يجعل التفاعل ممكناً، ولا يثبت أن الدواء سببه.'),
       ].filter(Boolean),
       review: L('Any swelling of the face or lips, or trouble breathing; whether the medicine is related.', 'هل يوجد تورّم في الوجه أو الشفتين أو صعوبة في التنفس، وهل للدواء علاقة.'),
@@ -84,7 +92,7 @@ d.family_note && L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”$
   }
   if (d.type === 'duplicate_medicine') {
     return {
-      title: L(`⚠️ Possible duplicate: “${d.as_written}” = ${d.drug} (already taken)`, `⚠️ تكرار محتمل: «${d.as_written}» = ${d.drug} (يأخذه بالفعل)`),
+      title: freshRx(m, d.drug) ? L(`⚠️ Possible duplicate: “${d.as_written}” = ${d.drug} (already prescribed)`, `⚠️ تكرار محتمل: «${d.as_written}» = ${d.drug} (موصوف له بالفعل)`) : L(`⚠️ Possible duplicate: “${d.as_written}” = ${d.drug} (already taken)`, `⚠️ تكرار محتمل: «${d.as_written}» = ${d.drug} (يأخذه بالفعل)`),
       bullets: [L(d.statement, d.statement), L(d.reason, d.reason)],
       review: L('Whether the new supply replaces the current one or is in addition, and the intended total dose.', 'هل الجديد بدل الحالي أم إضافة، وما الجرعة الكلية المقصودة.'),
     };
@@ -94,7 +102,8 @@ d.family_note && L(`Family update, ${dateL(d.family_t)}: “${d.family_note}”$
     return {
       title: L(`⚠️ Drug interaction documented in the official label: ${d.drug} + ${d.other}`, `⚠️ تداخل دوائي موثّق في النشرة الرسمية: ${d.drug} + ${d.other}`),
       bullets: [
-        L(`New medicine: ${d.drug} (named by the family on ${dateL(f.latest.t)}). He currently takes ${d.other}.`, `الدواء الجديد: ${d.drug} (ذكره الأهل في ${dateL(f.latest.t)}). ويأخذ حالياً ${d.other}.`),
+        freshRx(m, d.other) ? L(`New medicine: ${d.drug} (named by the family on ${dateL(f.latest.t)}). ${d.other} is prescribed to him (start not confirmed).`, `الدواء الجديد: ${d.drug} (ذكره الأهل في ${dateL(f.latest.t)}). و${d.other} موصوف له (لم يتأكد بدؤه).`)
+          : L(`New medicine: ${d.drug} (named by the family on ${dateL(f.latest.t)}). He currently takes ${d.other}.`, `الدواء الجديد: ${d.drug} (ذكره الأهل في ${dateL(f.latest.t)}). ويأخذ حالياً ${d.other}.`),
         <IxEvidence key="ix" m={m} d={d} />,
       ],
       review: L('The interaction is documented in the label; what it means for Youssef (whether the combination is intended, and whether each prescriber knows about the other) is the doctor’s decision.', 'التداخل موثّق في النشرة؛ وما يعنيه ليوسف (هل الجمع مقصود، وهل يعرف من وصف كل دواء بالآخر) قرار الطبيب.'),

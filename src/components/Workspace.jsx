@@ -117,6 +117,7 @@ export default function Workspace({ session, onChange, onReset }) {
   const [page, setPage] = useState(() => (new URLSearchParams(window.location.search).get('tour') === '1' ? 'explore' : null));
   const [noteSignal, setNoteSignal] = useState(0);
   const [navMore, setNavMore] = useState(false);
+  const [mobMore, setMobMore] = useState(false); // phones: the “More” sheet above the bottom bar
   const busy = Boolean(live?.running);
 
   const runs = log.filter((e) => e.kind === 'run');
@@ -298,7 +299,7 @@ export default function Workspace({ session, onChange, onReset }) {
           {/* one icon bar, like the phone's: the main places always visible, the emergency card always in reach, the rest under “More” */}
           {(() => {
             const toReview = m.findingOrder.filter((fid) => !/^(Closed|Dismissed|Accepted|Resolved|Updated)/.test(displayStatus(m, fid) || '')).length;
-            const go = (pg) => { setNavMore(false); setPage(pg); set({ view: 'home', role: 'parent' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+            const go = (pg) => { setNavMore(false); setMobMore(false); setPage(pg); set({ view: 'home', role: 'parent' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
             const items = [
               ['home', '🏠', L('Youssef’s file', 'ملف يوسف'), () => go(null), view === 'home' && !page],
               ['report', '📄', L('Report', 'تقرير'), () => { setNavMore(false); setUpload({}); }, false, busy],
@@ -326,13 +327,36 @@ export default function Workspace({ session, onChange, onReset }) {
                     <div className="nav-menu" role="menu">
                       <button role="menuitem" onClick={() => go('today')}>😊 {L('How he is today', 'حالته اليوم')}</button>
                       <button role="menuitem" onClick={() => { setNavMore(false); setFhir(true); }} title="FHIR is the international standard for exchanging health data between systems. Export the confirmed data as an HL7 FHIR R4 file.">📤 {L('Health-record export (FHIR)', 'تصدير السجل الصحي (FHIR)')}</button>
-                      <button role="menuitem" onClick={() => go('about')}>ℹ️ {L('About HealthBridge', 'عن HealthBridge')}</button>
+                      <button role="menuitem" onClick={() => go('about')}>ℹ️ {L('About the app (HealthBridge AI)', 'عن التطبيق (HealthBridge AI)')}</button>
                       {confirmReset
                         ? <div className="nav-confirm"><span className="xs">{L('Clear the memory in this browser and start again?', 'مسح الذاكرة من هذا المتصفح والبدء من جديد؟')}</span><div style={{ display: 'flex', gap: 6 }}><button className="btn sm primary" onClick={onReset}>{L('Yes, start again', 'نعم، ابدأ من جديد')}</button><button className="btn sm" onClick={() => setConfirmReset(false)}>{L('Cancel', 'إلغاء')}</button></div></div>
                         : <button role="menuitem" onClick={() => setConfirmReset(true)}>↺ {L('Start again', 'البدء من جديد')}</button>}
                     </div>
                   )}
               </div>
+              {/* phones: the icon bar above is hidden; five actions stay within reach at the bottom, the rest under “More” */}
+              <nav className="ph-bottom ws-bottom" aria-label={L('Quick actions', 'اختصارات')}>
+                <button onClick={() => { setMobMore(false); setUpload({}); }} disabled={busy}><span>📄</span>{L('Report', 'تقرير')}</button>
+                <button onClick={() => { go(null); setNoteSignal((n) => n + 1); }} disabled={busy}><span>✍️</span>{L('Note', 'ملاحظة')}</button>
+                <button onClick={() => { go(null); setTimeout(() => { const el = document.getElementById('ph-story'); el?.scrollIntoView({ behavior: 'smooth', block: 'start' }); el?.classList.add('ph-flash'); setTimeout(() => el?.classList.remove('ph-flash'), 1400); }, 150); }}><span>💚</span>{L('Understood', 'ماذا فهمنا')}</button>
+                <button data-tour="doctor" className={view === 'agent' ? 'on' : ''} onClick={() => { setMobMore(false); setPage(null); set({ view: 'agent', role: 'clinician' }); window.scrollTo({ top: 0 }); }}><span>🩺</span>{L('Doctor', 'الطبيب')}{toReview > 0 && <i className="ph-badge" aria-label={L(`${toReview} to review`, `${toReview} للمراجعة`)}>{toReview}</i>}</button>
+                <button aria-expanded={mobMore} className={mobMore ? 'on' : ''} onClick={() => { setMobMore((v) => !v); setConfirmReset(false); }}><span>⋯</span>{L('More', 'المزيد')}</button>
+              </nav>
+              {mobMore && (
+                <div className="ws-sheet-back" onClick={() => setMobMore(false)}>
+                  <div className="ws-sheet" role="menu" onClick={(e) => e.stopPropagation()}>
+                    {items.filter(([k]) => ['home', 'explore', 'meds', 'visit', 'log', 'sos'].includes(k)).map(([k, ic, label, act]) => (
+                      <button key={k} role="menuitem" className={k === 'sos' ? 'sos' : ''} onClick={() => { setMobMore(false); act(); }}><span aria-hidden="true">{ic}</span>{label}</button>
+                    ))}
+                    <button role="menuitem" onClick={() => { setMobMore(false); setFhir(true); }}><span aria-hidden="true">📤</span>{L('Health-record export (FHIR)', 'تصدير السجل الصحي (FHIR)')}</button>
+                    <button role="menuitem" onClick={() => go('today')}><span aria-hidden="true">😊</span>{L('How he is today', 'حالته اليوم')}</button>
+                    <button role="menuitem" onClick={() => go('about')}><span aria-hidden="true">ℹ️</span>{L('About the app (HealthBridge AI)', 'عن التطبيق (HealthBridge AI)')}</button>
+                    {confirmReset
+                      ? <div className="nav-confirm"><span className="xs">{L('Clear the memory in this browser and start again?', 'مسح الذاكرة من هذا المتصفح والبدء من جديد؟')}</span><div style={{ display: 'flex', gap: 6 }}><button className="btn sm primary" onClick={() => { setMobMore(false); onReset(); }}>{L('Yes, start again', 'نعم، ابدأ من جديد')}</button><button className="btn sm" onClick={() => setConfirmReset(false)}>{L('Cancel', 'إلغاء')}</button></div></div>
+                      : <button role="menuitem" onClick={() => setConfirmReset(true)}><span aria-hidden="true">↺</span>{L('Reset demo', 'إعادة ضبط النسخة التجريبية')}</button>}
+                  </div>
+                </div>
+              )}
               </>
             );
           })()}

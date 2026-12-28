@@ -18,6 +18,9 @@ function Sheet({ title, onClose, children, actions }) {
 }
 
 const PR = { urgent: 'Urgent', high: 'Discuss', normal: 'Note', info: 'Resolved / reviewed' };
+// a newer record that arrived is not the same as a doctor's review: it keeps its own label until a clinician confirms it
+const awaiting = (b) => b.priority === 'info' && /^Updated/.test(b.f.status || '');
+const rank = (b) => (awaiting(b) ? 2.5 : ['urgent', 'high', 'normal', 'info'].indexOf(b.priority));
 
 // the first thing the doctor reads: what arrived since the last visit and why it matters
 const SYM = (x) => x.replace(/_/g, ' ');
@@ -46,7 +49,7 @@ function WhatsNew({ s }) {
 }
 
 export function DoctorReport({ s, onClose }) {
-  const brief = s.findings.filter((f) => f.brief).map((f) => ({ ...f.brief, f })).sort((a, b) => ['urgent', 'high', 'normal', 'info'].indexOf(a.priority) - ['urgent', 'high', 'normal', 'info'].indexOf(b.priority));
+  const brief = s.findings.filter((f) => f.brief).map((f) => ({ ...f.brief, f })).sort((a, b) => rank(a) - rank(b));
   return (
     <Sheet title={L('Doctor visit report', 'ملاحظة لطبيبه قبل الزيارة')} onClose={onClose} actions={<button className="btn sm primary" onClick={() => window.print()}>{L('Print / save as PDF', 'اطبع أو احفظ PDF')}</button>}>
       {isAr() && <div className="banner no-print" style={{ background: 'var(--teal-l)', color: 'var(--teal-d)' }}>هذه الملاحظة مكتوبة بالإنجليزية لأنها موجّهة للطبيب، وهي لغة التقارير الطبية عادةً. اطبعها أو احفظها PDF وأعطها له في الزيارة.</div>}
@@ -62,8 +65,8 @@ export function DoctorReport({ s, onClose }) {
         <h4>1 · Needs your review</h4>
         {!brief.length && <div className="small muted">No open findings.</div>}
         {brief.map((b) => (
-          <div key={b.f.id} className={`ritem p-${b.priority}`}>
-            <span className="rp">{PR[b.priority]}</span>
+          <div key={b.f.id} className={`ritem p-${awaiting(b) ? 'normal' : b.priority}`}>
+            <span className="rp">{awaiting(b) ? 'Received · awaiting confirmation' : PR[b.priority]}</span>
             <div><div>{b.text}</div><div className="xs muted">Suggested by HealthBridge ({b.f.id}) · {b.f.status}{b.f.review ? ` · clinician: ${b.f.review.data.action.replace('_', ' ')} “${b.f.review.data.reason}” (${b.f.review.data.reviewer}, ${fmtDate(b.f.review.t)})` : ' · not yet reviewed'}</div></div>
           </div>
         ))}
@@ -124,7 +127,7 @@ export function EmergencyCard({ s, onClose }) {
           </div>
           <div className="eqr">
             {qr ? <img src={qr} alt="QR code with this emergency information" /> : <div className="ph" />}
-            <div className="xs">Scan to open this card on any phone. The data is inside the link; nothing is stored on a server.</div>
+            <div className="xs">{L('Scan to open this card on any phone. The details are written into the link itself (not saved on our server), so anyone who scans the code or gets the link can read them. Share it only with people you trust.', 'امسح الرمز لفتح البطاقة على أي هاتف. البيانات مكتوبة داخل الرابط نفسه (ولا تُحفظ على خادمنا)، لذا يستطيع قراءتها كل من يمسح الرمز أو يصله الرابط. شاركوه مع من تثقون به فقط.')}</div>
           </div>
         </div>
         <div className="efoot">Only documented or clinician-confirmed information appears here. AI findings are held until a clinician reviews them. Updated {fmtDate(e.updated)} · synthetic patient</div>

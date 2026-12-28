@@ -46,6 +46,10 @@ function CostBox({ runs }) {
   );
 }
 
+// a short name beside the alert number (F2 · medicine effect), so the log reads without opening each alert
+const ALERT_NAME = { allergy_conflict: ['allergy conflict', 'تعارض مع الحساسية'], med_effect_pattern: ['possible medicine effect', 'أثر محتمل لدواء'], follow_up_missing: ['follow-up', 'متابعة'], pending_review: ['result awaiting review', 'نتيجة تنتظر المراجعة'], open_concern: ['open concern', 'أمر مفتوح'], duplicate_medicine: ['duplicate medicine', 'دواء مكرر'], drug_interaction: ['drug interaction', 'تداخل دوائي'], med_omission: ['medicine missing from a new list', 'دواء غائب عن قائمة جديدة'], inconsistency: ['records disagree', 'سجلّان مختلفان'], possible_reaction: ['possible reaction', 'تفاعل محتمل'], lab_out_of_range: ['result outside range', 'نتيجة خارج المدى'] };
+const alertName = (d) => (ALERT_NAME[d.type] ? L(...ALERT_NAME[d.type]) : String(d.type || '').replace(/_/g, ' '));
+
 // one plain answer per cycle: what came in, what the agent did, what it used, what changed, what happens next
 function RunSummary({ r, log, trig }) {
   const d = r.data;
@@ -61,9 +65,9 @@ function RunSummary({ r, log, trig }) {
       <tr><th>{L('What it did', 'ماذا فعل')}</th><td>{L(`${done.length} steps`, `${done.length} خطوات`)}: {done.slice(0, 4).map((p) => p.label).join(' · ')}{done.length > 4 ? ' …' : ''}{d.agent?.ok ? L(' · AI read the message (checked by code)', ' · قرأ الذكاء الاصطناعي الرسالة (وتحقق منها الكود)') : ''}</td></tr>
       <tr><th>{L('What it used', 'ما الذي استخدمه')}</th><td>{used.size ? L(`${used.size} records from his file`, `${used.size} سجلات من ملفه`) : L('his file', 'ملفه')}{(d.external || []).length ? L(' · official drug labels', ' · نشرات الأدوية الرسمية') : ''}</td></tr>
       <tr><th>{L('What changed', 'ما الذي تغيّر')}</th><td>{!created.length && !updated.length && !ch.length ? L('Nothing new: saved in his file', 'لا جديد: حُفظ في ملفه') : <>
-        {created.map((v) => <div key={v.id}>➕ {L('New alert', 'تنبيه جديد')} {v.data.finding}: {short(v.data.statement)}</div>)}
-        {updated.map((v) => <div key={v.id}>🔁 {L('Alert updated', 'تحديث تنبيه')} {v.data.finding} → {v.data.status}</div>)}
-        {ch.map((c, i) => <div key={i}>{c.op === 'close' ? '✓' : c.op === 'open' ? '➕' : '✎'} {L({ close: 'Next step done or no longer needed', open: 'New next step', update: 'Next step changed' }[c.op], { close: 'خطوة تالية انتهت أو لم تعد لازمة', open: 'خطوة تالية جديدة', update: 'تغيّرت خطوة تالية' }[c.op])}: {short(c.text)}</div>)}</>}</td></tr>
+        {created.map((v) => <div key={v.id}>➕ {L('New alert', 'تنبيه جديد')} {v.data.finding} · {alertName(v.data)}: {short(v.data.statement)}</div>)}
+        {updated.map((v) => <div key={v.id}>🔁 {L('Alert updated', 'تحديث تنبيه')} {v.data.finding} · {alertName(v.data)} → {v.data.status}</div>)}
+        {ch.map((c, i) => <div key={i}>{c.op === 'close' ? '✓' : c.op === 'open' ? '➕' : '✎'} {L({ close: 'Next step closed (completed, or no longer needed)', open: 'New next step', update: 'Next step changed' }[c.op], { close: 'أُغلقت خطوة تالية (أُنجزت، أو لم تعد لازمة)', open: 'خطوة تالية جديدة', update: 'تغيّرت خطوة تالية' }[c.op])}: {short(c.text)}</div>)}</>}</td></tr>
       <tr><th>{L('What happens next', 'ما الخطوة التالية')}</th><td>{created.length || updated.length ? L('Waiting for the doctor’s decision on the doctor screen.', 'ينتظر قرار الطبيب في شاشة الطبيب.') : L('Nothing waits for the doctor from this step.', 'لا شيء ينتظر الطبيب من هذه الخطوة.')}</td></tr>
     </tbody></table>
   );
@@ -86,7 +90,7 @@ export function ExecutionLog({ log, onClose }) {
             <button className="logh" onClick={() => setOpen(open === r.id ? null : r.id)}>
               <span className="mono">#{d.cycle}</span>
               <span style={{ flex: 1, textAlign: 'left' }}>{trig?.provenance?.label || trig?.kind} · {d.understood}</span>
-              <span className="xs muted">demo date {fmtDate(r.t)} {r.t.slice(11, 16)} · recorded {new Date(r.recorded_at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</span>
+              <span className="xs muted">{L('Story date (demo)', 'تاريخ القصة (تجريبي)')} {fmtDate(r.t)} {r.t.slice(11, 16)} · {L('actually run', 'وقت التشغيل الفعلي')} {new Date(r.recorded_at).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</span>
             </button>
             {open === r.id && (
               <div className="logb">

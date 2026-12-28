@@ -2,6 +2,7 @@
 // Only records and clinician-confirmed facts are exported. Parent observations go as Observations with
 // a parent performer; AI findings are NOT exported as clinical data (they stay suggestions for review).
 import { PATIENT } from '../lib/agent/case.js';
+import { allergyDetail } from './outputs.js';
 
 const LOINC = { ALT: { code: '1742-6', display: 'Alanine aminotransferase [Enzymatic activity/volume] in Serum or Plasma' }, AST: { code: '1920-8', display: 'Aspartate aminotransferase [Enzymatic activity/volume] in Serum or Plasma' } };
 const iso = (t) => (t.length <= 16 ? `${t}:00+04:00` : t);
@@ -23,7 +24,7 @@ export function fhirBundle(m) {
       clinicalStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical', code: 'active' }] },
       verificationStatus: { coding: [{ system: 'http://terminology.hl7.org/CodeSystem/allergyintolerance-verification', code: 'confirmed' }] },
       category: ['medication'], criticality: 'high', code: { text: a.data.title || a.data.substance },
-      note: a.data.reaction_details ? [{ text: a.data.reaction_details }] : a.kind === 'allergy' ? [{ text: 'Reaction details not recorded in the source report.' }] : undefined,
+      note: a.data.reaction_details ? [{ text: a.data.reaction_details }] : a.kind === 'allergy' ? [{ text: allergyDetail(m, a) }] : undefined,
       extension: [prov(a)],
     });
   }
