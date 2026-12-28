@@ -4,7 +4,7 @@ import { L, isAr } from '../i18n.js';
 import { cardFor, worryChip, byId as idsOf } from './ParentHome.jsx';
 
 const WORRY_TEXT = {
-  today: () => L('Not an emergency. Ask his doctor today, and before the next dose of a new medicine.', 'ليست حالة طارئة. اسأل طبيبه اليوم، وقبل إعطاء الجرعة التالية من أي دواء جديد.'),
+  today: () => L('Not an emergency. Ask his doctor today, before giving any new medicine.', 'ليست حالة طارئة. اسأل طبيبه اليوم، قبل إعطاء أي دواء جديد.'),
   now: () => L('Contact his doctor now. If his lips or face swell or he struggles to breathe, call your local emergency number (998 in the UAE).', 'تواصل مع طبيبه الآن. وإن تورّمت شفتاه أو وجهه أو صعب عليه التنفّس، فاتصل بالإسعاف (998 في الإمارات · 123 في مصر).'),
   wait: () => L('Waiting for information or for the doctor’s decision. Nothing is needed from you unless the agent asks you.', 'ينتظر معلومة أو قرار الطبيب. لا شيء مطلوب منك الآن، إلا إذا سألك المساعد.'),
 };

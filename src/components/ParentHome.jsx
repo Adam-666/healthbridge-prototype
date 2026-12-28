@@ -188,7 +188,8 @@ export function cardFor(f, m, ids) {
     case 'allergy_conflict':
       return {
         kind: 'attention', allergyLine: true,
-        title: L('Check with his doctor before the next dose', 'راجِع طبيبه قبل إعطائه الجرعة التالية'),
+        // “next dose” only when he has already had it (new symptoms after it); otherwise the prescription is new and not given yet
+        title: d.reaction ? L('Check with his doctor before the next dose', 'راجِع طبيبه قبل إعطائه الجرعة التالية') : L('New prescription vs his recorded allergy: check with his doctor before giving it', 'وصفة جديدة تتعارض مع حساسيته المسجّلة: راجِعوا طبيبه قبل إعطائه'),
         body: d.reaction
           ? L(`New symptoms began after ${drug}. It may be a reaction; the cause is not confirmed.`, `ظهرت أعراض جديدة بعد دواء ${drug}. قد يكون ذلك تفاعلاً، والسبب غير مؤكد.`)
           : L(`Today’s ${drug} is in the same family as the allergy in ${where}.`, `دواء اليوم (${drug}) من نفس عائلة الدواء المسجّل كحساسية في ${where}.`),
@@ -354,7 +355,7 @@ function actionLine(m, lr) {
   if (ixRun || ixF) { const d = ixF?.latest.data || {}; const nw = DRUG_AR[d.drug] || d.drug || L('the new medicine', 'الدواء الجديد');
     return ['now', d.given === 'yes' ? L(`Drug interaction warning: contact his doctor today and tell them he took ${d.drug}. Do not stop any medicine on your own.`, `تحذير تداخل دوائي: تواصلوا مع طبيبه اليوم وأخبروه أنه أخذ ${nw}. ولا توقفوا أي دواء من تلقاء أنفسكم.`)
       : L(`Drug interaction warning: do not give him ${d.drug || 'the new medicine'} before telling his doctor, or asking the pharmacist. Do not stop any medicine on your own.`, `تحذير تداخل دوائي: لا تعطوه ${nw} قبل إبلاغ طبيبه أو سؤال الصيدلي. ولا توقفوا أي دواء من تلقاء أنفسكم.`)]; }
-  if (touched.some((f) => ['allergy_conflict', 'allergy_exposure'].includes(f.latest.data.type) && !/^(Dismissed|Closed)/.test(f.latest.data.status))) return ['today', L('Before the next dose: talk to his doctor or pharmacist now.', 'قبل الجرعة التالية: كلّم طبيبه أو الصيدلي الآن.')];
+  if (touched.some((f) => ['allergy_conflict', 'allergy_exposure'].includes(f.latest.data.type) && !/^(Dismissed|Closed)/.test(f.latest.data.status))) return ['today', touched.some((f) => f.latest.data.reaction) ? L('Before the next dose: talk to his doctor or pharmacist now.', 'قبل الجرعة التالية: كلّم طبيبه أو الصيدلي الآن.') : L('Before giving the new medicine: talk to his doctor or pharmacist now.', 'قبل إعطاء الدواء الجديد: كلّموا طبيبه أو الصيدلي الآن.')];
   return null;
 }
 
