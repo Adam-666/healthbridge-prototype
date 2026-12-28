@@ -298,7 +298,7 @@ export default function Workspace({ session, onChange, onReset }) {
           </div>
           {/* one icon bar, like the phone's: the main places always visible, the emergency card always in reach, the rest under “More” */}
           {(() => {
-            const toReview = m.findingOrder.filter((fid) => !/^(Closed|Dismissed|Accepted|Resolved|Updated)/.test(displayStatus(m, fid) || '')).length;
+            const toReview = m.findingOrder.filter((fid) => !/^(Closed|Dismissed|Accepted)/.test(displayStatus(m, fid) || '')).length; // the same count as the doctor screen: a result that arrived still waits for the doctor's confirmation
             const go = (pg) => { setNavMore(false); setMobMore(false); setPage(pg); set({ view: 'home', role: 'parent' }); window.scrollTo({ top: 0, behavior: 'smooth' }); };
             const items = [
               ['home', '🏠', L('Youssef’s file', 'ملف يوسف'), () => go(null), view === 'home' && !page],
