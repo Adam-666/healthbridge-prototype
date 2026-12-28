@@ -18,7 +18,7 @@ function ParentWelcome({ onStart, busy, error, hasSession, onContinue, needCode,
   const [agreed, setAgreed] = useState(() => { try { return localStorage.getItem('healthbridge.agreed.v1') === '1'; } catch { return false; } });
   const agree = (v) => { setAgreed(v); try { localStorage.setItem('healthbridge.agreed.v1', v ? '1' : '0'); } catch { /* storage may be blocked */ } };
   return (
-    <div className="fam" style={{ marginTop: 24, paddingBottom: 32 }}>
+    <div className="fam fam-welcome" style={{ marginTop: 24, paddingBottom: 32 }}>
       <div className="ph-top"><span className="ph-brand">HealthBridge AI</span><button className="ph-lang" onClick={() => setLang(isAr() ? 'en' : 'ar')}>{isAr() ? 'English' : 'العربية'}</button></div>
       <div className="ph-hero"><Mascot size={72} /><div><h1>{L('Welcome to HealthBridge AI 💚', 'مرحباً بكم في HealthBridge AI 💚')}</h1></div></div>
       <section className="ph-card">

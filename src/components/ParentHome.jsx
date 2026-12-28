@@ -475,8 +475,9 @@ function NowPanel({ live, lastRun, m, error, onRetry, onItem }) {
               <p className="ph-fine" style={{ margin: 0, textAlign: 'start' }}>{L('Notes to help you, not a diagnosis. His doctor decides.', 'ملاحظات للمساعدة، وليست تشخيصاً. والقرار لطبيبه.')}</p>
             </div>
           )}
-          {wowOf(lr, m, onItem).map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
+          {wowOf(lr, m, onItem).filter(([k]) => k !== 'w6').map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <ChangedInFile lr={lr} m={m} />
+          {wowOf(lr, m, onItem).filter(([k]) => k === 'w6').map(([k, t, d, tag], i) => <div key={`${k}${i}`} className={`ph-wow ${k}`}><span className="spark">{k === "w1" ? "⚠️" : k === "w4" ? "📋" : k === "w5" ? "🩺" : k === "w6" ? "📌" : "✨"}</span><div>{tag && <span className="ph-wtag">{tag}</span>}<b>{String(t).replace(/^⚠️ /, "")}</b><small>{d}</small></div></div>)}
           <div className="ph-result">
             <div>✅ {saved}</div>
             {lr.data.findings.some((fid) => m.findings[fid]?.latest.data.type !== 'pending_review') && <div>✅ {L('The alert was added to the doctor screen in this app; the doctor sees it there when they open it.', 'أُضيف التنبيه إلى شاشة الطبيب في التطبيق، ويراه الطبيب حين يفتحها.')}</div>}
@@ -669,7 +670,7 @@ function TryPanel({ bare, busy, onAny, onTrySample, onTryNote, onTryConcern, onT
   return (
     <section className="ph-card ph-try">
       {!bare && <h2 style={{ margin: 0 }}>✨ {L('Explore key capabilities', 'استكشف أهم القدرات')}</h2>}
-      <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows. Notes are typed in the notes box in front of you.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط. والملاحظات تُكتب أمامك في مربع الملاحظات.')}</p>
+      {!bare && <p className="ph-fine" style={{ textAlign: 'start' }}>{L('Each try starts again from Youssef’s original file, so you see exactly what it shows. Notes are typed in the notes box in front of you.', 'كل تجربة تبدأ من ملف يوسف الأصلي من جديد، لترى ما تثبته بالضبط. والملاحظات تُكتب أمامك في مربع الملاحظات.')}</p>}
       <div className="ph-try-tabs" role="tablist">
         {stages.map(([id, head]) => <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{id} · {head}</button>)}
       </div>
@@ -1029,7 +1030,7 @@ export default function ParentHome({ page = null, onPage, noteSignal = 0, s, m, 
           if (!ps.length) return null;
           if (g === 'follow') return (
             <div key={g} className="ph-grp">
-              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة (${ps.length})`)}</div>
+              <div className="ph-grp-h">{L(`Open follow-ups (${ps.length})`, `متابعات مفتوحة (${ps.length})\u200F`)}</div>
               <div className="ph-follow">
                 {ps.map((p, i) => (
                   <div key={i} className="ph-frow">
